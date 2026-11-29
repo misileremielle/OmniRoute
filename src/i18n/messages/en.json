@@ -1528,7 +1528,6 @@
     "agentSkillsDescription": "Agent-ready skills catalog with one-click URL copy for AI client integration",
     "searchToolsDescription": "Search analytics, provider breakdown, cache hit rates, and cost tracking",
     "logsDescription": "Real-time request logs, error traces, and streaming event inspector",
-    "auditDescription": "Compliance audit trail of API key usage, MCP tool calls, and policy events",
     "webhooksDescription": "Configure webhook endpoints to receive real-time event notifications",
     "healthDescription": "System health overview: providers, circuit breakers, rate limits, and database",
     "proxyDescription": "Configure upstream proxy settings for outbound provider connections",

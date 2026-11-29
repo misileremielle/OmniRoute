@@ -87,8 +87,10 @@ const sampleSegments = (trail: string[]) =>
 const toHref = (segments: string[]) => "/" + segments.join("/");
 
 test("the route tree is read (sanity)", () => {
-  // The fork's dashboard is smaller than upstream's (85 prefixes on 2026-11-23).
-  assert.ok(prefixes.length >= 80, `only ${prefixes.length} route prefixes found`);
+  // The fork's dashboard is smaller than upstream's (85 prefixes on 2026-11-23, 79 after the
+  // audit page went on 2026-11-29). The floor only proves the tree was read; feature removals
+  // keep lowering the real count.
+  assert.ok(prefixes.length >= 50, `only ${prefixes.length} route prefixes found`);
   assert.equal(resolvesToPage(tree, ["dashboard", "providers", "anything"]), true);
   assert.equal(resolvesToPage(tree, ["dashboard", "resilience"]), false);
 });
