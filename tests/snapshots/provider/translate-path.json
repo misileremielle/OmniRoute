@@ -960,20 +960,20 @@
         "Authorization": "Bearer <TOK>",
         "Content-Type": "application/json",
         "Openai-Beta": "responses_websockets=2026-02-06",
-        "User-Agent": "codex_cli_rs/0.172.0 (<OS>; <ARCH>) dumb"
+        "User-Agent": "codex_cli_rs/0.172.0 (<OS>; <ARCH>) <TERM>"
       },
       "nonStream": {
         "Authorization": "Bearer <TOK>",
         "Content-Type": "application/json",
         "Openai-Beta": "responses_websockets=2026-02-06",
-        "User-Agent": "codex_cli_rs/0.172.0 (<OS>; <ARCH>) dumb"
+        "User-Agent": "codex_cli_rs/0.172.0 (<OS>; <ARCH>) <TERM>"
       },
       "oauth": {
         "Accept": "text/event-stream",
         "Authorization": "Bearer <TOK>",
         "Content-Type": "application/json",
         "Openai-Beta": "responses_websockets=2026-02-06",
-        "User-Agent": "codex_cli_rs/0.172.0 (<OS>; <ARCH>) dumb"
+        "User-Agent": "codex_cli_rs/0.172.0 (<OS>; <ARCH>) <TERM>"
       }
     },
     "url": {
