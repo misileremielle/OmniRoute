@@ -96,6 +96,9 @@ function sanitize(headers: Record<string, unknown>): Record<string, unknown> {
         /(copilot\/[\d.]+ )\((?:darwin|linux|win32|freebsd|openbsd|aix|sunos)\)/g,
         "$1(<OS>)"
       )
+      // Codex's UA ends with the host's terminal token (TERM_PROGRAM, then TERM, then
+      // `unknown`; getCodexTerminalToken), which differs between a shell, tmux and CI.
+      .replace(/(codex_cli_rs\/[\d.]+ \(<OS>; <ARCH>\)) \S+$/, "$1 <TERM>")
       .replace(/kimi-\d{10,}/g, "kimi-<TS>")
       .replace(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, "<UUID>");
     if (NODE_VERSION) s = s.split(NODE_VERSION).join("<NODE>");
