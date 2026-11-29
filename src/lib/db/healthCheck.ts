@@ -377,14 +377,11 @@ function scanQuotaSnapshots(
 }
 
 /**
- * `api_keys` is NOT the complete set of budget / cost-history owners. The
+ * `api_keys` is NOT the complete set of cost-history owners. The
  * deployment-time environment key authenticates without ever being persisted,
  * so every row it owns looks like a broken reference while being live state —
- * see `@/shared/constants/apiKeyIdentities`.
- *
- * Deleting those rows removes the active spend policy, and `checkBudget()` is
- * fail-open when no budget row exists: the "repair" silently lifts the spend
- * ceiling instead of degrading it. Genuinely unowned rows are still removed.
+ * see `@/shared/constants/apiKeyIdentities`. Its spend history must survive a
+ * repair. Genuinely unowned rows are still removed.
  */
 const SYNTHETIC_OWNER_IDS = getSyntheticApiKeyIds();
 
@@ -394,10 +391,7 @@ function orphanDomainRowsPredicate(): string {
   return `api_key_id NOT IN (SELECT id FROM api_keys)${syntheticGuard}`;
 }
 
-function countOrphanDomainRows(
-  db: SqliteDatabase,
-  table: "domain_budgets" | "domain_cost_history"
-) {
+function countOrphanDomainRows(db: SqliteDatabase, table: "domain_cost_history") {
   if (!hasRows(db, table)) return 0;
   const row = db
     .prepare(
@@ -409,10 +403,7 @@ function countOrphanDomainRows(
   return row?.count || 0;
 }
 
-function repairOrphanDomainRows(
-  db: SqliteDatabase,
-  table: "domain_budgets" | "domain_cost_history"
-): number {
+function repairOrphanDomainRows(db: SqliteDatabase, table: "domain_cost_history"): number {
   if (!hasRows(db, table)) return 0;
   return db
     .prepare(`DELETE FROM ${table} WHERE ${orphanDomainRowsPredicate()}`)
@@ -588,20 +579,6 @@ export function runDbHealthCheck(
       count: quotaRepair.issueCount,
     });
     repairedCount += quotaRepair.repairedCount;
-  }
-
-  const orphanBudgets = countOrphanDomainRows(db, "domain_budgets");
-  if (orphanBudgets > 0) {
-    issues.push({
-      type: "broken_reference",
-      table: "domain_budgets",
-      description: "Domain budgets referenced API keys that no longer exist.",
-      count: orphanBudgets,
-    });
-    if (autoRepair) {
-      ensureBackupBeforeRepair();
-      repairedCount += repairOrphanDomainRows(db, "domain_budgets");
-    }
   }
 
   const orphanCostHistory = countOrphanDomainRows(db, "domain_cost_history");

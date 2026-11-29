@@ -764,11 +764,6 @@
       "count": 1
     }
   },
-  "src/domain/costRules.ts": {
-    "eslint-js/no-restricted-syntax": {
-      "count": 1
-    }
-  },
   "src/domain/fallbackPolicy.ts": {
     "no-unused-vars": {
       "count": 1
@@ -1648,11 +1643,6 @@
       "count": 6
     }
   },
-  "tests/unit/batch-a-domain.test.ts": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
   "tests/unit/batch-b-final.test.ts": {
     "no-unused-vars": {
       "count": 1
@@ -2314,12 +2304,12 @@
   },
   "tests/unit/db-health-check.test.ts": {
     "typescript/no-explicit-any": {
-      "count": 25
+      "count": 20
     }
   },
   "tests/unit/db-health-route.test.ts": {
     "typescript/no-explicit-any": {
-      "count": 7
+      "count": 5
     }
   },
   "tests/unit/db-migration-runner.test.ts": {
@@ -2429,7 +2419,7 @@
   },
   "tests/unit/domain-cost-rules.test.ts": {
     "typescript/no-explicit-any": {
-      "count": 3
+      "count": 1
     }
   },
   "tests/unit/domain-fallback-policy.test.ts": {

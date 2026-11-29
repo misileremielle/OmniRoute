@@ -809,7 +809,7 @@ export async function runNonStreamingResponse(deps: NonStreamingDeps) {
         })
       : null;
     const estimatedCost = costResult?.costUsd ?? 0;
-    // A metered model with no price must not pass the dollar budget as $0.
+    // A metered model with no price must not pass the monthly key quota as $0.
     const unpricedBudgetCost = isUnpricedMeteredCost(provider, costResult);
     const chatCostCtx = buildCostCtx(provider, model, usage, effectiveServiceTier, traceId);
 

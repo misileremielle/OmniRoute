@@ -95,7 +95,6 @@ const HEADER_DESCRIPTIONS: Partial<Record<HideableSidebarItemId | "proxy", strin
   "analytics-combo-health": "analyticsComboHealthDescription",
   "analytics-compression": "analyticsCompressionDescription",
   // Costs sub-pages
-  "costs-budget": "costsBudgetDescription",
   "costs-pricing": "costsPricingDescription",
   // Logs sub-pages
   "logs-proxy": "logsProxyDescription",

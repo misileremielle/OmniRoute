@@ -21,7 +21,7 @@ copied. Required notices must be acknowledged before saving.
 When creating a key, choose a template or start with the default policy. The
 summary shows its permissions and limits. Expand the full editor to change
 general settings, models/catalog, combos, connections, limits and behaviour.
-Advanced controls include group membership, budgets, token-limit timing,
+Advanced controls include group membership, USD usage limits, token-limit timing,
 automatic candidate exclusions and per-key reasoning rules.
 
 Switching templates after editing asks before replacing the draft. Closing a

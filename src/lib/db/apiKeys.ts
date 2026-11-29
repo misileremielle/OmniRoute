@@ -865,11 +865,6 @@ export async function createApiKeyFromPolicy(
   assertExclusiveLeaseKeyPolicy(policy.key.scopes, policy.key.allowedConnections);
   const db = getDbInstance() as ApiKeysDbLike;
   getPreparedStatements(db);
-  if (policy.related.domainBudget) {
-    // Lazily adds the budget columns the domain-state module owns.
-    const { loadBudget } = await import("./domainState");
-    loadBudget("");
-  }
   if (policy.related.tokenLimits.length > 0) {
     const { listTokenLimits } = await import("./tokenLimits");
     listTokenLimits("");
@@ -1326,7 +1321,6 @@ export async function deleteApiKey(id: string) {
 
   if (result.changes === 0) return false;
 
-  db.prepare("DELETE FROM domain_budgets WHERE api_key_id = ?").run(id);
   db.prepare("DELETE FROM domain_cost_history WHERE api_key_id = ?").run(id);
   setNoLog(id, false);
 

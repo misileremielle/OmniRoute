@@ -461,7 +461,7 @@ manually (base URL `http://localhost:20128/v1` + an OmniRoute API key) or use
 1. Check usage stats in Dashboard → Usage
 2. Switch primary model to GLM/MiniMax
 3. Use free tier (Qoder, Kiro) for non-critical tasks
-4. Set cost budgets per API key: Dashboard → API Keys → Budget
+4. Set USD usage limits per API key: Dashboard → API Manager → key → Limits
 
 ---
 

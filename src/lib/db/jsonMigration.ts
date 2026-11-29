@@ -45,7 +45,8 @@ export interface LegacyJsonData {
   };
   usageHistory?: Record<string, unknown>[];
   domainCostHistory?: Record<string, unknown>[];
-  domainBudgets?: Record<string, unknown>[];
+  // Backups made before the fork removed per-key budgets may also carry
+  // `domainBudgets`; it is ignored.
   teams?: Record<string, unknown>[];
   apiKeyBillingTeamHistory?: Record<string, unknown>[];
   dailyTeamUsageSummary?: Record<string, unknown>[];
@@ -67,7 +68,6 @@ export function runJsonMigration(
   apiKeys: number;
   usageHistory: number;
   domainCostHistory: number;
-  domainBudgets: number;
   teams: number;
   apiKeyBillingTeamHistory: number;
   dailyTeamUsageSummary: number;
@@ -358,35 +358,6 @@ export function runJsonMigration(
         });
       }
     }
-    // 10. Domain Budgets
-    if (data.domainBudgets && data.domainBudgets.length > 0) {
-      const insertBudgets = db.prepare(`
-        INSERT OR REPLACE INTO domain_budgets (
-          api_key_id, daily_limit_usd, weekly_limit_usd, monthly_limit_usd,
-          warning_threshold, reset_interval, reset_time, budget_reset_at,
-          last_budget_reset_at, warning_emitted_at, warning_period_start
-        ) VALUES (
-          @api_key_id, @daily_limit_usd, @weekly_limit_usd, @monthly_limit_usd,
-          @warning_threshold, @reset_interval, @reset_time, @budget_reset_at,
-          @last_budget_reset_at, @warning_emitted_at, @warning_period_start
-        )
-      `);
-      for (const row of data.domainBudgets) {
-        insertBudgets.run({
-          api_key_id: row.api_key_id,
-          daily_limit_usd: row.daily_limit_usd,
-          weekly_limit_usd: row.weekly_limit_usd ?? 0,
-          monthly_limit_usd: row.monthly_limit_usd ?? 0,
-          warning_threshold: row.warning_threshold ?? 0.8,
-          reset_interval: row.reset_interval ?? "daily",
-          reset_time: row.reset_time ?? "00:00",
-          budget_reset_at: row.budget_reset_at ?? null,
-          last_budget_reset_at: row.last_budget_reset_at ?? null,
-          warning_emitted_at: row.warning_emitted_at ?? null,
-          warning_period_start: row.warning_period_start ?? null,
-        });
-      }
-    }
   });
 
   migrate();
@@ -398,7 +369,6 @@ export function runJsonMigration(
     apiKeys: (data.apiKeys ?? []).length,
     usageHistory: (data.usageHistory ?? []).length,
     domainCostHistory: (data.domainCostHistory ?? []).length,
-    domainBudgets: (data.domainBudgets ?? []).length,
     teams: (data.teams ?? []).length,
     apiKeyBillingTeamHistory: (data.apiKeyBillingTeamHistory ?? []).length,
     dailyTeamUsageSummary: (data.dailyTeamUsageSummary ?? []).length,

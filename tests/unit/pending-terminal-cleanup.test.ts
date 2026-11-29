@@ -20,6 +20,7 @@ import {
   STREAM_IDLE_TIMEOUT_MS,
   translateRequest,
 } from "./_helpers/pendingTerminalCleanup.ts";
+import { recordedSpend, recordedSpendEntryCount } from "./_helpers/recordedSpend.ts";
 
 test.beforeEach(() => {
   history.clearPendingRequests();
@@ -72,7 +73,7 @@ test("terminal streaming bookkeeping failure releases pending without changing c
   result.outcome.carry.onPipelineStreamError?.({ message: "late failure", statusCode: 502 });
   assert.equal(result.writes(), 0);
   assert.equal(result.failures(), 0);
-  assert.equal(costRules.getCostSummary(API_KEY_ID).totalEntries, 0);
+  assert.equal(recordedSpendEntryCount(API_KEY_ID), 0);
   assertOnlySurvivor(survivor, survivorBytes);
 });
 
@@ -81,11 +82,11 @@ test("successful stream records once and duplicate terminal signals leave concur
   const survivorBytes = history.getPendingRetainedBytes();
   const terminal = pending();
   const result = await stream(terminal, false);
-  for (let i = 0; i < 100 && costRules.getCostSummary(API_KEY_ID).totalEntries === 0; i++) {
+  for (let i = 0; i < 100 && recordedSpendEntryCount(API_KEY_ID) === 0; i++) {
     await new Promise<void>((resolve) => setImmediate(resolve));
   }
-  assert.equal(costRules.getCostSummary(API_KEY_ID).totalEntries, 1);
-  assert.equal(costRules.getDailyTotal(API_KEY_ID), BILLED_COST);
+  assert.equal(recordedSpendEntryCount(API_KEY_ID), 1);
+  assert.equal(recordedSpend(API_KEY_ID), BILLED_COST);
   assert.match(result.text, /fixture answer/);
   assert.equal(result.writes(), 1);
   assert.equal(result.failures(), 0);
@@ -116,8 +117,8 @@ test("successful stream records once and duplicate terminal signals leave concur
   assert.equal(result.writes(), 1);
   assert.equal(result.failures(), 0);
   await new Promise<void>((resolve) => setImmediate(resolve));
-  assert.equal(costRules.getCostSummary(API_KEY_ID).totalEntries, 1);
-  assert.equal(costRules.getDailyTotal(API_KEY_ID), BILLED_COST);
+  assert.equal(recordedSpendEntryCount(API_KEY_ID), 1);
+  assert.equal(recordedSpend(API_KEY_ID), BILLED_COST);
   assert.deepEqual(completed.getCompletedDetailsCacheStats(), stats);
   assert.equal(completed.getCompletedDetails().get(terminal), normal);
   assertOnlySurvivor(survivor, survivorBytes);
@@ -265,7 +266,7 @@ for (const formats of [
       assert.equal(result.writes(), 0);
       assert.equal(result.failures(), 0);
       assert.equal(result.released(), 1);
-      assert.equal(costRules.getCostSummary(API_KEY_ID).totalEntries, 0);
+      assert.equal(recordedSpendEntryCount(API_KEY_ID), 0);
       for (let i = 0; i < 2; i++) {
         assert.equal(
           result.outcome.carry.onPipelineStreamError?.({

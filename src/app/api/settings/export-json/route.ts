@@ -13,7 +13,6 @@ import {
   getAllDailyTeamUsageSummary,
   getAllUsageHistory,
   getAllDomainCostHistory,
-  getAllDomainBudgets,
 } from "@/lib/db/usageAnalytics";
 import { isFreeModel, providerHasFreeModels } from "@/shared/utils/freeModels";
 
@@ -101,13 +100,12 @@ export async function GET(request: Request) {
     };
 
     // Only include telemetry/history tables when explicitly requested.
-    // These tables (usage_history, domain_cost_history, domain_budgets) can contain
+    // These tables (usage_history, domain_cost_history) can contain
     // thousands of rows and make the config backup grow to many MBs.
     if (includeHistory) {
       exportData.usageHistory = getAllUsageHistory();
       exportData.dailyTeamUsageSummary = getAllDailyTeamUsageSummary();
       exportData.domainCostHistory = getAllDomainCostHistory();
-      exportData.domainBudgets = getAllDomainBudgets();
     }
 
     return new NextResponse(JSON.stringify(exportData, null, 2), {

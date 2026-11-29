@@ -94,29 +94,29 @@ OmniRoute's database has **110 top-level TypeScript modules** in `src/lib/db/`. 
 
 OmniRoute has **110 top-level TypeScript files** in `src/lib/db/`. Below is a sampling of core modules; see the directory listing for the complete list:
 
-| Module                  | Tables                                                         | Responsibility                                                            |
-| ----------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `providers.ts`          | `provider_connections`                                         | OAuth/API key provider registration and credentials                       |
-| `models.ts`             | `key_value` (model data)                                       | Model definitions, capabilities, pricing                                  |
-| `combos.ts`             | `combos`                                                       | Combo routing configs and ordering                                        |
-| `apiKeys.ts`            | `api_keys`                                                     | API key lifecycle, scopes, quota tracking                                 |
-| `settings.ts`           | `key_value`, `api_keys`, `combos`                              | System configuration and shared KV store                                  |
-| `backup.ts`             | —                                                              | Backup export/import operations                                           |
-| `proxies.ts`            | `proxy_registry`, `proxy_assignments`, `provider_connections`  | Proxy configs and routing rules                                           |
-| `prompts.ts`            | `prompt_templates`                                             | Reusable prompt templates, versioning                                     |
-| `webhooks.ts`           | `webhooks`                                                     | Event-driven webhook subscriptions and logs                               |
-| `detailedLogs.ts`       | `request_detail_logs`                                          | Per-request audit logging (optional, high volume)                         |
-| `domainState.ts`        | `domain_*` (5 tables)                                          | Domain budgets, circuit breakers, lockouts, fallback chains, cost history |
-| `registeredKeys.ts`     | `registered_keys`, `account_key_limits`, `provider_key_limits` | Whitelisted API keys for MCP/A2A                                          |
-| `quotaSnapshots.ts`     | `quota_snapshots`                                              | Historical quota usage                                                    |
-| `modelComboMappings.ts` | `model_combo_mappings`                                         | Map models to combo defaults                                              |
-| `encryption.ts`         | —                                                              | Helpers for encrypting/decrypting fields                                  |
-| `readCache.ts`          | —                                                              | In-memory cache for read-heavy ops                                        |
-| `secrets.ts`            | `key_value` (encrypted entries)                                | Encrypted secret storage                                                  |
-| `stateReset.ts`         | —                                                              | Wipe/reset DB state for testing                                           |
-| `contextHandoffs.ts`    | `context_handoffs`                                             | Session context for agent handoff                                         |
-| `usage*.ts`             | `usage_history`, `call_logs`, `proxy_logs`                     | Usage tracking                                                            |
-| `compression*.ts`       | `compression_settings`, `compression_combos`                   | Compression config                                                        |
+| Module                  | Tables                                                         | Responsibility                                            |
+| ----------------------- | -------------------------------------------------------------- | --------------------------------------------------------- |
+| `providers.ts`          | `provider_connections`                                         | OAuth/API key provider registration and credentials       |
+| `models.ts`             | `key_value` (model data)                                       | Model definitions, capabilities, pricing                  |
+| `combos.ts`             | `combos`                                                       | Combo routing configs and ordering                        |
+| `apiKeys.ts`            | `api_keys`                                                     | API key lifecycle, scopes, quota tracking                 |
+| `settings.ts`           | `key_value`, `api_keys`, `combos`                              | System configuration and shared KV store                  |
+| `backup.ts`             | —                                                              | Backup export/import operations                           |
+| `proxies.ts`            | `proxy_registry`, `proxy_assignments`, `provider_connections`  | Proxy configs and routing rules                           |
+| `prompts.ts`            | `prompt_templates`                                             | Reusable prompt templates, versioning                     |
+| `webhooks.ts`           | `webhooks`                                                     | Event-driven webhook subscriptions and logs               |
+| `detailedLogs.ts`       | `request_detail_logs`                                          | Per-request audit logging (optional, high volume)         |
+| `domainState.ts`        | `domain_*` (4 tables)                                          | Circuit breakers, lockouts, fallback chains, cost history |
+| `registeredKeys.ts`     | `registered_keys`, `account_key_limits`, `provider_key_limits` | Whitelisted API keys for MCP/A2A                          |
+| `quotaSnapshots.ts`     | `quota_snapshots`                                              | Historical quota usage                                    |
+| `modelComboMappings.ts` | `model_combo_mappings`                                         | Map models to combo defaults                              |
+| `encryption.ts`         | —                                                              | Helpers for encrypting/decrypting fields                  |
+| `readCache.ts`          | —                                                              | In-memory cache for read-heavy ops                        |
+| `secrets.ts`            | `key_value` (encrypted entries)                                | Encrypted secret storage                                  |
+| `stateReset.ts`         | —                                                              | Wipe/reset DB state for testing                           |
+| `contextHandoffs.ts`    | `context_handoffs`                                             | Session context for agent handoff                         |
+| `usage*.ts`             | `usage_history`, `call_logs`, `proxy_logs`                     | Usage tracking                                            |
+| `compression*.ts`       | `compression_settings`, `compression_combos`                   | Compression config                                        |
 
 ### Module Boundaries
 
@@ -141,25 +141,23 @@ This rule is enforced by code review — there's no static check, but violations
 
 ### Core Tables (created in initial migration)
 
-| Table                      | Purpose                          | Key columns                                                             |
-| -------------------------- | -------------------------------- | ----------------------------------------------------------------------- |
-| `provider_connections`     | Provider credentials (encrypted) | `id`, `provider`, `auth_type`, `api_key`, `is_active`                   |
-| `provider_nodes`           | Provider node routing info       | `id`, `type`, `name`, `base_url`, `created_at`                          |
-| `key_value`                | General KV store                 | `namespace`, `key`, `value`                                             |
-| `combos`                   | Routing combo definitions        | `id`, `name`, `data`, `sort_order`                                      |
-| `api_keys`                 | API keys for the gateway         | `id`, `name`, `key`, `machine_id`, `allowed_models`                     |
-| `db_meta`                  | Database metadata                | `key`, `value`                                                          |
-| `usage_history`            | Request usage records            | `id`, `provider`, `model`, `tokens_input`, `tokens_output`, `timestamp` |
-| `call_logs`                | Request payloads & responses     | `id`, `timestamp`, `status`, `model`, `provider`, `latency_ms`          |
-| `proxy_logs`               | Proxy request logs               | `id`, `timestamp`, `proxy_type`, `status`, `provider`                   |
-| `domain_fallback_chains`   | Model-to-provider chains         | `model`, `chain`                                                        |
-| `domain_budgets`           | Per-domain spend budgets         | `api_key_id`, `daily_limit_usd`, `warning_threshold`, `reset_interval`  |
-| `domain_budget_reset_logs` | Budget reset history             | `id`, `api_key_id`, `reset_interval`, `previous_spend`, `reset_at`      |
-| `domain_cost_history`      | Per-domain cost tracking         | `id`, `api_key_id`, `cost`, `timestamp`                                 |
-| `domain_lockout_state`     | Domain rate-limit state          | `identifier`, `attempts`, `locked_until`                                |
-| `domain_circuit_breakers`  | Circuit breaker state per domain | `name`, `state`, `failure_count`, `last_failure_time`                   |
-| `semantic_cache`           | LLM response cache               | `id`, `signature`, `model`, `prompt_hash`, `response`                   |
-| `quota_snapshots`          | Historical quota snapshots       | `id`, `provider`, `connection_id`, `window_key`, `remaining_percentage` |
+| Table                     | Purpose                          | Key columns                                                             |
+| ------------------------- | -------------------------------- | ----------------------------------------------------------------------- |
+| `provider_connections`    | Provider credentials (encrypted) | `id`, `provider`, `auth_type`, `api_key`, `is_active`                   |
+| `provider_nodes`          | Provider node routing info       | `id`, `type`, `name`, `base_url`, `created_at`                          |
+| `key_value`               | General KV store                 | `namespace`, `key`, `value`                                             |
+| `combos`                  | Routing combo definitions        | `id`, `name`, `data`, `sort_order`                                      |
+| `api_keys`                | API keys for the gateway         | `id`, `name`, `key`, `machine_id`, `allowed_models`                     |
+| `db_meta`                 | Database metadata                | `key`, `value`                                                          |
+| `usage_history`           | Request usage records            | `id`, `provider`, `model`, `tokens_input`, `tokens_output`, `timestamp` |
+| `call_logs`               | Request payloads & responses     | `id`, `timestamp`, `status`, `model`, `provider`, `latency_ms`          |
+| `proxy_logs`              | Proxy request logs               | `id`, `timestamp`, `proxy_type`, `status`, `provider`                   |
+| `domain_fallback_chains`  | Model-to-provider chains         | `model`, `chain`                                                        |
+| `domain_cost_history`     | Per-domain cost tracking         | `id`, `api_key_id`, `cost`, `timestamp`                                 |
+| `domain_lockout_state`    | Domain rate-limit state          | `identifier`, `attempts`, `locked_until`                                |
+| `domain_circuit_breakers` | Circuit breaker state per domain | `name`, `state`, `failure_count`, `last_failure_time`                   |
+| `semantic_cache`          | LLM response cache               | `id`, `signature`, `model`, `prompt_hash`, `response`                   |
+| `quota_snapshots`         | Historical quota snapshots       | `id`, `provider`, `connection_id`, `window_key`, `remaining_percentage` |
 
 ### Additional Tables (added by later migrations)
 
@@ -540,8 +538,8 @@ The response is the `DbHealthCheckResult` produced by `runDbHealthCheck()`
   "issues": [
     {
       "type": "broken_reference",
-      "table": "domain_budgets",
-      "description": "Domain budgets referenced API keys that no longer exist.",
+      "table": "domain_cost_history",
+      "description": "Domain cost history referenced API keys that no longer exist.",
       "count": 2
     }
   ],

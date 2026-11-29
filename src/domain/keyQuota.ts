@@ -112,8 +112,8 @@ function monthStartMs(nowMs: number): number {
 
 /**
  * A metered call the gateway could not price never reaches the ledger the
- * monthly cap sums, so it would pass the cap as $0. Like the dollar budget and
- * the usage limit (#12341), the cap fails closed for the rest of that month
+ * monthly cap sums, so it would pass the cap as $0. Like the usage limit
+ * (#12341), the cap fails closed for the rest of that month
  * unless USAGE_LIMIT_IGNORE_UNPRICED is on.
  */
 function isMonthClosedByUnpricedUsage(

@@ -19,6 +19,7 @@ const { getUnpricedUsageReport } = await import("../../src/lib/usage/unpricedUsa
 const { getApiKeyUsageLimitStatus } = await import("../../src/lib/usage/apiKeyUsageLimits.ts");
 const { rollupUsageHistoryBeforeDate } = await import("../../src/lib/usage/aggregateHistory.ts");
 const costRules = await import("../../src/domain/costRules.ts");
+const { recordedSpend } = await import("./_helpers/recordedSpend.ts");
 const ocrRoute = await import("../../src/app/api/v1/ocr/route.ts");
 const embeddingRoute = await import("../../src/app/api/v1/embeddings/route.ts");
 const analyticsRoute = await import("../../src/app/api/usage/analytics/route.ts");
@@ -136,17 +137,16 @@ test("OCR records provider-reported pages, price, cost, key and connection witho
   assert.equal(ledger[0].request_id, response.headers.get("x-omniroute-request-id"));
 });
 
-test("OCR updates daily budgets and usage limits; a rejected next request never reaches Mistral", async () => {
+test("OCR updates recorded spend and usage limits; a rejected next request never reaches Mistral", async () => {
   const { key } = await seed("mistral", "mistral-ocr-4-1", { ocr_cost_per_page: 0.004 });
   await apiKeys.updateApiKeyPermissions(key.id, {
     usageLimitEnabled: true,
     weeklyUsageLimitUsd: 0.5,
   });
   apiKeys.clearApiKeyCaches();
-  costRules.setBudget(key.id, { dailyLimitUsd: 0.5 });
   const hits = mockOcr(155);
   assert.equal((await ocrRoute.POST(request("ocr", key.key, ocrBody))).status, 200);
-  near(costRules.checkBudget(key.id).periodUsed, 0.62);
+  near(recordedSpend(key.id), 0.62);
   const metadata = await apiKeys.getApiKeyMetadata(key.key);
   assert.ok(metadata);
   near((await getApiKeyUsageLimitStatus(metadata)).weeklySpentUsd, 0.62);
@@ -173,9 +173,8 @@ test("OCR metadata survives no-log while document contents and URLs are not reta
   near(Number((await settledLedger(key.id))[0].amount_usd), 0.008);
 });
 
-test("embeddings reach usage history, budgets and ledger exactly once per physical batch", async (t) => {
+test("embeddings reach usage history, recorded spend and ledger exactly once per physical batch", async (t) => {
   const { connection, key } = await seed("mistral", "mistral-embed", { input: 0.1, output: 0 });
-  costRules.setBudget(key.id, { dailyLimitUsd: 1 });
   t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
   const usage = { prompt_tokens: 1600, total_tokens: 1600 };
   globalThis.fetch = async () =>
@@ -195,7 +194,7 @@ test("embeddings reach usage history, budgets and ledger exactly once per physic
     rows.reduce((sum, row) => sum + row.tokens.input, 0),
     3200
   );
-  near(costRules.checkBudget(key.id).periodUsed, 0.00032);
+  near(recordedSpend(key.id), 0.00032);
   const ledger = await settledLedger(key.id);
   assert.equal(ledger.length, 2);
   near(
@@ -334,7 +333,6 @@ test("OpenRouter's reported embedding cost overrides the token estimate without 
     input: 0.11,
     output: 0,
   });
-  costRules.setBudget(key.id, { dailyLimitUsd: 1 });
   globalThis.fetch = async () =>
     Response.json({
       data: [{ index: 0, embedding: [0.1, 0.2] }],
@@ -348,7 +346,7 @@ test("OpenRouter's reported embedding cost overrides the token estimate without 
   );
   assert.equal(response.status, 200, await response.clone().text());
   near(Number(response.headers.get("x-omniroute-response-cost")), 0.123);
-  near(costRules.checkBudget(key.id).periodUsed, 0.123);
+  near(recordedSpend(key.id), 0.123);
   const row = (await getUsageHistory())[0];
   near(Number(row.providerCostUsd), 0.123);
   assert.equal(row.tokens.input, 1000);
@@ -383,7 +381,6 @@ test("EU-compatible embedding combos preserve the prefix, selected account and o
     models: [{ model: "eu-openrouter/mistralai/mistral-embed-2312", connectionId: connection.id }],
   });
   const key = await apiKeys.createApiKey("EU media", "synthetic-eu-machine");
-  costRules.setBudget(key.id, { dailyLimitUsd: 1 });
   globalThis.fetch = async (url) => {
     assert.equal(String(url), "https://eu.openrouter.ai/api/v1/embeddings");
     return Response.json({

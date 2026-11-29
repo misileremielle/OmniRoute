@@ -949,11 +949,3 @@ export function getAllDomainCostHistory(): Record<string, unknown>[] {
   const db = getDbInstance();
   return db.prepare("SELECT * FROM domain_cost_history").all() as Record<string, unknown>[];
 }
-
-/**
- * Returns all rows from `domain_budgets` for backup export.
- */
-export function getAllDomainBudgets(): Record<string, unknown>[] {
-  const db = getDbInstance();
-  return db.prepare("SELECT * FROM domain_budgets").all() as Record<string, unknown>[];
-}

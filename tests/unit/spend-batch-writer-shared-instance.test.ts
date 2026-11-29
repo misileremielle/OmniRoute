@@ -39,5 +39,5 @@ test("a cost buffered through one module copy is persisted by a flush through an
 
   assert.equal(result.flushedEntries, 1);
   assert.equal(routeCopy.spendBatchWriter.getPendingCostTotal("key-shared"), 0);
-  assert.ok(Math.abs(costRules.getDailyTotal("key-shared") - 0.0135) < 1e-9);
+  assert.ok(Math.abs(costRules.getRecordedSpendSince("key-shared", 0) - 0.0135) < 1e-9);
 });

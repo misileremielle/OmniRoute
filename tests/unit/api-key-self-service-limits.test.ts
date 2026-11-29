@@ -65,18 +65,7 @@ function makeDb(windowRows: Record<string, Row>, tokenRow: Row = {}) {
 function makeDeps(overrides: Record<string, unknown> = {}) {
   return {
     now: () => NOW,
-    getCostSummary: () => ({
-      budget: null,
-      totalCostMonth: 0,
-      totalCostPeriod: 0,
-      activeLimitUsd: 0,
-      resetInterval: null,
-      budgetResetAt: null,
-      periodStartAt: null,
-      nextResetAt: null,
-      warningThreshold: null,
-    }),
-    checkBudget: () => ({ allowed: true, activeLimitUsd: 0, resetInterval: null }),
+    getRecordedSpendSince: () => 0,
     getDbInstance: () => makeDb({}).db,
     getProviderConnectionById: async () => null,
     getProviderConnections: async () => [],
@@ -85,7 +74,6 @@ function makeDeps(overrides: Record<string, unknown> = {}) {
     },
     getProviderLimitsCache: () => null,
     quotaRefreshTracker: createQuotaRefreshTracker(),
-    getBudgetWindowTotal: () => 0,
     getApiKeyUsageLimitStatus: async () => {
       throw new Error("usage limits must not be read for this key");
     },
@@ -136,7 +124,7 @@ test("usage.daily is the UTC calendar day and usage.weekly the UTC ISO week, wit
   const costCalls: Array<[string, number]> = [];
   const deps = makeDeps({
     getDbInstance: () => db,
-    getBudgetWindowTotal: (apiKeyId: string, periodStartAt: number) => {
+    getRecordedSpendSince: (apiKeyId: string, periodStartAt: number) => {
       costCalls.push([apiKeyId, periodStartAt]);
       return periodStartAt === Date.parse(dayStart) ? 1.2345678 : 7.5;
     },
@@ -168,10 +156,15 @@ test("usage.daily is the UTC calendar day and usage.weekly the UTC ISO week, wit
     ["key-1", "key-1"],
     "window sums are scoped to the calling key"
   );
-  assert.deepEqual(costCalls, [
-    ["key-1", Date.parse(dayStart)],
-    ["key-1", Date.parse(weekStart)],
-  ]);
+  // The month-to-date usage.cost reads the same spend history from the month start.
+  assert.deepEqual(
+    [...costCalls].sort((a, b) => a[1] - b[1]),
+    [
+      ["key-1", Date.UTC(2026, 4, 1)],
+      ["key-1", Date.parse(weekStart)],
+      ["key-1", Date.parse(dayStart)],
+    ]
+  );
   // Existing fields keep their shape.
   assert.equal(status.usage.cost.period, "monthly");
   assert.equal(typeof status.usage.tokens.totalTokens, "number");
@@ -251,53 +244,6 @@ test("usage limits are skipped when disabled or when no limit value is set", asy
       false
     );
   }
-});
-
-test("budget entry uses the budget's own window and reports exceeded only when the enforcer rejects", async () => {
-  const periodStartAt = Date.UTC(2026, 4, 25);
-  const budgetResetAt = Date.UTC(2026, 5, 1);
-  const verdict = {
-    allowed: true,
-    activeLimitUsd: 20,
-    periodUsed: 5,
-    resetInterval: "weekly",
-    periodStartAt,
-    budgetResetAt,
-  };
-
-  const within = await buildApiKeySelfServiceStatus(
-    baseMetadata,
-    makeDeps({ checkBudget: () => verdict })
-  );
-  assert.deepEqual(byId(within.limits).get("budget"), {
-    id: "budget",
-    source: "budget",
-    metric: "usd",
-    window: "weekly",
-    scope: { type: "global", value: null },
-    limit: 20,
-    used: 5,
-    remaining: 15,
-    utilization: 0.25,
-    exceeded: false,
-    periodStartAt: "2026-05-25T00:00:00.000Z",
-    resetAt: "2026-06-01T00:00:00.000Z",
-  });
-
-  const over = await buildApiKeySelfServiceStatus(
-    baseMetadata,
-    makeDeps({ checkBudget: () => ({ ...verdict, allowed: false, periodUsed: 25 }) })
-  );
-  const budget = byId(over.limits).get("budget");
-  assert.equal(budget?.exceeded, true);
-  assert.equal(budget?.utilization, 1);
-  assert.equal(budget?.remaining, 0);
-
-  const none = await buildApiKeySelfServiceStatus(
-    baseMetadata,
-    makeDeps({ checkBudget: () => ({ allowed: true, activeLimitUsd: 0, resetInterval: null }) })
-  );
-  assert.equal(byId(none.limits).has("budget"), false);
 });
 
 test("token_limit entries cover enabled limits with their scope and the enforcer's >= comparison", async () => {
@@ -410,13 +356,14 @@ test("a failing limit source is omitted without failing the status or leaking th
     listTokenLimits: () => {
       throw new Error("SQLITE_CORRUPT: database disk image is malformed");
     },
-    checkBudget: () => ({
-      allowed: true,
-      activeLimitUsd: 10,
-      periodUsed: 1,
-      resetInterval: "daily",
-      periodStartAt: Date.UTC(2026, 4, 27),
-      budgetResetAt: Date.UTC(2026, 4, 28),
+    getKeyQuotaStatus: () => ({
+      enabled: true,
+      limits: { tpmLimit: 1000, rpmLimit: null, monthlyAmountUsd: null },
+      counters: { tpmUsed: 10, rpmUsed: 0, monthlyAmountUsd: 0 },
+      tpmExceeded: false,
+      rpmExceeded: false,
+      monthlyExceeded: false,
+      windowResetAtIso: "2026-05-27T15:31:00.000Z",
     }),
   });
 
@@ -424,7 +371,7 @@ test("a failing limit source is omitted without failing the status or leaking th
 
   assert.deepEqual(
     status.limits.map((entry: LimitEntry) => entry.id),
-    ["budget"]
+    ["key_quota:tpm"]
   );
   assert.equal(JSON.stringify(status).includes("SQLITE_CORRUPT"), false);
   assert.equal(warnings.length, 1);

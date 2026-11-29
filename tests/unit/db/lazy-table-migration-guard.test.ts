@@ -33,11 +33,6 @@ const BOOT_TIME_TABLES: Record<string, { why: string; callSite: string; contains
     callSite: "src/lib/db/core.ts",
     contains: "CREATE TABLE IF NOT EXISTS _omniroute_migrations",
   },
-  domain_budget_reset_logs: {
-    why: "part of core.ts SCHEMA_SQL, which getDbInstance() runs on every open via SCHEMA_TABLES_SQL",
-    callSite: "src/lib/db/core.ts",
-    contains: "db.exec(SCHEMA_TABLES_SQL);",
-  },
 };
 
 /**

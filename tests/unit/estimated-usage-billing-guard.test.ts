@@ -13,7 +13,7 @@ process.env.DATA_DIR = TEST_DATA_DIR;
 
 const core = await import("../../src/lib/db/core.ts");
 const callLogs = await import("../../src/lib/usage/callLogs.ts");
-const { getDailyTotal } = await import("../../src/domain/costRules.ts");
+const { recordedSpend } = await import("./_helpers/recordedSpend.ts");
 const { handleChatCore } = await import("../../open-sse/handlers/chatCore.ts");
 const { extractUsage, filterUsageForFormat, isEstimatedUsage } =
   await import("../../open-sse/utils/usageTracking.ts");
@@ -115,10 +115,10 @@ async function persistedLog(apiKeyId: string) {
 
 async function spend(apiKeyId: string): Promise<number> {
   const deadline = Date.now() + 5_000;
-  let total = getDailyTotal(apiKeyId);
+  let total = recordedSpend(apiKeyId);
   while (total === 0 && Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, 50));
-    total = getDailyTotal(apiKeyId);
+    total = recordedSpend(apiKeyId);
   }
   return total;
 }

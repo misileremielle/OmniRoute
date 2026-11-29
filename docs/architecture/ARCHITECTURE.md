@@ -237,7 +237,6 @@ Management domains:
 - Resilience reset: `src/app/api/resilience/reset` (POST) — reset provider breakers
 - Cache stats: `src/app/api/cache/stats` (GET/DELETE)
 - Telemetry: `src/app/api/telemetry/summary` (GET)
-- Budget: `src/app/api/usage/budget` (GET/POST)
 - Fallback chains: `src/app/api/fallback/chains` (GET/POST/DELETE)
 - Sync tokens: `src/app/api/sync/tokens` (GET/POST), `src/app/api/sync/tokens/[id]` (GET/DELETE)
 - Config bundle: `src/app/api/sync/bundle` (GET, ETag-versioned snapshot of settings/providers/combos/keys)
@@ -288,7 +287,7 @@ Services (business logic):
 
 Domain layer modules:
 
-- Cost rules/budgets: `src/domain/costRules.ts`
+- Cost recording: `src/domain/costRules.ts`
 - Fallback policy: `src/domain/fallbackPolicy.ts`
 - Reserved combo-resolution contract: `src/domain/comboResolver.ts`; live routing uses `open-sse/services/combo.ts`
 - Lockout policy: `src/domain/lockoutPolicy.ts`
@@ -509,7 +508,7 @@ Usage persistence:
 Domain State DB (SQLite):
 
 - `src/lib/db/domainState.ts` — CRUD operations for domain state
-- Tables (created in `src/lib/db/core.ts`): `domain_fallback_chains`, `domain_budgets`, `domain_cost_history`, `domain_lockout_state`, `domain_circuit_breakers`
+- Tables (created in `src/lib/db/core.ts`): `domain_fallback_chains`, `domain_cost_history`, `domain_lockout_state`, `domain_circuit_breakers`
 - Write-through cache pattern: in-memory Maps are authoritative at runtime; mutations are written synchronously to SQLite; state is restored from DB on cold start
 
 ## 4) Auth + Security Surfaces

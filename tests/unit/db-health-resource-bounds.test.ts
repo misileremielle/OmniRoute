@@ -20,7 +20,6 @@ function fixture() {
       created_at TEXT, updated_at TEXT
     );
     CREATE TABLE api_keys (id TEXT PRIMARY KEY);
-    CREATE TABLE domain_budgets (api_key_id TEXT);
     CREATE TABLE domain_cost_history (api_key_id TEXT);
     CREATE TABLE domain_fallback_chains (chain TEXT);
     CREATE TABLE domain_lockout_state (attempts TEXT);
@@ -262,7 +261,6 @@ for (const firstIssue of ["invalid", "pins", "quota", "domain", "schema"] as con
         if (firstIssue !== "schema" && firstIssue !== "domain") seedSnapshots(raw, 25);
         if (firstIssue !== "schema") {
           raw.exec(`
-            INSERT INTO domain_budgets VALUES ('missing');
             INSERT INTO domain_cost_history VALUES ('missing');
             INSERT INTO domain_fallback_chains VALUES ('{invalid');
             INSERT INTO domain_lockout_state VALUES ('{invalid');

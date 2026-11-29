@@ -29,13 +29,7 @@ import {
   type ListPriceCache,
   type PriceTokensFn,
 } from "./apiKeySelfServiceListPrice";
-import {
-  isoOrNull,
-  roundNumber,
-  toNumber,
-  type DateLike,
-  type JsonRecord,
-} from "./apiKeySelfServiceShared";
+import { isoOrNull, roundNumber, toNumber, type JsonRecord } from "./apiKeySelfServiceShared";
 
 export interface ApiKeySelfServiceMetadata {
   id: string;
@@ -66,20 +60,6 @@ interface DbLike {
   prepare: (sql: string) => StatementLike;
 }
 
-interface CostSummaryLike {
-  budget: unknown;
-  totalCostMonth: number;
-  totalCostPeriod: number;
-  activeLimitUsd: number;
-  resetInterval: string | null;
-  budgetResetAt: DateLike;
-  periodStartAt: DateLike;
-  nextResetAt: DateLike;
-  warningThreshold: number | null;
-}
-
-type GetCostSummaryFn = (apiKeyId: string) => CostSummaryLike;
-type CheckBudgetFn = (apiKeyId: string) => unknown;
 type GetDbInstanceFn = () => DbLike;
 type GetProviderConnectionByIdFn = (connectionId: string) => Promise<unknown>;
 type GetProviderConnectionsFn = (filters?: Record<string, unknown>) => Promise<unknown[]>;
@@ -90,15 +70,13 @@ type FetchAndPersistProviderLimitsFn = (
 
 export interface ApiKeySelfServiceDeps {
   now?: () => number;
-  getCostSummary?: GetCostSummaryFn;
-  checkBudget?: CheckBudgetFn;
   getDbInstance?: GetDbInstanceFn;
   getProviderConnectionById?: GetProviderConnectionByIdFn;
   getProviderConnections?: GetProviderConnectionsFn;
   fetchAndPersistProviderLimits?: FetchAndPersistProviderLimitsFn;
   getProviderLimitsCache?: (connectionId: string) => ProviderLimitsCacheLike | null;
   quotaRefreshTracker?: QuotaRefreshTracker;
-  getBudgetWindowTotal?: (apiKeyId: string, periodStartAt: number) => number;
+  getRecordedSpendSince?: (apiKeyId: string, sinceMs: number) => number;
   getApiKeyUsageLimitStatus?: (metadata: SelfServiceLimitMetadata) => Promise<UsageLimitStatusLike>;
   listTokenLimits?: (apiKeyId: string) => TokenLimitLike[];
   getWindowUsage?: (limit: TokenLimitLike, now: number) => number;
@@ -129,10 +107,6 @@ interface TokenTotals {
   totalTokens: number;
 }
 
-function withDateFallback(value: DateLike, fallback: number): DateLike {
-  return isoOrNull(value) === null ? fallback : value;
-}
-
 function getCurrentMonthWindow(now: number) {
   const date = new Date(now);
   const start = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1, 0, 0, 0, 0);
@@ -140,33 +114,22 @@ function getCurrentMonthWindow(now: number) {
   return { periodStartAt: start, resetAt: next };
 }
 
-function buildCostStatus(summary: CostSummaryLike, now: number) {
-  const hasBudget = !!summary.budget && toNumber(summary.activeLimitUsd) > 0;
-  const fallbackWindow = getCurrentMonthWindow(now);
-  const periodStartAt = hasBudget
-    ? withDateFallback(summary.periodStartAt, fallbackWindow.periodStartAt)
-    : fallbackWindow.periodStartAt;
-  const resetAt = hasBudget
-    ? withDateFallback(summary.nextResetAt ?? summary.budgetResetAt, fallbackWindow.resetAt)
-    : fallbackWindow.resetAt;
-  const usedUsd = hasBudget
-    ? roundNumber(toNumber(summary.totalCostPeriod))
-    : roundNumber(toNumber(summary.totalCostMonth));
-  const limitUsd = hasBudget ? roundNumber(toNumber(summary.activeLimitUsd)) : null;
-  const remainingUsd = limitUsd === null ? null : roundNumber(Math.max(limitUsd - usedUsd, 0));
-  const usedPercent =
-    limitUsd === null || limitUsd <= 0 ? null : roundNumber((usedUsd / limitUsd) * 100, 2);
-
+/**
+ * Month-to-date recorded spend (UTC calendar month). Dollar caps are reported in
+ * `limits[]`.
+ */
+function buildCostStatus(
+  apiKeyId: string,
+  now: number,
+  getRecordedSpendSince: (apiKeyId: string, sinceMs: number) => number
+) {
+  const window = getCurrentMonthWindow(now);
   return {
-    period: (hasBudget ? summary.resetInterval : "monthly") ?? "monthly",
+    period: "monthly",
     currency: "USD",
-    usedUsd,
-    limitUsd,
-    remainingUsd,
-    usedPercent,
-    warningThreshold: hasBudget ? (summary.warningThreshold ?? null) : null,
-    resetAt: isoOrNull(resetAt),
-    periodStartAt: isoOrNull(periodStartAt),
+    usedUsd: roundNumber(toNumber(getRecordedSpendSince(apiKeyId, window.periodStartAt))),
+    resetAt: isoOrNull(window.resetAt),
+    periodStartAt: isoOrNull(window.periodStartAt),
   };
 }
 
@@ -216,15 +179,10 @@ interface DefaultDepsLoader {
 // stub a whole group never touch the real DB or network modules behind it.
 const DEFAULT_DEPS_LOADERS: DefaultDepsLoader[] = [
   {
-    keys: ["getCostSummary", "checkBudget", "getBudgetWindowTotal"],
-    load: async () => {
-      const m = await import("@/domain/costRules");
-      return {
-        getCostSummary: m.getCostSummary,
-        checkBudget: m.checkBudget,
-        getBudgetWindowTotal: m.getBudgetWindowTotal,
-      };
-    },
+    keys: ["getRecordedSpendSince"],
+    load: async () => ({
+      getRecordedSpendSince: (await import("@/domain/costRules")).getRecordedSpendSince,
+    }),
   },
   {
     keys: ["getDbInstance"],
@@ -329,7 +287,6 @@ function accountQuotaDeps(deps: RequiredDeps): AccountQuotaDeps {
 function limitDeps(deps: RequiredDeps): SelfServiceLimitDeps {
   return {
     now: deps.now,
-    checkBudget: deps.checkBudget,
     getApiKeyUsageLimitStatus: deps.getApiKeyUsageLimitStatus,
     listTokenLimits: deps.listTokenLimits,
     getWindowUsage: deps.getWindowUsage,
@@ -366,9 +323,7 @@ export async function buildApiKeySelfServiceStatus(
 
   const resolvedDeps = await normalizeDeps(deps);
   const now = resolvedDeps.now();
-  const summary = resolvedDeps.getCostSummary(metadata.id);
-
-  const cost = buildCostStatus(summary, now);
+  const cost = buildCostStatus(metadata.id, now, resolvedDeps.getRecordedSpendSince);
   const costPeriodStartAt =
     cost.periodStartAt ?? new Date(getCurrentMonthWindow(now).periodStartAt).toISOString();
   // /v1/me/status totals and limit windows (aggregateTokens, buildUsageWindowSummary below)
@@ -380,16 +335,16 @@ export async function buildApiKeySelfServiceStatus(
     db,
     metadata.id,
     getUtcDayWindow(now),
-    resolvedDeps.getBudgetWindowTotal
+    resolvedDeps.getRecordedSpendSince
   );
   const weekly = buildUsageWindowSummary(
     db,
     metadata.id,
     getUtcIsoWeekWindow(now),
-    resolvedDeps.getBudgetWindowTotal
+    resolvedDeps.getRecordedSpendSince
   );
   // List-price value next to the metered spend, for the usage.cost, daily and weekly windows.
-  // Cached per key and window starts, so a new day, week or budget period is never served old.
+  // Cached per key and window starts, so a new day, week or month is never served old.
   const windowStarts = [costPeriodStartAt, daily.periodStartAt, weekly.periodStartAt];
   const listPrices = resolvedDeps.listPriceCache.memoize(
     JSON.stringify([metadata.id, ...windowStarts]),

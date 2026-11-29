@@ -8,7 +8,7 @@
  *
  * The pin is a REWRITE, never a grant: the rewritten model still flows through
  * `enforceApiKeyPolicy`, so it cannot widen what the key may call (allowedModels,
- * allowedCombos) nor skip its budget.
+ * allowedCombos).
  *
  * Rules:
  *   R1 The column is nullable with no default (keys predating it are unpinned).
@@ -17,7 +17,7 @@
  *   R4 The value round-trips through the DB and the metadata cache.
  *   R5 resolveApiKeyForcedModel reads the presented key's pin; nothing else pins.
  *   R6 Precedence: key pin > X-Route-Model > body.model.
- *   R7 The pin cannot bypass allowedModels / allowedCombos / budget.
+ *   R7 The pin cannot bypass allowedModels / allowedCombos.
  *   R8 /v1/models lists only the pinned model for a pinned key.
  *   R9 chat.ts resolves the pin BEFORE the policy check, and the route forwards it.
  */
@@ -240,19 +240,6 @@ test("R7c: a pinned combo outside allowedCombos is rejected", async () => {
   const policy = await enforceApiKeyPolicy(request, modelStr);
   assert.ok(policy.rejection, "the pin must not widen allowedCombos");
   assert.equal(policy.rejection.status, 403);
-});
-
-test("R7d: a pinned key with an exhausted budget is still rejected", async () => {
-  const key = await seedKey({ forcedModel: "openai/gpt-4.1" });
-  const meta = await apiKeysDb.getApiKeyMetadata(key.key);
-  costRules.setBudget(meta.id, { dailyLimitUsd: 1, warningThreshold: 0.5 });
-  costRules.recordCost(meta.id, 2);
-
-  const request = chatRequest(key.key);
-  const modelStr = await routedModel(request, { model: "anthropic/claude-sonnet-4" });
-  const policy = await enforceApiKeyPolicy(request, modelStr);
-  assert.ok(policy.rejection, "the pin must not skip the budget check");
-  assert.equal(policy.rejection.status, 429);
 });
 
 test("R8: the catalog lists only the pinned model for a pinned key", async () => {

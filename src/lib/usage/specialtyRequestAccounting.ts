@@ -1,4 +1,4 @@
-import { recordCost, recordUnpricedBudgetUsage } from "@/domain/costRules";
+import { recordCost, recordUnpricedUsage } from "@/domain/costRules";
 import { isFlatRateProvider } from "./flatRateProviders";
 import { calculateCostDetailed } from "./costCalculator";
 import { saveRequestUsage, type UsageEntry } from "./usageHistory";
@@ -21,7 +21,7 @@ function recordBill(input: Identity, costUsd: number | null, tokens?: unknown): 
   if (!input.apiKeyId || isFlatRateProvider(input.provider)) return;
   try {
     if (costUsd === null) {
-      recordUnpricedBudgetUsage(input.apiKeyId, input);
+      recordUnpricedUsage(input.apiKeyId, input);
       return;
     }
     recordCost(input.apiKeyId, costUsd, { ...input, tokens, success: true });

@@ -80,20 +80,7 @@ function makeDeps(overrides: Record<string, unknown> = {}) {
     dbParams,
     deps: {
       now: () => Date.UTC(2026, 4, 29, 12, 0, 0),
-      getCostSummary: () => ({
-        budget: null,
-        totalCostMonth: 12.34,
-        totalCostPeriod: 0,
-        activeLimitUsd: 0,
-        resetInterval: null,
-        resetTime: null,
-        budgetResetAt: null,
-        lastBudgetResetAt: null,
-        periodStartAt: null,
-        nextResetAt: null,
-        warningThreshold: null,
-      }),
-      checkBudget: () => ({ allowed: true }),
+      getRecordedSpendSince: () => 12.34,
       getDbInstance: () => ({
         prepare: () => ({
           get: (...params: unknown[]) => {
@@ -109,7 +96,6 @@ function makeDeps(overrides: Record<string, unknown> = {}) {
       },
       getProviderLimitsCache: () => null,
       quotaRefreshTracker: createQuotaRefreshTracker(),
-      getBudgetWindowTotal: () => 0,
       getApiKeyUsageLimitStatus: async () => {
         throw new Error("unexpected usage limit read");
       },
@@ -134,7 +120,7 @@ function makeDeps(overrides: Record<string, unknown> = {}) {
   };
 }
 
-test("self-service status reports own cost and token usage with null budget fields when no budget exists", async () => {
+test("self-service status reports own month-to-date cost and token usage", async () => {
   const metadata = {
     id: "key-a",
     name: "team-a",
@@ -147,9 +133,9 @@ test("self-service status reports own cost and token usage with null budget fiel
 
   assert.deepEqual(status.apiKey, { id: "key-a", name: "team-a" });
   assert.equal(status.usage.cost.usedUsd, 12.34);
-  assert.equal(status.usage.cost.limitUsd, null);
-  assert.equal(status.usage.cost.remainingUsd, null);
-  assert.equal(status.usage.cost.usedPercent, null);
+  for (const removed of ["limitUsd", "remainingUsd", "usedPercent", "warningThreshold"]) {
+    assert.equal(removed in status.usage.cost, false, `cost.${removed} was removed with budgets`);
+  }
   assert.equal(status.usage.cost.period, "monthly");
   assert.equal(status.usage.tokens.totalTokens, 1065);
   assert.equal(dbParams[0][0], "key-a");
@@ -157,69 +143,27 @@ test("self-service status reports own cost and token usage with null budget fiel
   assert.equal("accountQuota" in status, false);
 });
 
-test("self-service status reports USD budget percentage using the budget period", async () => {
+test("self-service cost covers the current UTC month and reads spend from its start", async () => {
   const metadata = {
-    id: "key-budget",
-    name: "budgeted",
+    id: "key-month",
+    name: "month",
     scopes: [SELF_USAGE_SCOPE],
     allowedConnections: [],
   };
-  const periodStart = Date.UTC(2026, 4, 1, 0, 0, 0);
-  const nextReset = Date.UTC(2026, 5, 1, 0, 0, 0);
+  const spendQueries: Array<[string, number]> = [];
   const { deps } = makeDeps({
-    getCostSummary: () => ({
-      budget: { resetInterval: "monthly" },
-      totalCostMonth: 99,
-      totalCostPeriod: 12.5,
-      activeLimitUsd: 50,
-      resetInterval: "monthly",
-      resetTime: "00:00",
-      budgetResetAt: nextReset,
-      lastBudgetResetAt: periodStart,
-      periodStartAt: periodStart,
-      nextResetAt: nextReset,
-      warningThreshold: 0.8,
-    }),
+    getRecordedSpendSince: (apiKeyId: string, sinceMs: number) => {
+      spendQueries.push([apiKeyId, sinceMs]);
+      return 12.5;
+    },
   });
 
   const status = await buildApiKeySelfServiceStatus(metadata, deps);
 
   assert.equal(status.usage.cost.usedUsd, 12.5);
-  assert.equal(status.usage.cost.limitUsd, 50);
-  assert.equal(status.usage.cost.remainingUsd, 37.5);
-  assert.equal(status.usage.cost.usedPercent, 25);
   assert.equal(status.usage.cost.periodStartAt, "2026-05-01T00:00:00.000Z");
   assert.equal(status.usage.cost.resetAt, "2026-06-01T00:00:00.000Z");
-});
-
-test("self-service status preserves ISO and Date budget timestamps", async () => {
-  const metadata = {
-    id: "key-budget-date",
-    name: "budgeted date",
-    scopes: [SELF_USAGE_SCOPE],
-    allowedConnections: [],
-  };
-  const { deps, dbParams } = makeDeps({
-    getCostSummary: () => ({
-      budget: { resetInterval: "weekly" },
-      totalCostMonth: 99,
-      totalCostPeriod: 15,
-      activeLimitUsd: 60,
-      resetInterval: "weekly",
-      resetTime: "00:00",
-      budgetResetAt: null,
-      lastBudgetResetAt: null,
-      periodStartAt: "2026-05-18T00:00:00.000Z",
-      nextResetAt: new Date("2026-05-25T00:00:00.000Z"),
-      warningThreshold: 0.8,
-    }),
-  });
-
-  const status = await buildApiKeySelfServiceStatus(metadata, deps);
-
-  assert.equal(status.usage.cost.periodStartAt, "2026-05-18T00:00:00.000Z");
-  assert.equal(status.usage.cost.resetAt, "2026-05-25T00:00:00.000Z");
-  assert.equal(dbParams[0][1], "2026-05-18T00:00:00.000Z");
+  assert.deepEqual(spendQueries[0], ["key-month", Date.UTC(2026, 4, 1, 0, 0, 0)]);
 });
 
 test("self-service status reports all explicitly allowed provider account quotas", async () => {

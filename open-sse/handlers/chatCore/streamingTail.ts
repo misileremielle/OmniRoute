@@ -55,7 +55,7 @@ import {
   resolveConnectionTimeoutMs,
   resolveTargetStreamActiveTimeoutMs,
 } from "./upstreamTimeouts.ts";
-import { recordCost, recordUnpricedBudgetUsage } from "@/domain/costRules";
+import { recordCost, recordUnpricedUsage } from "@/domain/costRules";
 import { calculateCost, calculateCostDetailed } from "@/lib/usage/costCalculator";
 import { appendRequestLog, trackPendingRequest } from "@/lib/usageDb";
 import { isRegisteredFeatureFlagEnabled } from "../../utils/registeredFeatureFlag.ts";
@@ -599,15 +599,15 @@ export async function runStreamingTail(deps: StreamingTailDeps) {
       streamUsage,
       serviceTier: effectiveServiceTier,
       calculateCost: calculateCostDetailed,
-      // Only the budget-consumable share may draw down the allowance.
+      // Only the metered share is recorded as spend.
       recordCost: (apiKeyId, cost, details) => {
         const budgetCost = meteredBudgetCost(provider, cost);
         if (budgetCost > 0) recordCost(apiKeyId, budgetCost, details);
       },
-      // A metered model with no price must not pass the dollar budget as $0.
+      // A metered model with no price must not pass the USD key quota as $0.
       recordUnpricedCost: (apiKeyId, cost) => {
         if (isUnpricedMeteredCost(provider, cost)) {
-          recordUnpricedBudgetUsage(apiKeyId, { provider, model });
+          recordUnpricedUsage(apiKeyId, { provider, model });
         }
       },
       ledger: buildStreamLedgerDetails(effectiveServiceTier, normalizedStreamStatus < 400, traceId),
