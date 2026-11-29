@@ -6698,53 +6698,6 @@ paths:
         "200":
           description: Policy deleted
 
-  /api/compliance/audit-log:
-    get:
-      tags: [System]
-      summary: Get compliance audit log
-      description: >
-        Returns paginated audit log entries. Use `level=high` to filter to
-        high-level actions only (powers the Activity feed). Use `level=all`
-        (default) for full compliance table.
-      security:
-        - bearerAuth: []
-      parameters:
-        - name: level
-          in: query
-          schema:
-            type: string
-            enum: [high, all]
-            default: all
-          description: "high = Activity feed events only; all = all audit events"
-        - name: action
-          in: query
-          schema:
-            type: string
-          description: Filter by exact action string (e.g. "provider.added")
-        - name: actor
-          in: query
-          schema:
-            type: string
-          description: Filter by actor identifier
-        - name: limit
-          in: query
-          schema:
-            type: integer
-            default: 50
-            maximum: 500
-        - name: offset
-          in: query
-          schema:
-            type: integer
-            default: 0
-      responses:
-        "200":
-          description: Audit log entries
-        "401":
-          description: Unauthorized
-        "500":
-          description: Internal server error
-
   # ─── Quota Sharing (Group B, plan 22) ────────────────────────────
 
   /api/quota/pools:

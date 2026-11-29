@@ -822,11 +822,6 @@
       "count": 1
     }
   },
-  "src/lib/compliance/index.ts": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
   "src/lib/copilot/engine.ts": {
     "no-unused-vars": {
       "count": 2
@@ -1515,11 +1510,6 @@
       "count": 1
     }
   },
-  "tests/unit/admin-audit-events.test.ts": {
-    "typescript/no-explicit-any": {
-      "count": 11
-    }
-  },
   "tests/unit/admission-virtual-lanes-9654.test.ts": {
     "no-unused-vars": {
       "count": 1
@@ -2169,11 +2159,6 @@
       "count": 1
     }
   },
-  "tests/unit/compliance-audit-route.test.ts": {
-    "typescript/no-explicit-any": {
-      "count": 1
-    }
-  },
   "tests/unit/compliance-index.test.ts": {
     "typescript/no-explicit-any": {
       "count": 5
@@ -2666,7 +2651,7 @@
   },
   "tests/unit/log-retention.test.ts": {
     "typescript/no-explicit-any": {
-      "count": 12
+      "count": 11
     }
   },
   "tests/unit/log-rotation.test.ts": {

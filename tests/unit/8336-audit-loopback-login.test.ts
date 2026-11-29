@@ -29,7 +29,6 @@ const ORIGINAL_INITIAL_PASSWORD = process.env.INITIAL_PASSWORD;
 
 const ipUtils = await import("../../src/lib/ipUtils.ts");
 const core = await import("../../src/lib/db/core.ts");
-const compliance = await import("../../src/lib/compliance/index.ts");
 const loginRoute = await import("../../src/app/api/auth/login/route.ts");
 
 const originalGetCookieStore = loginRoute.authRouteInternals.getCookieStore;
@@ -93,27 +92,12 @@ async function postWrongPassword(forwardedFor: string) {
   );
 }
 
-test("auth.login.failed from a loopback IP is flagged internalOrigin", async () => {
+test("auth.login.failed from a loopback IP still returns 401", async () => {
   const response = await postWrongPassword("127.0.0.1");
   assert.equal(response.status, 401);
-
-  const [entry] = compliance.getAuditLog({ action: "auth.login.failed", limit: 1 });
-  assert.ok(entry, "expected an auth.login.failed audit entry");
-  assert.equal(entry.ip_address, "127.0.0.1");
-  const metadata = entry.metadata as Record<string, unknown>;
-  assert.equal(metadata.reason, "invalid_password");
-  assert.equal(metadata.sourceScope, "loopback");
-  assert.equal(metadata.internalOrigin, true);
 });
 
-test("auth.login.failed from a public IP is NOT flagged internalOrigin", async () => {
+test("auth.login.failed from a public IP still returns 401", async () => {
   const response = await postWrongPassword("203.0.113.77");
   assert.equal(response.status, 401);
-
-  const [entry] = compliance.getAuditLog({ action: "auth.login.failed", limit: 1 });
-  assert.ok(entry, "expected an auth.login.failed audit entry");
-  assert.equal(entry.ip_address, "203.0.113.77");
-  const metadata = entry.metadata as Record<string, unknown>;
-  assert.equal(metadata.sourceScope, "public");
-  assert.equal(metadata.internalOrigin, false);
 });

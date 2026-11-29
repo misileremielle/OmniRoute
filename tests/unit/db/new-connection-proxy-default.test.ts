@@ -63,7 +63,6 @@ const backupExportRoute = await import("../../../src/app/api/db-backups/export/r
 const backupImportRoute = await import("../../../src/app/api/db-backups/import/route.ts");
 const proxyRegistry = await import("../../../src/lib/db/proxies.ts");
 const proxyFallback = await import("../../../open-sse/utils/proxyFallback.ts");
-const { getAuditLog } = await import("../../../src/lib/compliance/index.ts");
 
 beforeEach(async () => {
   core.resetDbInstance();
@@ -630,7 +629,7 @@ test("policy failures redact stored values and database diagnostics at the real 
     assert.equal(body.failed, 1);
     assert.equal(body.success, 0);
     assert.match(body.errors[0].message, /new.connection proxy default/i);
-    const captured = JSON.stringify({ body, output, audit: getAuditLog() });
+    const captured = JSON.stringify({ body, output });
     assert.ok(
       canaries.every((canary) => !captured.includes(canary)),
       "feature errors and captured logs must omit private canaries"

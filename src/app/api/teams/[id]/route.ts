@@ -10,7 +10,6 @@ import {
 } from "@/lib/db/teams";
 import { TeamUpdateSchema } from "@/shared/validation/schemas";
 import { buildErrorBody } from "@omniroute/open-sse/utils/error";
-import { getAuditRequestContext, logAuditEvent } from "@/lib/compliance";
 
 type RouteParams = { params: Promise<{ id: string }> };
 export const dynamic = "force-dynamic";
@@ -51,15 +50,6 @@ export async function PATCH(request: Request, { params }: RouteParams): Promise<
     }
     const team = updateTeam(id, parsed.data);
     if (!team) return NextResponse.json(buildErrorBody(404, "Team not found"), { status: 404 });
-    const ctx = getAuditRequestContext(request);
-    logAuditEvent({
-      action: "team.update",
-      target: team.id,
-      resourceType: "team",
-      details: { fields: Object.keys(parsed.data) },
-      ipAddress: ctx.ipAddress ?? undefined,
-      requestId: ctx.requestId,
-    });
     return NextResponse.json({ team });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Failed to update team";
@@ -81,14 +71,6 @@ export async function DELETE(request: Request, { params }: RouteParams): Promise
     const { id } = await params;
     const team = archiveTeam(id);
     if (!team) return NextResponse.json(buildErrorBody(404, "Team not found"), { status: 404 });
-    const ctx = getAuditRequestContext(request);
-    logAuditEvent({
-      action: "team.archive",
-      target: team.id,
-      resourceType: "team",
-      ipAddress: ctx.ipAddress ?? undefined,
-      requestId: ctx.requestId,
-    });
     return NextResponse.json({ team });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Failed to archive team";

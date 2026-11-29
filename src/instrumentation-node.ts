@@ -545,7 +545,7 @@ export async function registerNodejs(): Promise<void> {
   // both synchronous drivers (better-sqlite3, node:sqlite) are unavailable —
   // is ready before ANY other startup step reaches getDbInstance(). This
   // MUST run before ensureSecrets, clearStaleCrashCooldowns,
-  // getSettings, initAuditLog below: those all reach getDbInstance()
+  // getSettings, cleanupExpiredLogs below: those all reach getDbInstance()
   // transitively, and used to run ahead of this call (previously at the end
   // of this function), throwing the misleading "sql.js WASM ainda não foi
   // pré-inicializado" error for an existing DB file when both sync drivers
@@ -798,24 +798,21 @@ export async function registerNodejs(): Promise<void> {
   }
 
   try {
-    const { initAuditLog, cleanupExpiredLogs } = await import("@/lib/compliance/index");
-    initAuditLog();
-    console.log("[COMPLIANCE] Audit log table initialized");
-
+    const { cleanupExpiredLogs } = await import("@/lib/compliance/index");
     const cleanup = await cleanupExpiredLogs();
     if (
       cleanup.deletedUsage ||
       cleanup.deletedCallLogs ||
       cleanup.deletedProxyLogs ||
       cleanup.deletedRequestDetailLogs ||
-      cleanup.deletedAuditLogs ||
+      cleanup.deletedBankedResetHistory ||
       cleanup.deletedMcpAuditLogs
     ) {
       console.log("[COMPLIANCE] Expired log cleanup:", cleanup);
     }
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
-    console.warn("[COMPLIANCE] Could not initialize audit log:", msg);
+    console.warn("[COMPLIANCE] Expired log cleanup failed:", msg);
   }
 
   if (!isBackgroundServicesDisabled()) {

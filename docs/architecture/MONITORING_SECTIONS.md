@@ -48,8 +48,8 @@ makes them discoverable without navigating through observability tooling.
 
 ## Monitoring section (reorganized)
 
-The Monitoring section has **3 subgroups**. The fork removed the Activity feed
-(`/dashboard/activity`) and the Conversations page.
+The Monitoring section has **2 subgroups**. The fork removed the Activity feed
+(`/dashboard/activity`), the Conversations page and the Audit group (`/dashboard/audit`).
 
 ```
 Monitoring
@@ -57,10 +57,6 @@ Monitoring
 │   ├── Logs (all)
 │   ├── Proxy Logs
 │   └── Console Logs
-├── Audit group
-│   ├── Audit Log
-│   ├── MCP Audit
-│   └── A2A Audit
 └── System group
     ├── Health
     └── Runtime
@@ -71,11 +67,12 @@ Monitoring
 | Before                                                          | After                                        |
 | --------------------------------------------------------------- | -------------------------------------------- |
 | Costs Parameters group in Monitoring                            | Moved to Costs section                       |
-| Flat list: Logs, Audit, Health, Runtime, Pricing, Budget, Quota | Structured 3-group + dedicated Costs section |
+| Flat list: Logs, Audit, Health, Runtime, Pricing, Budget, Quota | Structured 2-group + dedicated Costs section |
 
 Stored sidebar presets that still name a removed item (`activity`, `logs-activity`,
-`conversations`) keep working: `normalizeHiddenSidebarItems()` in
-`src/shared/constants/sidebarVisibility.ts` drops ids missing from `HIDEABLE_SIDEBAR_ITEM_IDS`.
+`conversations`, `audit`) keep working: `normalizeHiddenSidebarItems()` in
+`src/shared/constants/sidebarVisibility.ts` drops ids missing from `HIDEABLE_SIDEBAR_ITEM_IDS`,
+and `normalizeHiddenSidebarGroupLabels()` drops the removed `audit` group id.
 
 ---
 

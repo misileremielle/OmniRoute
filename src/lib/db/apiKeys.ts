@@ -909,20 +909,6 @@ export async function createApiKeyFromPolicy(
   clearApiKeyCaches();
   invalidateModelCatalogCache();
   setNoLog(id, policy.key.noLog === true);
-  const { logAuditEvent } = await import("@/lib/compliance");
-  logAuditEvent({
-    action: "apiKey.create",
-    target: id,
-    details: {
-      name,
-      source: options.templateRef ? "template" : "policy",
-      scopes: policy.key.scopes,
-      ...(options.templateRef && {
-        templateId: options.templateRef.id,
-        templateRevision: options.templateRef.revision,
-      }),
-    },
-  });
   backupDbFile("pre-write");
   return {
     id,
@@ -956,13 +942,6 @@ export async function regenerateApiKey(id: string) {
   clearApiKeyCaches();
 
   await deleteRedisAuthCacheEntries(row.key_hash, newHash);
-
-  const { logAuditEvent } = await import("@/lib/compliance");
-  logAuditEvent({
-    action: "apiKey.regenerate",
-    target: id,
-    details: { name: String(row.name || "") },
-  });
 
   return { id, key: newKey };
 }
@@ -1246,41 +1225,33 @@ export async function updateApiKeyPermissions(
   const nextScopes: string[] = Array.isArray(scopesUpdate)
     ? (scopesUpdate as unknown[]).filter((s): s is string => typeof s === "string")
     : [];
-  // Capture previous scopes BEFORE the UPDATE so we can compare for the audit
-  // event below. We only fetch when the caller is actually changing scopes —
-  // a privileged change ("manage" grants management API surface access) that
-  // must always leave an audit trail per OWASP A09 / SOC2 CC7.2.
-  //
-  // The previous-scopes SELECT and the row UPDATE are wrapped in a single
-  // transaction so a concurrent writer cannot slip in between and make the
-  // audit log lie about what changed. SQLite is single-writer in practice,
-  // but the transaction also gives us atomicity if the underlying driver
-  // ever swaps to a backend that allows multiple writers (sqljsAdapter /
-  // nodeSqliteAdapter fall-back per v3.8.1 db driver cascade).
-  let previousScopes: string[] = [];
+  // The stored allowed_connections are read BEFORE the UPDATE: the exclusive-lease
+  // policy assertion below needs them. The SELECT-then-UPDATE is wrapped in a single
+  // transaction so a concurrent writer cannot slip in between. SQLite is
+  // single-writer in practice, but the transaction also gives us atomicity if
+  // the underlying driver ever swaps to a backend that allows multiple writers
+  // (sqljsAdapter / nodeSqliteAdapter fall-back per v3.8.1 db driver cascade).
   let changedRows = 0;
   if (scopesUpdate !== undefined) {
     updates.push("scopes = @scopes");
     params.scopes = JSON.stringify(nextScopes);
 
     // SELECT-then-UPDATE wrapped in an explicit transaction so a concurrent
-    // writer can't slip between the read and the write and make the audit
-    // log lie about what changed. `exec("BEGIN"/"COMMIT")` works across all
+    // writer can't slip between the read and the write. `exec("BEGIN"/"COMMIT")` works across all
     // driver backends (better-sqlite3 / node:sqlite / sql.js) wired by the
     // v3.8.1 db driver cascade — none of them expose `db.transaction()` via
     // ApiKeysDbLike, which is intentionally minimal.
     db.exec("BEGIN IMMEDIATE");
     try {
       const prevRow = db
-        .prepare<{ scopes: string | null; allowed_connections: string | null }>(
-          "SELECT scopes, allowed_connections FROM api_keys WHERE id = ?"
+        .prepare<{ allowed_connections: string | null }>(
+          "SELECT allowed_connections FROM api_keys WHERE id = ?"
         )
         .get(id);
       if (!prevRow) {
         db.exec("ROLLBACK");
         return false;
       }
-      previousScopes = parseStringList(prevRow.scopes);
       const nextAllowedConnections =
         normalized.allowedConnections === undefined
           ? parseAllowedConnections(prevRow.allowed_connections)
@@ -1332,54 +1303,6 @@ export async function updateApiKeyPermissions(
   }
 
   if (changedRows === 0) return false;
-
-  const { logAuditEvent } = await import("@/lib/compliance");
-
-  if (normalized.isBanned !== undefined) {
-    logAuditEvent({
-      action: normalized.isBanned ? "apiKey.ban" : "apiKey.unban",
-      target: id,
-    });
-  }
-
-  if (normalized.isActive !== undefined) {
-    logAuditEvent({
-      action: normalized.isActive ? "apiKey.activate" : "apiKey.deactivate",
-      target: id,
-    });
-  }
-
-  if (scopesUpdate !== undefined) {
-    // Compare prev vs next scope sets and emit a dedicated audit event when
-    // the privileged "manage" scope is granted or revoked. Other scope
-    // mutations also emit a generic "apiKey.scopes.update" so the audit log
-    // captures the full change history (action + details).
-    const hadManage = previousScopes.includes("manage");
-    const hasManage = nextScopes.includes("manage");
-    if (!hadManage && hasManage) {
-      logAuditEvent({
-        action: "apiKey.scopes.grant",
-        target: id,
-        details: { scopes: nextScopes, previous: previousScopes },
-      });
-    } else if (hadManage && !hasManage) {
-      logAuditEvent({
-        action: "apiKey.scopes.revoke",
-        target: id,
-        details: { scopes: nextScopes, previous: previousScopes },
-      });
-    } else if (
-      previousScopes.length !== nextScopes.length ||
-      previousScopes.some((s) => !nextScopes.includes(s)) ||
-      nextScopes.some((s) => !previousScopes.includes(s))
-    ) {
-      logAuditEvent({
-        action: "apiKey.scopes.update",
-        target: id,
-        details: { scopes: nextScopes, previous: previousScopes },
-      });
-    }
-  }
 
   if (normalized.noLog !== undefined) {
     setNoLog(id, normalized.noLog);

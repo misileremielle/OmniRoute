@@ -81,7 +81,6 @@ test("#18425 pipeline: Codex 429 failover must not rotate onto a quota-exhausted
   const { a, b, c } = await scenario();
   let currentId = a.id;
   const sentOn: string[] = [];
-  const rotations: string[] = [];
   let sends = 0;
   const outcome = await runProviderExecutionPipeline({
     policy: { allowAccountRotation: true, allowModelFallback: false },
@@ -123,9 +122,6 @@ test("#18425 pipeline: Codex 429 failover must not rotate onto a quota-exhausted
       recordAntigravityQuotaState: async () => {},
       markAccountSemaphoreBlocked: () => {},
       isolateProbeFailures: () => false,
-      onAuditAccountRotation: async (p: { newConnectionId: string }) => {
-        rotations.push(p.newConnectionId);
-      },
     } as never,
     sendProviderAttempt: async () => {
       sends += 1;
@@ -147,10 +143,5 @@ test("#18425 pipeline: Codex 429 failover must not rotate onto a quota-exhausted
   });
 
   assert.equal(outcome.kind, "response");
-  assert.deepEqual(
-    rotations,
-    [c.id],
-    `rotated to ${rotations} (b=${b.id} is exhausted, c=${c.id})`
-  );
-  assert.deepEqual(sentOn, [a.id, c.id]);
+  assert.deepEqual(sentOn, [a.id, c.id], `sent on ${sentOn} (b=${b.id} is exhausted, c=${c.id})`);
 });

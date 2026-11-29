@@ -894,12 +894,11 @@ test("Codex 429 with exhausted quota headers retains shared cooldown and limiter
   assert.deepEqual(scoped, ["conn-a"], "quota must retain shared-scope cooldown");
 });
 
-test("Codex 429 rotation calls scope-rate-limit, affinity-clear, and audit hooks", async () => {
+test("Codex 429 rotation calls the scope-rate-limit and affinity-clear hooks", async () => {
   const { runProviderExecutionPipeline } =
     await import("../../open-sse/handlers/chatCore/providerExecutionPipeline.ts");
   const rateLimited: Array<Record<string, unknown>> = [];
   const affinityCleared: string[] = [];
-  const audits: Array<Record<string, unknown>> = [];
   let sendCount = 0;
   const input = makeInput({
     policy: { allowAccountRotation: true, allowModelFallback: true },
@@ -931,9 +930,6 @@ test("Codex 429 rotation calls scope-rate-limit, affinity-clear, and audit hooks
       onClearSessionAffinity: (params) => {
         affinityCleared.push(params.failedConnectionId);
       },
-      onAuditAccountRotation: (params) => {
-        audits.push(params as unknown as Record<string, unknown>);
-      },
     },
   });
 
@@ -942,10 +938,7 @@ test("Codex 429 rotation calls scope-rate-limit, affinity-clear, and audit hooks
   assert.equal(rateLimited.length, 1, "must persist Codex model-scope cooldown");
   assert.equal(rateLimited[0]?.failedConnectionId, "conn-a");
   assert.deepEqual(affinityCleared, ["conn-a"]);
-  assert.equal(audits.length, 1);
-  assert.equal(audits[0]?.action, "codex.account_rotation");
-  assert.equal(audits[0]?.failedConnectionId, "conn-a");
-  assert.equal(audits[0]?.newConnectionId, "conn-b");
+  assert.equal(outcome.kind === "response" ? outcome.connectionId : null, "conn-b");
 });
 
 test("Codex 429 cooldown reads Retry-After from the response, not request headers", async () => {

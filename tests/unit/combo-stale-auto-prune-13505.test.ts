@@ -16,13 +16,11 @@ const core = await import("../../src/lib/db/core.ts");
 const modelsDb = await import("../../src/lib/db/models.ts");
 const combosDb = await import("../../src/lib/db/combos.ts");
 const providersDb = await import("../../src/lib/db/providers.ts");
-const compliance = await import("../../src/lib/compliance/index.ts");
 const scheduler = await import("../../src/shared/services/modelSyncScheduler.ts");
 const modelSyncRoute = await import("../../src/app/api/providers/[id]/sync-models/route.ts");
 const { COMBO_AUTO_PRUNE_FLAG } = await import("../../src/lib/combos/staleModelPrune.ts");
 
 const PROVIDER = "openrouter";
-const PRUNED_ACTION = "combo.stale_model_ref.pruned";
 const originalFetch = globalThis.fetch;
 
 type Ref = { comboName: string; model: string };
@@ -115,10 +113,9 @@ test("auto-prune OFF (default) only flags stale steps", async () => {
     `${PROVIDER}/kept-model`,
     `${PROVIDER}/dropped-model`,
   ]);
-  assert.equal(compliance.getAuditLog({ action: PRUNED_ACTION }).length, 0);
 });
 
-test("auto-prune ON removes stale steps, keeps valid ones, audits each removal", async () => {
+test("auto-prune ON removes stale steps and keeps valid ones", async () => {
   process.env[COMBO_AUTO_PRUNE_FLAG] = "true";
   const connectionId = await seedCombos();
 
@@ -140,9 +137,6 @@ test("auto-prune ON removes stale steps, keeps valid ones, audits each removal",
   assert.deepEqual(await comboModels("mixed"), [`${PROVIDER}/kept-model`]);
   assert.deepEqual(await comboModels("mixed-b"), [`${PROVIDER}/kept-model`]);
   assert.deepEqual(await comboModels("only-stale"), [`${PROVIDER}/dropped-model`]);
-
-  const audit = compliance.getAuditLog({ action: PRUNED_ACTION });
-  assert.deepEqual(audit.map((entry) => entry.target).sort(), ["mixed", "mixed-b"]);
 });
 
 const SKIPPED_SYNCS: Array<[string, () => Response]> = [
@@ -164,6 +158,5 @@ for (const [label, upstream] of SKIPPED_SYNCS) {
     const response = await syncWith(connectionId, upstream);
     assert.notEqual(response.status, 200);
     assert.deepEqual(await comboModels(`${label}-sync`), before);
-    assert.equal(compliance.getAuditLog({ action: PRUNED_ACTION }).length, 0);
   });
 }

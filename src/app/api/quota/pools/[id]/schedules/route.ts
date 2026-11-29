@@ -19,7 +19,6 @@ import { requireManagementAuth } from "@/lib/api/requireManagementAuth";
 import { SchedulesReplaceSchema } from "@/shared/schemas/quota";
 import { getPool } from "@/lib/db/quotaPools";
 import { listSchedules, replaceSchedules } from "@/lib/db/quotaSchedules";
-import { logAuditEvent, getAuditRequestContext } from "@/lib/compliance/index";
 
 export const dynamic = "force-dynamic";
 
@@ -58,15 +57,6 @@ export async function PUT(request: Request, { params }: RouteParams): Promise<Re
     }
 
     const schedules = replaceSchedules(id, parsed.data.schedules);
-
-    const ctx = getAuditRequestContext(request);
-    logAuditEvent({
-      action: "quota.schedules.updated",
-      target: id,
-      metadata: { count: schedules.length },
-      ipAddress: ctx.ipAddress ?? undefined,
-      requestId: ctx.requestId,
-    });
 
     return NextResponse.json({ schedules });
   } catch (err) {

@@ -613,13 +613,11 @@ test("cleanupUsageHistory rolls up and deletes old rows using the same day bound
 test("PATCH without the optional keys leaves stored values unchanged", async () => {
   const before = databaseSettings.getUserDatabaseSettings().retention;
   const remembered = {
-    configAudit: before.configAudit,
     domainCostHistory: before.domainCostHistory,
     compressionCacheStats: before.compressionCacheStats,
     compressionRunTelemetry: before.compressionRunTelemetry,
   };
   const {
-    configAudit: _droppedConfigAudit,
     domainCostHistory: _droppedDomainCostHistory,
     compressionCacheStats: _droppedCompressionCacheStats,
     compressionRunTelemetry: _droppedCompressionRunTelemetry,
@@ -633,7 +631,6 @@ test("PATCH without the optional keys leaves stored values unchanged", async () 
   assert.equal(response.status, 200);
 
   const after = databaseSettings.getUserDatabaseSettings().retention;
-  assert.equal(after.configAudit, remembered.configAudit);
   assert.equal(after.domainCostHistory, remembered.domainCostHistory);
   assert.equal(after.compressionCacheStats, remembered.compressionCacheStats);
   assert.equal(after.compressionRunTelemetry, remembered.compressionRunTelemetry);
@@ -666,7 +663,7 @@ test("out-of-range retention durations are rejected", async () => {
 
   const neighborTooHigh = await databaseSettingsRoute.PATCH(
     makeJsonRequest("PATCH", {
-      retention: { ...current.retention, configAudit: 366 },
+      retention: { ...current.retention, mcpAudit: 366 },
     }) as never
   );
   assert.equal(neighborTooHigh.status, 400);

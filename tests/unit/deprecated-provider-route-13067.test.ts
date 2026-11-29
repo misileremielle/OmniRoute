@@ -24,7 +24,6 @@ const routePath = path.join(repoRoot, "src/app/api/providers/deprecated/route.ts
 const core = await import("../../src/lib/db/core.ts");
 const providersDb = await import("../../src/lib/db/providers.ts");
 const settingsDb = await import("../../src/lib/db/settings.ts");
-const compliance = await import("../../src/lib/compliance/index.ts");
 
 async function resetStorage() {
   core.resetDbInstance();
@@ -144,7 +143,6 @@ test("source-scan: POST latches isDeprecatedProvider before delete", () => {
   assert.ok(latch >= 0, "POST must call isDeprecatedProvider");
   assert.ok(deleteCall >= 0, "POST must call by-provider delete");
   assert.ok(latch < deleteCall, "latch must reject before delete");
-  assert.match(postBody, /deprecated_provider_purge/);
 });
 
 test("GET groups only gemini-cli leftovers from mixed connections", async () => {
@@ -199,11 +197,6 @@ test("POST gemini-cli with two leftover rows returns deleted:2", async () => {
   const remaining = await providersDb.getRawProviderConnections();
   assert.equal(remaining.length, 1);
   assert.equal(remaining[0]?.provider, "gemini");
-
-  const audits = compliance.getAuditLog({ action: "provider.credentials.revoked" });
-  assert.ok(audits.length >= 1);
-  const details = JSON.stringify(audits[0]?.details ?? audits[0]?.metadata ?? {});
-  assert.match(details, /deprecated_provider_purge/);
 });
 
 test("POST gemini-cli with zero rows returns deleted:0", async () => {

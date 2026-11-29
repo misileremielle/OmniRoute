@@ -1,95 +1,26 @@
 ---
-title: "Compliance & Audit"
+title: "Compliance & Log Retention"
 version: 3.8.40
-lastUpdated: 2026-06-28
+lastUpdated: 2026-11-29
 ---
 
-# Compliance & Audit
+# Compliance & Log Retention
 
-> **Source of truth:** `src/lib/compliance/`, `src/app/api/compliance/`
-> **Last updated:** 2026-06-28 — v3.8.40
+> **Source of truth:** `src/lib/compliance/`, `src/lib/logEnv.ts`
+> **Last updated:** 2026-11-29
 
-OmniRoute records administrative actions, authentication events, provider
-and credential lifecycle changes to SQLite-backed audit tables. This page covers what gets logged, where it lives, how long it is
-retained, how API keys can opt out, and how to query the data.
+This fork removed the admin audit log (`audit_log`, the `/dashboard/audit` page and
+`GET /api/compliance/audit-log`); see `docs/ops/FORK_IDENTITY.md`. What remains is log
+retention and the per-key and per-request `noLog` opt-outs.
 
-The implementation lives in `src/lib/compliance/index.ts` (T-43 — "Compliance
-Controls") and `src/lib/compliance/providerAudit.ts`. Audit writes never throw:
-on any failure the call is silently swallowed so audit logging cannot break the
-main request flow.
-
-## What Gets Logged
-
-### Administrative audit events (`audit_log`)
-
-Every call to `logAuditEvent({ action, actor, target, details, ... })` produces
-one row. Action strings follow a `domain.verb` (or `domain.verb.outcome`)
-pattern. Confirmed in-tree action types include:
-
-| Action                               | Source                                   |
-| ------------------------------------ | ---------------------------------------- |
-| `auth.login.success`                 | `src/app/api/auth/login/route.ts`        |
-| `auth.login.failed`                  | `src/app/api/auth/login/route.ts`        |
-| `auth.login.locked`                  | `src/app/api/auth/login/route.ts`        |
-| `auth.login.error`                   | `src/app/api/auth/login/route.ts`        |
-| `auth.login.misconfigured`           | `src/app/api/auth/login/route.ts`        |
-| `auth.login.setup_required`          | `src/app/api/auth/login/route.ts`        |
-| `auth.logout.success`                | `src/app/api/auth/logout/route.ts`       |
-| `provider.credentials.created`       | `src/app/api/providers/route.ts`         |
-| `provider.credentials.updated`       | `src/app/api/providers/[id]/route.ts`    |
-| `provider.credentials.revoked`       | `src/app/api/providers/[id]/route.ts`    |
-| `provider.credentials.batch_revoked` | `src/app/api/providers/route.ts`         |
-| `sync.token.created`                 | `src/app/api/sync/tokens/route.ts`       |
-| `sync.token.revoked`                 | `src/app/api/sync/tokens/[id]/route.ts`  |
-| `compliance.cleanup`                 | `src/lib/compliance/index.ts`            |
-| `api_key.auth.touch`                 | `src/server/authz/policies/clientApi.ts` |
-
-Each entry captures `action`, `actor` (defaults to `"system"`), `target`,
-`details`/`metadata` (JSON), `ip_address`, `resource_type`, `status`,
-`request_id`, and `timestamp`. Sensitive keys (`apiKey`, `accessToken`,
-`refreshToken`, `password`, anything matching `*token`/`*secret`/`*apikey`,
-etc.) are recursively redacted to `"[redacted]"` before the row is written.
-
-`api_key.auth.touch` rows record successful API-key metadata and discovery
-reads (GET/HEAD) that never reach the request log: which key, when, and the
-normalized path, coalesced and capped at 1,000 rows. Keys with `noLog` and the
-environment key are skipped. The caller's IP address and user-agent are added
-only when the `API_KEY_AUDIT_CLIENT_DETAILS_ENABLED` feature flag is on (off by
-default).
-
-### Request / usage logs
-
-These are operational telemetry (not strictly admin audit) but share the same
-retention pipeline:
+## Logs covered by retention
 
 - `usage_history` — per-request usage roll-up
 - `call_logs` — full per-request log (subject to row-cap, see below)
 - `proxy_logs` — proxy traffic log (subject to row-cap)
 - `request_detail_logs` — legacy detailed request log (still pruned if present)
-
-## Storage Schema
-
-`audit_log` is created lazily by `ensureAuditLogSchema()` on first use:
-
-```sql
-CREATE TABLE IF NOT EXISTS audit_log (
-  id            INTEGER PRIMARY KEY AUTOINCREMENT,
-  timestamp     TEXT NOT NULL DEFAULT (datetime('now')),
-  action        TEXT NOT NULL,
-  actor         TEXT NOT NULL DEFAULT 'system',
-  target        TEXT,
-  details       TEXT,
-  ip_address    TEXT,
-  resource_type TEXT,
-  status        TEXT,
-  request_id    TEXT,
-  metadata      TEXT
-);
-```
-
-Indexes are created on `timestamp`, `action`, `actor`, `resource_type`,
-`status`, and `request_id`. Missing columns on legacy DBs are added via
-`ALTER TABLE` on demand.
+- `mcp_tool_audit` — MCP tool calls
+- `banked_reset_history` — banked-reset redemptions (see below)
 
 ## Retention & Cleanup
 
@@ -97,15 +28,19 @@ Two separate retention windows are honoured:
 
 | Env var                     | Default  | Applies to                                                        |
 | --------------------------- | -------- | ----------------------------------------------------------------- |
-| `APP_LOG_RETENTION_DAYS`    | `7`      | `audit_log`, `mcp_tool_audit`                                     |
+| `APP_LOG_RETENTION_DAYS`    | `7`      | `mcp_tool_audit`                                                  |
 | `CALL_LOG_RETENTION_DAYS`   | `7`      | `usage_history`, `call_logs`, `proxy_logs`, `request_detail_logs` |
 | `CALL_LOGS_TABLE_MAX_ROWS`  | `100000` | Row-cap trim for `call_logs`                                      |
 | `PROXY_LOGS_TABLE_MAX_ROWS` | `100000` | Row-cap trim for `proxy_logs`                                     |
 
 `cleanupExpiredLogs()` runs the retention pass. It is invoked on server startup
-from `src/instrumentation-node.ts`. Each run logs a
-`compliance.cleanup` audit event with the per-table delete counts. Proxy/call
-log trimming is batched (`BATCH_SIZE = 5000`) to avoid long write locks.
+from `src/instrumentation-node.ts`. Proxy/call log trimming is batched
+(`BATCH_SIZE = 5000`) to avoid long write locks.
+
+`banked_reset_history` keeps 90 days (`BANKED_RESET_HISTORY_RETENTION_DAYS` in
+`src/lib/db/bankedResetHistory.ts`), independent of the env vars above. The
+auto-spend caps for banked resets count from its last 24 hours, and the settings page
+lists its rows through `GET /api/settings/banked-reset-auto/history`.
 
 Manual request-history cleanup is separate from retention. The Request Logs
 page calls `POST /api/settings/purge-request-history`, which deletes `call_logs`,
@@ -137,10 +72,6 @@ Helpers (`src/lib/compliance/index.ts`):
 - `NO_LOG_API_KEY_IDS` (env, comma-separated) — preloaded into the in-memory
   set on boot; useful when you cannot toggle the column directly
 
-Administrative audit events (login, provider changes, etc.)
-are **not** affected by `noLog` — only per-request traffic logging is opted
-out.
-
 ### Per-request opt-out (`x-omniroute-no-log`)
 
 A client can opt a single inference request out of payload persistence
@@ -160,79 +91,14 @@ This header does **not** disable Memory extraction or the semantic cache. Send
 `x-omniroute-no-memory: true` and `x-omniroute-no-cache: true` alongside it when
 the request must not persist content in those subsystems either.
 
-## REST API
-
-| Endpoint                    | Method | Description                                | Auth       |
-| --------------------------- | ------ | ------------------------------------------ | ---------- |
-| `/api/compliance/audit-log` | `GET`  | Paginated admin audit entries with filters | management |
-
-No CSV export endpoint is shipped today — export from the dashboard or query
-the SQLite database directly.
-
-### Querying `/api/compliance/audit-log`
-
-Supported query params (all optional, all use `LIKE %value%` matching for
-text filters):
-
-- `action`, `actor`, `target`, `resourceType` (or `resource_type`),
-  `status`, `requestId` (or `request_id`)
-- `from` / `since`, `to` / `until` — ISO timestamps
-- `limit` (default `50`, min `1`, max `500`)
-- `offset` (default `0`, max `10_000`)
-
-The response is a JSON array. Pagination metadata is returned in headers:
-`x-total-count`, `x-page-limit`, `x-page-offset`.
-
-```bash
-curl "http://localhost:20128/api/compliance/audit-log?action=provider.credentials&from=2026-05-01" \
-  -H "Cookie: auth_token=..."
-```
-
-## Dashboard
-
-The dashboard exposes audit data at **`/dashboard/audit`**
-(`src/app/(dashboard)/dashboard/audit/page.tsx`). The page has two tabs:
-
-- **Compliance** (`ComplianceTab.tsx`) — admin audit events from
-  `/api/compliance/audit-log`. Filters by event type, severity (info / warning
-  / critical, derived from action + status), and date range. Severity is
-  computed client-side from the action/status strings.
-  filters by tool name and success/failure.
-
-Both tabs paginate with page sizes of `50` (compliance) and `25` (MCP).
-
-## Provider Credential Helpers
-
-`src/lib/compliance/providerAudit.ts` provides shaping helpers used by the
-provider-management routes when they emit credential events:
-
-- `summarizeProviderConnectionForAudit(connection)` — strips `apiKey`,
-  `accessToken`, `refreshToken`, `idToken`, and
-  `providerSpecificData.consoleApiKey` before the connection snapshot is
-  written to `details`.
-- `getProviderAuditTarget(connection)` — composes a stable
-  `"<provider>:<name|id>"` string for the `target` field.
-- `extractProviderWarnings(...payloads)` — scans provider responses for
-  policy/safety warnings (`[sanitizer]`, `prompt injection detected`,
-  `content has been filtered`, `safety filter`, `policy violation`) and
-  surfaces up to 5 hits, each truncated to 400 chars.
-
 ## Best Practices
 
 - Flag API keys handling PII (legal, medical, etc.) with `noLog: true`.
 - Tune `APP_LOG_RETENTION_DAYS` / `CALL_LOG_RETENTION_DAYS` to meet your
   retention policy. The 7-day defaults are conservative.
-- Export the audit table off-platform (`sqlite3 dump`) on whatever cadence
-  your compliance program requires — no built-in archival exists.
-- Track `auth.login.failed` and `auth.login.locked` counts for brute-force
-  detection.
-- When adding new admin endpoints, call `logAuditEvent({ ... })` with a stable
-  `domain.verb.outcome` action string and pass the request context via
-  `getAuditRequestContext(request)` so IP and `requestId` are captured
-  automatically.
 
 ## See Also
 
 - [`docs/security/GUARDRAILS.md`](./GUARDRAILS.md) — credential masking, vision bridge
 - [`docs/reference/ENVIRONMENT.md`](../reference/ENVIRONMENT.md) — full env var reference
-- Source: `src/lib/compliance/`, `src/app/api/compliance/`, `src/lib/logEnv.ts`
+- Source: `src/lib/compliance/`, `src/lib/logEnv.ts`

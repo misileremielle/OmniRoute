@@ -15,7 +15,6 @@ const core = await import("../../src/lib/db/core.ts");
 const modelsDb = await import("../../src/lib/db/models.ts");
 const combosDb = await import("../../src/lib/db/combos.ts");
 const providersDb = await import("../../src/lib/db/providers.ts");
-const compliance = await import("../../src/lib/compliance/index.ts");
 const scheduler = await import("../../src/shared/services/modelSyncScheduler.ts");
 const modelSyncRoute = await import("../../src/app/api/providers/[id]/sync-models/route.ts");
 const builderOptionsRoute = await import("../../src/app/api/combos/builder/options/route.ts");
@@ -23,7 +22,6 @@ const { findStaleComboModelRefs, findAllStaleComboModelRefs } =
   await import("../../src/lib/combos/staleModelRefs.ts");
 
 const PROVIDER = "openrouter";
-const AUDIT_ACTION = "combo.stale_model_refs.flagged";
 const originalFetch = globalThis.fetch;
 
 type SyncBody = { staleComboRefs?: Array<{ model: string }> };
@@ -118,7 +116,7 @@ test("#13505 flags nothing without an authoritative catalog", async () => {
   assert.deepEqual(await findStaleComboModelRefs(PROVIDER), []);
 });
 
-test("#13505 successful sync returns staleComboRefs and writes one audit entry", async () => {
+test("#13505 successful sync returns staleComboRefs in the response body", async () => {
   const connectionId = await seedConnection([{ id: "kept-model" }, { id: "dropped-model" }]);
   await combosDb.createCombo({
     name: "sync-13505",
@@ -137,14 +135,9 @@ test("#13505 successful sync returns staleComboRefs and writes one audit entry",
   );
   assert.equal(await comboModels("sync-13505"), before, "sync must not prune combo steps");
 
-  const audit = compliance.getAuditLog({ action: AUDIT_ACTION });
-  assert.equal(audit.length, 1);
-  assert.equal(audit[0].target, PROVIDER);
-
-  // An unchanged follow-up sync still reports the ref but does not repeat the audit entry.
+  // An unchanged follow-up sync still reports the ref.
   const again = (await (await postSync(connectionId)).json()) as SyncBody;
   assert.equal(again.staleComboRefs?.length, 1);
-  assert.equal(compliance.getAuditLog({ action: AUDIT_ACTION }).length, 1);
 });
 
 test("#13505 builder options expose stale refs across providers for the editor badge", async () => {
@@ -223,6 +216,5 @@ for (const [label, upstream] of SKIPPED_SYNCS) {
     const body = (await response.json()) as SyncBody;
     assert.equal("staleComboRefs" in body, false);
     assert.equal(await comboModels(`${label}-13505`), before);
-    assert.equal(compliance.getAuditLog({ action: AUDIT_ACTION }).length, 0);
   });
 }

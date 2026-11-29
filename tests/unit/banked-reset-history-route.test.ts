@@ -1,5 +1,5 @@
 /**
- * GET /api/settings/banked-reset-auto/history — recent `bankedReset.redeem` audit rows plus
+ * GET /api/settings/banked-reset-auto/history — recent banked_reset_history rows plus
  * the last 24 h counts, behind management auth, with a Zod-validated `limit` (1–200) and
  * sanitized error bodies.
  */
@@ -21,7 +21,7 @@ process.env.API_KEY_SECRET = process.env.API_KEY_SECRET || "a".repeat(64);
 
 const core = await import("../../src/lib/db/core.ts");
 const settingsDb = await import("../../src/lib/db/settings.ts");
-const compliance = await import("../../src/lib/compliance/index.ts");
+const store = await import("../../src/lib/db/bankedResetHistory.ts");
 const route = await import("../../src/app/api/settings/banked-reset-auto/history/route.ts");
 
 const URL_BASE = "http://localhost/api/settings/banked-reset-auto/history";
@@ -32,21 +32,16 @@ async function enableManagementAuth() {
   await settingsDb.updateSettings({ requireLogin: true, password: "" });
 }
 
-function seedRow(status: string, ageMs: number, target = "conn-a", action = "bankedReset.redeem") {
-  compliance.logAuditEvent({
-    action,
-    actor: "system",
-    target,
-    resourceType: "provider_connection",
+function seedRow(status: string, ageMs: number, connectionId = "conn-a") {
+  store.insertBankedResetHistory({
+    timestamp: new Date(Date.now() - ageMs).toISOString(),
+    connectionId,
     status,
-    details: {
-      provider: "codex",
-      creditType: "codexCredits",
-      mode: "eager",
-      trigger: "walled-session",
-      reason: "walled-session",
-    },
-    createdAt: new Date(Date.now() - ageMs).toISOString(),
+    provider: "codex",
+    creditType: "codexCredits",
+    mode: "eager",
+    trigger: "walled-session",
+    reason: "walled-session",
   });
 }
 
@@ -79,7 +74,6 @@ test("history route returns recent redeem rows (newest first) and the 24 h count
   seedRow("failed", 2 * HOUR_MS, "conn-b");
   seedRow("dry-run", 3 * HOUR_MS, "conn-a");
   seedRow("success", 30 * HOUR_MS, "conn-b"); // older than 24 h: listed, not counted
-  seedRow("success", 1 * HOUR_MS, "conn-a", "settings.update"); // another action
 
   const res = await route.GET(await makeManagementSessionRequest(URL_BASE));
   assert.equal(res.status, 200);
@@ -127,9 +121,11 @@ test("history route rejects an out-of-range or non-numeric limit with a clean 40
 
 test("history route failure returns a sanitized 500 without a stack", async () => {
   await enableManagementAuth();
-  // Replace the table with a view: the audit read now throws inside the route.
+  // Replace the table with a view: the history read now throws inside the route.
   const db = core.getDbInstance();
-  db.exec("DROP TABLE IF EXISTS audit_log; CREATE VIEW audit_log AS SELECT 1 AS x;");
+  db.exec(
+    "DROP TABLE IF EXISTS banked_reset_history; CREATE VIEW banked_reset_history AS SELECT 1 AS x;"
+  );
   const originalError = console.error;
   console.error = () => undefined;
   try {

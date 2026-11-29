@@ -155,7 +155,6 @@ describe("API Routes — existence check", () => {
     "src/app/api/usage/budget/route.ts",
     "src/app/api/usage/quota/route.ts",
     "src/app/api/fallback/chains/route.ts",
-    "src/app/api/compliance/audit-log/route.ts",
     "src/app/api/evals/route.ts",
     "src/app/api/evals/[suiteId]/route.ts",
     "src/app/api/policies/route.ts",
@@ -187,10 +186,6 @@ describe("API Routes — export HTTP methods", () => {
 
   it("/api/fallback/chains should export GET, POST, DELETE", () => {
     assertRouteMethods("src/app/api/fallback/chains/route.ts", ["GET", "POST", "DELETE"]);
-  });
-
-  it("/api/compliance/audit-log should export GET", () => {
-    assertRouteMethods("src/app/api/compliance/audit-log/route.ts", ["GET"]);
   });
 
   it("/api/evals should export GET and POST", () => {
@@ -235,7 +230,6 @@ describe("API Routes — dashboard and tool consumers", () => {
     assert.match(logsPage, /EmailPrivacyToggle/);
     assert.match(logsPage, /ProxyLogger/);
     assert.match(logsPage, /ConsoleLogViewer/);
-    // AuditLogTab removed: audit moved to its own /dashboard/audit page (#2859).
     assert.match(logsPage, /\/api\/logs\/export/);
     assert.match(requestLogger, /\/api\/usage\/call-logs/);
     assert.match(requestLogger, /\/api\/logs\/\$\{/);

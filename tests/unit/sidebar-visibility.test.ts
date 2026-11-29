@@ -23,7 +23,6 @@ test("system sidebar items: monitoring has logs/audit/system groups", () => {
       "logs-proxy",
       "logs-console",
       "logs-timeline",
-      "audit",
       "health",
       "runtime",
       "resilience-connections",

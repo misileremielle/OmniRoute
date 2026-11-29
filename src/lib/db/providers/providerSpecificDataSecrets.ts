@@ -9,10 +9,9 @@ import { isWordPressLoggedInKey } from "@omniroute/open-sse/utils/wordpressSessi
  *
  * This is the ONE list for every consumer: encryptConnectionFields /
  * decryptConnectionFields (src/lib/db/encryption.ts), the lazy connection views,
- * the first-use sweep of legacy plaintext rows (./migrations.ts), the provider API
+ * the first-use sweep of legacy plaintext rows (./migrations.ts) and the provider API
  * response sanitizer (src/lib/providers/requestDefaults.ts — strips these fields,
- * masks `extraApiKeys` like `apiKey`) and the compliance audit summary
- * (src/lib/compliance/providerAudit.ts). A field added here is covered on every side;
+ * masks `extraApiKeys` like `apiKey`). A field added here is covered on every side;
  * tests/unit/provider-specific-data-secrets-drift.test.ts iterates the list.
  */
 export const PROVIDER_SPECIFIC_SECRET_FIELDS = [
@@ -35,7 +34,7 @@ export const PROVIDER_SPECIFIC_SECRET_FIELDS = [
   "ollamaCloudCookie",
   "usageCookie",
   // Some connectors store a second credential or session token inside the
-  // metadata object. These fields are already redacted from dashboard/audit
+  // metadata object. These fields are already redacted from dashboard
   // responses, but without declaring them here their SQLite values leak in
   // plaintext. Keep non-secret IDs (workspaceId/chatgptUserId) queryable.
   "accessToken",
@@ -119,7 +118,7 @@ export const PROVIDER_SPECIFIC_SECRET_FIELDS = [
 ] as const;
 
 /**
- * Not credentials at rest, but never echoed to a client or written to an audit record:
+ * Not credentials at rest, but never echoed to a client:
  * the transient ChatGPT Web (Codex) handles, the system-managed Codex fingerprint seed
  * (mirrors sub2api stripping `codex_fingerprint_seed`) and the runtime-only Codex
  * identity carriers (in-memory per request, never persisted). The server-side

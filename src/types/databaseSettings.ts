@@ -60,7 +60,6 @@ export interface DatabaseSettings {
     quotaSnapshots: number;
     compressionAnalytics: number;
     mcpAudit: number;
-    configAudit: number;
     callLogs: number;
     usageHistory: number;
     domainCostHistory: number;
@@ -148,7 +147,6 @@ export const DEFAULT_DATABASE_SETTINGS: Omit<DatabaseSettings, "location" | "sta
     quotaSnapshots: 7,
     compressionAnalytics: 30,
     mcpAudit: 30,
-    configAudit: 30,
     callLogs: 30,
     usageHistory: 30,
     domainCostHistory: 30,

@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { z } from "zod";
-import { logAuditEvent } from "@/lib/compliance/index";
 import { isValidationFailure, validateBody } from "@/shared/validation/helpers";
 import { clearLoginAttempts } from "@/server/auth/loginGuard";
 import { verifyDashboardSecondFactor } from "@/server/auth/dashboardMfa";
@@ -62,7 +61,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: validation.error }, { status: 400 });
     }
 
-    const started = await beginMfaAttempt(request, "auth.mfa.verify");
+    const started = await beginMfaAttempt(request);
     if (started.blocked) return started.blocked;
     attempt = started.attempt;
 
@@ -80,32 +79,13 @@ export async function POST(request: Request) {
         cookieStore.set(MFA_PENDING_COOKIE, "", mfaPendingCookieOptions(secure, 0));
         return mfaErrorResponse(401, EXPIRED_MESSAGE, { mfaExpired: true });
       }
-      return recordMfaFailure(attempt, {
-        action: "auth.mfa.verify_failed",
-        reason: "invalid_code",
-        message: "Invalid verification code.",
-      });
+      return recordMfaFailure(attempt, { message: "Invalid verification code." });
     }
 
     clearLoginAttempts(attempt.lockoutKey);
     const token = await mintDashboardSessionToken(secret);
     cookieStore.set(DASHBOARD_SESSION_COOKIE, token, sessionCookieOptions(secure));
     cookieStore.set(MFA_PENDING_COOKIE, "", mfaPendingCookieOptions(secure, 0));
-
-    logAuditEvent({
-      action: "auth.login.success",
-      actor: "admin",
-      target: "dashboard-auth",
-      resourceType: "auth_session",
-      status: "success",
-      ipAddress: attempt.ipAddress || undefined,
-      requestId: attempt.requestId,
-      metadata: {
-        secondFactor: result.method,
-        backupCodesRemaining: result.backupCodesRemaining,
-        secureCookie: secure,
-      },
-    });
 
     return NextResponse.json(
       {

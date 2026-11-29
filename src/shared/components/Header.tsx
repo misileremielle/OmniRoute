@@ -85,7 +85,6 @@ const HEADER_DESCRIPTIONS: Partial<Record<HideableSidebarItemId | "proxy", strin
   "context-combos": "contextCombosDescription",
   "search-tools": "searchToolsDescription",
   logs: "logsDescription",
-  audit: "auditDescription",
   health: "healthDescription",
   proxy: "proxyDescription",
   // Protocols

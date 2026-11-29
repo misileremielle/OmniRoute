@@ -28,7 +28,6 @@ process.env.OMNIROUTE_PEER_STAMP_TOKEN = "test-peer-stamp-13679d";
 const ORIGINAL_INITIAL_PASSWORD = process.env.INITIAL_PASSWORD;
 
 const core = await import("../../src/lib/db/core.ts");
-const compliance = await import("../../src/lib/compliance/index.ts");
 const loginRoute = await import("../../src/app/api/auth/login/route.ts");
 
 const originalGetCookieStore = loginRoute.authRouteInternals.getCookieStore;
@@ -89,15 +88,6 @@ test("a public-IP login with the well-known default password CHANGEME is rejecte
       "authenticate — only a console warning fires today, which is not a real control"
   );
   assert.equal(response.headers.get("set-cookie"), null, "no session cookie must be issued");
-
-  const [entry] = compliance.getAuditLog({
-    action: "auth.login.insecure_default_blocked",
-    limit: 1,
-  });
-  assert.ok(
-    entry,
-    "expected an auth.login.insecure_default_blocked audit entry for the blocked attempt"
-  );
 });
 
 test("a loopback login with the well-known default password CHANGEME still succeeds", async () => {

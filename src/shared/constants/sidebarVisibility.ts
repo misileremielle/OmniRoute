@@ -179,7 +179,6 @@ const ADMIN_SHOWN: ReadonlySet<HideableSidebarItemId> = new Set([
   "logs",
   "health",
   "runtime",
-  "audit",
   "settings-general",
   "settings-modality-bridge",
   "settings-routing",

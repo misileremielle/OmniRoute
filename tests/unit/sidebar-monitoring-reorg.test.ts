@@ -12,22 +12,18 @@ test("monitoring section exists", () => {
   assert.ok(section, "monitoring section must exist");
 });
 
-test("monitoring section has exactly 3 groups (logs, audit, system)", () => {
+test("monitoring section has exactly 2 groups (logs, system)", () => {
   const section = findSection("monitoring");
   assert.ok(section, "monitoring section must exist");
 
   const groups = section.children;
-  assert.equal(groups.length, 3, "monitoring must have 3 children");
+  assert.equal(groups.length, 2, "monitoring must have 2 children");
   for (const g of groups) {
     assert.ok("type" in g && g.type === "group", "every monitoring child must be a group");
   }
 
   const groupIds = groups.map((g) => (g as sidebarVisibility.SidebarItemGroup).id);
-  assert.deepEqual(
-    groupIds,
-    ["logs", "audit", "system"],
-    "group ids must be logs, audit, system in order"
-  );
+  assert.deepEqual(groupIds, ["logs", "system"], "group ids must be logs, system in order");
 });
 
 test("getSectionItems of monitoring does NOT contain logs-activity", () => {

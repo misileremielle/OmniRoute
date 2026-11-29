@@ -285,33 +285,6 @@ export async function cleanupMcpAudit(): Promise<CleanupResult> {
 }
 
 /**
- * Clean up old config_audit_log based on retention settings.
- */
-export async function cleanupConfigAudit(
-  retentionDays = getRetentionSettings().configAudit
-): Promise<CleanupResult> {
-  const db = getDbInstance();
-  const result: CleanupResult = { deleted: 0, errors: 0 };
-
-  try {
-    const stmt = db.prepare(
-      "DELETE FROM config_audit_log WHERE datetime(timestamp) < datetime('now', '-' || ? || ' days')"
-    );
-    const runResult = stmt.run(String(retentionDays));
-    result.deleted = runResult.changes;
-
-    console.log(
-      `[Cleanup] Deleted ${result.deleted} config_audit_log older than ${retentionDays} days`
-    );
-  } catch (err: unknown) {
-    console.error("[Cleanup] Error cleaning config_audit_log:", err);
-    result.errors++;
-  }
-
-  return result;
-}
-
-/**
  * Clean up old domain_cost_history based on retention settings. (#6848)
  * The `timestamp` column stores epoch milliseconds (saveCostEntry default
  * is Date.now()), so the cutoff must be in milliseconds to match. (#9625)
@@ -466,7 +439,6 @@ export async function runAutoCleanup(): Promise<{
     compressionAnalytics: await cleanupCompressionAnalytics(),
     compressionEngineBreakdown: await cleanupCompressionEngineBreakdown(),
     mcpAudit: await cleanupMcpAudit(),
-    configAudit: await cleanupConfigAudit(),
     domainCostHistory: await cleanupDomainCostHistory(),
     compressionCacheStats: await cleanupCompressionCacheStats(),
     compressionRunTelemetry: await cleanupCompressionRunTelemetry(),
