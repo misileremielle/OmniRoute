@@ -38,7 +38,15 @@ export interface TranscriptionModel {
    * own `provider.options.azure.diarization` (OpenRouter's documented way for MAI-Transcribe).
    */
   openRouterDiarization?: "flag" | "azure-option";
+  /**
+   * Containers this model accepts when narrower than its provider's list (a gateway model
+   * served by one upstream). Anything else is converted to FLAC first.
+   */
+  acceptedFormats?: readonly string[];
 }
+
+/** MAI-Transcribe documents WAV, MP3 and FLAC input only, wherever it is reached from. */
+const MAI_FORMATS = ["wav", "mp3", "flac"] as const;
 
 export interface TranscriptionProvider {
   id: string;
@@ -68,8 +76,7 @@ export const TRANSCRIPTION_PROVIDERS: Record<string, TranscriptionProvider> = {
     id: "azure-speech",
     baseUrl: "",
     format: "azure-fast-transcription",
-    // MAI-Transcribe documents WAV, MP3 and FLAC only.
-    acceptedFormats: ["wav", "mp3", "flac"],
+    acceptedFormats: MAI_FORMATS,
     // Transcriptions - Transcribe: "smaller than 250 MB", "shorter than 2 hours".
     maxUpstreamBytes: 250 * 1000 * 1000,
     models: [
@@ -102,11 +109,14 @@ export const TRANSCRIPTION_PROVIDERS: Record<string, TranscriptionProvider> = {
         name: "Microsoft MAI-Transcribe 2",
         supportsDiarization: true,
         openRouterDiarization: "azure-option",
+        // OpenRouter lists Azure as the only provider and does not document converting audio.
+        acceptedFormats: MAI_FORMATS,
       },
       {
         id: "microsoft/mai-transcribe-1.5",
         name: "Microsoft MAI-Transcribe 1.5",
         plainJsonOnly: true,
+        acceptedFormats: MAI_FORMATS,
       },
       {
         id: "deepgram/nova-3",

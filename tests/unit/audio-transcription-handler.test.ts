@@ -388,7 +388,7 @@ test("an upload Azure accepts is sent as is", async () => {
 });
 
 test("OpenRouter call: bearer key, base64 JSON, Ogg sent without conversion, reported cost kept", async () => {
-  const { provider, model } = resolve("openrouter/microsoft/mai-transcribe-2");
+  const { provider, model } = resolve("openrouter/deepgram/nova-3");
   const { calls, fetchImpl } = recordingFetch(() =>
     Response.json({ text: "hi", usage: { seconds: 3, cost: 0.0001 } })
   );
@@ -412,6 +412,55 @@ test("OpenRouter call: bearer key, base64 JSON, Ogg sent without conversion, rep
   assert.deepEqual(sent.input_audio, { data: Buffer.from(OGG).toString("base64"), format: "ogg" });
   assert.equal(costSeen, 0.0001);
   assert.deepEqual(await response.json(), { text: "hi", usage: { type: "duration", seconds: 3 } });
+});
+
+// OpenRouter's model pages list Azure as the only provider of both MAI-Transcribe models, and
+// Azure documents WAV, MP3 and FLAC input for MAI. OpenRouter does not document converting other
+// containers, so Nomily's Ogg and M4A uploads are converted here.
+for (const id of [
+  "openrouter/microsoft/mai-transcribe-2",
+  "openrouter/microsoft/mai-transcribe-1.5",
+]) {
+  test(`${id}: Ogg is converted to FLAC before it is sent`, async () => {
+    const { provider, model } = resolve(id);
+    const { calls, fetchImpl } = recordingFetch(() => Response.json({ text: "hi" }));
+    const flac = new Uint8Array([0x66, 0x4c, 0x61, 0x43]);
+    let transcodes = 0;
+    const response = await handler.handleAudioTranscription({
+      request: sttRequest({ file: new File([OGG], "memo.ogg", { type: "audio/ogg" }) }),
+      provider,
+      model,
+      credentials: { apiKey: "or-key" },
+      fetchImpl,
+      transcodeImpl: (async () => {
+        transcodes++;
+        return flac;
+      }) as never,
+      allowTranscode: true,
+    });
+    assert.equal(response.status, 200);
+    assert.equal(transcodes, 1);
+    const sent = JSON.parse(String(calls[0].init.body));
+    assert.deepEqual(sent.input_audio, {
+      data: Buffer.from(flac).toString("base64"),
+      format: "flac",
+    });
+  });
+}
+
+test("openrouter MAI-Transcribe: WAV needs no conversion", async () => {
+  const { provider, model } = resolve("openrouter/microsoft/mai-transcribe-2");
+  const { calls, fetchImpl } = recordingFetch(() => Response.json({ text: "hi" }));
+  const response = await handler.handleAudioTranscription({
+    request: sttRequest(),
+    provider,
+    model,
+    credentials: { apiKey: "or-key" },
+    fetchImpl,
+    transcodeImpl: (async () => assert.fail("WAV needs no conversion")) as never,
+  });
+  assert.equal(response.status, 200);
+  assert.equal(JSON.parse(String(calls[0].init.body)).input_audio.format, "wav");
 });
 
 test("upstream errors keep their status and are sanitized", async () => {
