@@ -143,9 +143,9 @@ describe("CommandPalette ranking (#17915)", () => {
     const input = await openPalette();
     const labels = (await optionsFor(input, "logs monitoring")).map(labelOf);
     expect(labels).toEqual(
-      expect.arrayContaining(["Logs", "Proxy Logs", "Console Logs", "Timeline", "Conversations"])
+      expect.arrayContaining(["Logs", "Proxy Logs", "Console Logs", "Timeline"])
     );
-    expect(labels).toHaveLength(5);
+    expect(labels).toHaveLength(4);
   });
 
   it("returns to the sidebar order when the query is cleared", async () => {

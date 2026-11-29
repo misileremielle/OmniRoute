@@ -41,7 +41,6 @@ export const SPAWN_CAPABLE_PREFIXES: ReadonlyArray<string> = [
   "/api/db/health", // runManagedDbHealthCheck() forks native diagnostics (healthCheckRunner.ts)
   "/api/oauth/cursor/auto-import", // execFile("which", ["cursor"]) before importing creds
   "/dashboard/providers/services/", // reverse proxy into embedded service UIs — Hard Rule #16 pairs it with /api/services/
-  "/api/discovery/", // not a spawn, but declared strict-loopback with no manage-scope bypass (outbound provider probes, SSRF-adjacent)
   "/api/issue-agent/", // local triage executor surface, held loopback/LAN "until sandbox + audit hardening is complete" — not opt-in remote until then
   // Host-credential reads: no spawn, but the handler reads credential files from the host's
   // home directory and imports them, so a manage-scoped key must never reach it remotely

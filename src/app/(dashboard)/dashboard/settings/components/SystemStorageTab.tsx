@@ -916,7 +916,6 @@ export default function SystemStorageTab() {
       ["compressionAnalytics", t("retentionCompressionAnalytics"), 30],
       ["mcpAudit", t("retentionMcpAudit"), 30],
       ["callLogs", t("retentionCallLogs"), 30],
-      ["conversationTurnNodes", t("retentionConversationTurnNodes"), 30],
       ["usageHistory", t("retentionUsageHistory"), 30],
     ];
 

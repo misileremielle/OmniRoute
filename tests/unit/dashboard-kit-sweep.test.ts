@@ -215,12 +215,10 @@ test("animate-spin stays within its budget: new spinners use the Spinner adapter
     "src/app/(dashboard)/dashboard/health/TelemetryCard.tsx": 1,
     // Hand-made CSS rings, not icons: bordered spans and divs, some tinted to a status badge.
     "src/app/(dashboard)/dashboard/analytics/components/DiversityScoreCard.tsx": 1,
-    "src/app/(dashboard)/dashboard/conversations/page.tsx": 1,
     "src/app/(dashboard)/dashboard/health/page.tsx": 1,
     "src/app/(dashboard)/dashboard/models/CatalogTestBadge.tsx": 1,
     "src/shared/components/RequestLoggerDetail.tsx": 1,
     "src/shared/components/RequestLoggerV2.tsx": 1,
-    "src/shared/components/conversation/MessageContent.tsx": 1,
   };
   assert.deepEqual(hits, SPIN_ALLOWED);
 });

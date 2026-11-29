@@ -88,7 +88,6 @@ test("SPAWN_CAPABLE_PREFIXES is defined in the server-free constants leaf with t
     "/api/db/health",
     "/api/oauth/cursor/auto-import",
     "/dashboard/providers/services/",
-    "/api/discovery/",
     "/api/issue-agent/",
     "/api/oauth/kiro/auto-import",
   ]) {
@@ -100,5 +99,5 @@ test("SPAWN_CAPABLE_PREFIXES is defined in the server-free constants leaf with t
   // 38 entries until the CLI tool configurators were removed with their 22
   // /api/cli-tools/* routes. Earlier removals already dropped 6 tunnel routes and
   // 4 MITM / Agent Bridge / Traffic Inspector routes.
-  assert.equal(SPAWN_CAPABLE_PREFIXES.length, 16);
+  assert.equal(SPAWN_CAPABLE_PREFIXES.length, 15);
 });

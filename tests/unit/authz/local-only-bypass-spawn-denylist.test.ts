@@ -55,7 +55,6 @@ const CODE_EXEC_ROUTES: ReadonlyArray<{ prefix: string; sample: string }> = [
   { prefix: "/api/db/health", sample: "/api/db/health" }, // forked diagnostics
   { prefix: "/api/oauth/cursor/auto-import", sample: "/api/oauth/cursor/auto-import" },
   { prefix: "/dashboard/providers/services/", sample: "/dashboard/providers/services/x/embed/" },
-  { prefix: "/api/discovery/", sample: "/api/discovery/scan" },
   { prefix: "/api/issue-agent/", sample: "/api/issue-agent/runs" },
   // Not a spawn: reads host-local Kiro credential files (kiro-cli SQLite, ~/.aws/sso/cache).
   // Held to the same never-bypassable bar so a manage-scoped key cannot read them remotely.

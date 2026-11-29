@@ -135,10 +135,6 @@ import {
   withConversationId,
 } from "./chatHelpers";
 import { buildModalityBridgeHeader } from "@/lib/guardrails/modalityBridge/bridgeStats";
-import {
-  resolveClientSessionId,
-  resolveConversationId,
-} from "@omniroute/open-sse/services/conversationTracker.ts";
 import { isRequestShapeError } from "../services/requestShape";
 import {
   classifyProviderBreakerResult,
@@ -873,30 +869,11 @@ async function handleChatImplementation(
   const modalityBridgeHeader = buildModalityBridgeHeader(preCallGuardrails.results);
   telemetry.endPhase();
 
-  // Agentic conversation tracking (X-ConversationId): resolved once per
-  // incoming HTTP request, before combo dispatch / credential retries, so
-  // every attempt for this request shares the same id and the
-  // agentic_conversations row is only touched once.
-  const clientConversationHeader = request.headers.get("x-omniroute-session-id")?.trim() || null;
-  let conversationId: string | null = null;
-  try {
-    ({ conversationId } = await resolveConversationId({
-      body: body as Record<string, unknown>,
-      model: modelStr,
-      apiKeyId: apiKeyInfo?.id ?? null,
-      clientSessionIdHeader: clientConversationHeader,
-      clientSessionId: resolveClientSessionId(request.headers, body),
-      correlationId: reqId,
-    }));
-  } catch (error) {
-    // Best-effort tracking: a DB hiccup here must not turn an otherwise-working
-    // chat request into a hard failure. Downstream conversationId consumers
-    // already treat null/undefined as "untracked" (see withConversationId).
-    log.warn("CHAT", "resolveConversationId failed, continuing without conversation tracking", {
-      correlationId: reqId,
-      error: error instanceof Error ? error.message : String(error),
-    });
-  }
+  // Caller-supplied run/session tag (x-omniroute-session-id): echoed back as
+  // X-ConversationId and stored as call_logs.session_tag for /api/usage/by-run.
+  // Resolved once per incoming request so every attempt shares the same tag.
+  const conversationId =
+    request.headers.get("x-omniroute-session-id")?.trim().slice(0, 128) || null;
 
   // T08: per-key active session limit (0 = unlimited).
   if (apiKeyInfo?.id && sessionId) {

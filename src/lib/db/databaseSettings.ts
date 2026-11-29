@@ -69,7 +69,6 @@ const LEGACY_FLAT_KEYS: {
     mcpAudit: ["mcpAudit"],
     configAudit: ["configAudit"],
     callLogs: ["callLogs"],
-    conversationTurnNodes: ["conversationTurnNodes"],
     usageHistory: ["usageHistory"],
     domainCostHistory: ["domainCostHistory"],
     compressionCacheStats: ["compressionCacheStats"],

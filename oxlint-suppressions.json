@@ -1255,11 +1255,6 @@
       "count": 12
     }
   },
-  "tests/e2e/group-b-redirect-logs-activity.spec.ts": {
-    "no-unused-vars": {
-      "count": 2
-    }
-  },
   "tests/e2e/helpers/dashboardAuth.ts": {
     "typescript/no-explicit-any": {
       "count": 2
@@ -3581,11 +3576,6 @@
   "tests/unit/tryBackedChat.test.ts": {
     "no-unused-vars": {
       "count": 2
-    }
-  },
-  "tests/unit/ui/activity-page-redirect.test.ts": {
-    "no-unused-vars": {
-      "count": 1
     }
   },
   "tests/unit/ui/allocation-table.test.tsx": {
