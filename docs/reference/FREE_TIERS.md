@@ -19,7 +19,7 @@ These figures describe separate third-party accounts and eligibility conditions 
 
 | Metric                                      | Tokens / month    | Meaning                                                                                                                                                                                                                                                    |
 | ------------------------------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Documented recurring grant (steady)**     | **~1.07B**        | Free-tier **pools** (per-model catalog), each shared pool counted **once**. The live source behind `/api/free-tier/summary` and the dashboard's Free-Tier Budget page. **Use this number.**                                                                |
+| **Documented recurring grant (steady)**     | **~1.07B**        | Free-tier **pools** (per-model catalog), each shared pool counted **once**. The source behind the README budget card. **Use this number.**                                                                                                                 |
 | **+ first month with signup credits**       | **~1.47B**        | Steady + one-time signup credits (Z.AI 20M, DeepSeek 5M, …), deduped per account. **First month only** — does not recur.                                                                                                                                   |
 | **+ permanently free, no published cap**    | _un-quantifiable_ | `glm-cn` (GLM-4-Flash), `tencent`, `baidu`, `opencode-zen`, `gemini` — real recurring access, rate/concurrency-limited, **no token cap to count**. Listed, never summed (counting them at `RPM×24/7` is the inflation we reject).                          |
 | **+ deposit-unlock boost**                  | **+~24M**         | A one-time **$10** OpenRouter top-up raises its free pool from 50 → 1000 req/day. Reported separately so it never inflates the steady number.                                                                                                              |
@@ -136,7 +136,7 @@ Most "free tokens per month" figures in this space are sums of per-model labels.
 
 ## ToS attention table
 
-> **ToS flag is advisory, not a routing gate.** Providers marked `tos` are still included in routing and combo/fallback by default; the flag only surfaces on `/dashboard/free-tiers` and `/api/free-tier/summary`. The `excludeTosAvoid` query parameter affects the summary view only, not global routing. The verdict lives in `open-sse/config/freeTierCatalog.ts` (informational, not read by routing engines).
+> **ToS flag is advisory, not a routing gate.** Providers marked `tos` are still included in routing and combo/fallback by default; the flag is informational only. The verdict lives in `open-sse/config/freeTierCatalog.ts` (informational, not read by routing engines).
 
 > A quick read on each provider's terms for a self-hosted, single-user personal proxy. `caution` = a personal-use or proxy clause worth checking; `ambiguous` = unclear; `ok` = explicitly permitted. Informational, not legal advice — you decide.
 

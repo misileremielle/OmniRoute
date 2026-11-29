@@ -115,8 +115,6 @@ tags:
     description: Free models endpoints (generated route coverage)
   - name: Free provider rankings
     description: Free provider rankings endpoints (generated route coverage)
-  - name: Free tier
-    description: Free tier endpoints (generated route coverage)
   - name: Gamification
     description: Gamification endpoints (generated route coverage)
   - name: Guardrails
@@ -7906,14 +7904,6 @@ paths:
       tags:
         - Free provider rankings
       summary: "GET free provider rankings"
-      responses:
-        "200":
-          description: OK
-  /api/free-tier/summary:
-    get:
-      tags:
-        - Free tier
-      summary: "GET free tier › summary"
       responses:
         "200":
           description: OK

@@ -383,13 +383,6 @@ const COSTS_ITEMS: readonly SidebarItemDefinition[] = [
     subtitleKey: "costsBudgetSubtitle",
     icon: "savings",
   },
-  {
-    id: "costs-free-tiers",
-    href: "/dashboard/free-tiers",
-    i18nKey: "costsFreeTiers",
-    subtitleKey: "costsFreeTiersSubtitle",
-    icon: "request_quote",
-  },
 ];
 
 const DEVTOOLS_ITEMS: readonly SidebarItemDefinition[] = [

@@ -268,10 +268,9 @@ noted.
 
 ### Other cost-relevant endpoints
 
-| Method | Endpoint                      | Purpose                                                                 |
-| ------ | ----------------------------- | ----------------------------------------------------------------------- |
-| `GET`  | `/api/free-tier/summary`      | Free-model token totals, used-this-month, and remaining free allowance. |
-| `GET`  | `/api/quota/pools/[id]/usage` | Usage for a shared-quota pool.                                          |
+| Method | Endpoint                      | Purpose                        |
+| ------ | ----------------------------- | ------------------------------ |
+| `GET`  | `/api/quota/pools/[id]/usage` | Usage for a shared-quota pool. |
 
 ---
 

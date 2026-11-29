@@ -113,9 +113,8 @@ Top-level segments under `src/app/`:
 
 #### 3.1.1 `src/app/(dashboard)/dashboard/` — UI pages
 
-`activity`, `analytics`, `api-endpoints`, `api-manager`, `audit`, `auto-combo`,
-`cache`, `combos`, `compression`, `context`, `conversations`, `costs`,
-`discovery`, `endpoint`, `free-tiers`, `health`, `limits`, `logs`,
+`analytics`, `api-endpoints`, `api-manager`, `auto-combo`, `cache`, `combos`,
+`compression`, `context`, `costs`, `endpoint`, `health`, `limits`, `logs`,
 `media-providers`, `models`, `onboarding`, `providers`, `provider-stats`,
 `quota`, `relay`, `resilience`, `runtime`, `search-tools`, `settings`,
 `system`, `usage`, plus root `page.tsx`, `HomePageClient.tsx`,

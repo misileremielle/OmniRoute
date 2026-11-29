@@ -19,7 +19,8 @@ assert.ok(
 
 // The committed hero must be exactly what the generator produces, draw the kit type as
 // outlines, keep every string as text, keep the counts gate's numbers readable as text and
-// declare both palettes. Same staleness contract as tests/unit/gen-budget-card-svg.test.ts.
+// declare both palettes. Same staleness contract as
+// tests/unit/docs/readme-free-tier-budget-svg.test.ts.
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 

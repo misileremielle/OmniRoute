@@ -116,7 +116,6 @@ const BREADCRUMB_LABEL_KEYS: Readonly<Record<string, string>> = {
   "free-provider-rankings": "freeProviderRankings",
   radar: "radar",
   setup: "setup",
-  "free-tiers": "freeTiers",
   gamification: "gamification",
   leaderboard: "leaderboard",
   limits: "limits",
