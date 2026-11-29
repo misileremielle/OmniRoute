@@ -57,10 +57,6 @@ function fixture() {
   CREATE TABLE key_groups (id TEXT PRIMARY KEY, name TEXT, is_active INTEGER NOT NULL DEFAULT 1);
   CREATE TABLE key_group_members (key_id TEXT NOT NULL, group_id TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (key_id, group_id));
-  CREATE TABLE domain_budgets (api_key_id TEXT PRIMARY KEY, daily_limit_usd REAL NOT NULL,
-    weekly_limit_usd REAL DEFAULT 0, monthly_limit_usd REAL DEFAULT 0, warning_threshold REAL DEFAULT 0.8,
-    reset_interval TEXT DEFAULT 'daily', reset_time TEXT DEFAULT '00:00', budget_reset_at INTEGER,
-    last_budget_reset_at INTEGER, warning_emitted_at INTEGER, warning_period_start INTEGER);
   CREATE TABLE api_key_quota_limits (api_key_id TEXT PRIMARY KEY, tpm_limit INTEGER, rpm_limit INTEGER,
     monthly_amount_usd REAL, updated_at TEXT NOT NULL DEFAULT (datetime('now')));
   CREATE TABLE api_key_token_limits (id TEXT PRIMARY KEY, api_key_id TEXT NOT NULL,
@@ -105,7 +101,6 @@ function fixture() {
     '[{"limit":10,"window":60}]', 250, 3, 'proxy-1', 'openai/gpt-x', 'models', 1, 0, 0, 5, 1,
     '2026-12-01T12:00:00.000Z');
   INSERT INTO key_group_members (key_id, group_id) VALUES ('src', 'group-1');
-  INSERT INTO domain_budgets VALUES ('src', 1, 2, 3, 0.5, 'weekly', '06:00', 987651, 987652, 987653, 987654);
   INSERT INTO api_key_quota_limits (api_key_id, tpm_limit, rpm_limit, monthly_amount_usd) VALUES ('src', 1000, 20, 50);
   INSERT INTO api_key_token_limits (id, api_key_id, scope_type, scope_value, token_limit, reset_interval, reset_time, enabled)
     VALUES ('limit-1', 'src', 'provider', 'openai', 100000, 'daily', '00:00', 1);
@@ -184,14 +179,7 @@ test("snapshot captures every policy field and related configuration, no identit
   assert.equal(policy.key.noLog, true);
   assert.equal(policy.key.dailyUsageLimitUsd, 5);
   assert.deepEqual(policy.related.groupIds, ["group-1"]);
-  assert.deepEqual(policy.related.domainBudget, {
-    dailyLimitUsd: 1,
-    weeklyLimitUsd: 2,
-    monthlyLimitUsd: 3,
-    warningThreshold: 0.5,
-    resetInterval: "weekly",
-    resetTime: "06:00",
-  });
+  assert.equal("domainBudget" in policy.related, false, "domain budgets were removed");
   assert.deepEqual(policy.related.quotaLimits, {
     tpmLimit: 1000,
     rpmLimit: 20,
@@ -257,9 +245,6 @@ test("policy roundtrip creates an equivalent independent key with fresh identity
     ),
     1
   );
-  const budget = db.prepare("SELECT * FROM domain_budgets WHERE api_key_id='new'").get();
-  assert.equal(budget.warning_emitted_at, null, "budget runtime state is not copied");
-  assert.equal(budget.budget_reset_at, null);
   // Independence: editing the new key never touches the source.
   db.prepare("UPDATE api_keys SET allowed_combos='[\"x\"]' WHERE id='new'").run();
   assert.equal(
@@ -445,7 +430,6 @@ test("a failing related insert rolls back the principal key", () => {
   for (const table of [
     "api_keys",
     "key_group_members",
-    "domain_budgets",
     "api_key_quota_limits",
     "api_key_token_limits",
     "auto_candidate_overrides",

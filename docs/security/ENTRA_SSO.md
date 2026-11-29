@@ -18,7 +18,7 @@ OmniRoute key groups, and usage is attributed per person in the call log.
 ### What group mapping does and does not carry
 
 Key groups carry **model allow/deny rules only** (`group_model_permissions`).
-Budgets, rate limits, usage caps, access schedules and combo permissions are
+Rate limits, usage caps, access schedules and combo permissions are
 **per-key** columns on `api_keys` — group membership does not confer them, so an
 SSO user's shadow key starts with the defaults for all of those.
 
@@ -26,7 +26,7 @@ SSO user's shadow key starts with the defaults for all of those.
 | ------------------------------------------------------------------- | --------------------------------------- |
 | Model allow/deny                                                    | **Yes** — this is what key groups store |
 | Per-key rate limits (`rateLimits`, `maxRequestsPerDay`/`PerMinute`) | No — per-key                            |
-| Budget / usage caps (`budget`, `dailyUsageLimitUsd`, …)             | No — per-key                            |
+| Usage caps (`dailyUsageLimitUsd`, …)                                | No — per-key                            |
 | Access schedule, endpoint allowlist, combo allowlist                | No — per-key                            |
 | Call-log attribution (`usage_history.api_key_id`)                   | Yes — the shadow key is a real key row  |
 

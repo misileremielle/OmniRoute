@@ -339,7 +339,7 @@ Tables created across the migrations (123 total):
 `combo_adaptation_state`, `combos`, `command_code_auth_sessions`,
 `compression_analytics`, `compression_cache_stats`,
 `compression_combo_assignments`, `compression_combos`, `context_handoffs`,
-`daily_usage_summary`, `db_meta`, `domain_budgets`, `domain_circuit_breakers`,
+`daily_usage_summary`, `db_meta`, `domain_circuit_breakers`,
 `domain_cost_history`, `domain_fallback_chains`, `domain_lockout_state`,
 `eval_cases`, `eval_runs`, `eval_suites`, `hourly_usage_summary`,
 `key_value`, `mcp_tool_audit`, `memories`, `model_combo_mappings`,

@@ -641,7 +641,7 @@ test("#3500 getPresetCostModelRows — groups by model+provider+serviceTier", ()
 });
 
 // ---------------------------------------------------------------------------
-// getAllUsageHistory / getAllDomainCostHistory / getAllDomainBudgets
+// getAllUsageHistory / getAllDomainCostHistory
 // ---------------------------------------------------------------------------
 
 test("#3500 getAllUsageHistory — returns array (empty or rows)", () => {
@@ -651,11 +651,6 @@ test("#3500 getAllUsageHistory — returns array (empty or rows)", () => {
 
 test("#3500 getAllDomainCostHistory — returns array", () => {
   const rows = mod.getAllDomainCostHistory();
-  assert.ok(Array.isArray(rows), "returns array");
-});
-
-test("#3500 getAllDomainBudgets — returns array", () => {
-  const rows = mod.getAllDomainBudgets();
   assert.ok(Array.isArray(rows), "returns array");
 });
 

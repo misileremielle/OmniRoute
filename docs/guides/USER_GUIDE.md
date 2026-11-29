@@ -1083,24 +1083,16 @@ optimization settings are persisted through `/api/settings/database`; manual cac
 
 ---
 
-### Costs & Budget Management
+### Costs
 
 Access via **Dashboard → Costs**.
 
-| Tab         | Purpose                                                                                  |
-| ----------- | ---------------------------------------------------------------------------------------- |
-| **Budget**  | Set spending limits per API key with daily/weekly/monthly budgets and real-time tracking |
-| **Pricing** | View and edit model pricing entries — cost per 1K input/output tokens per provider       |
+| Tab         | Purpose                                                                            |
+| ----------- | ---------------------------------------------------------------------------------- |
+| **Pricing** | View and edit model pricing entries — cost per 1K input/output tokens per provider |
 
-```bash
-# API: Set a budget
-curl -X POST http://localhost:20128/api/usage/budget \
-  -H "Content-Type: application/json" \
-  -d '{"keyId": "key-123", "limit": 50.00, "period": "monthly"}'
-
-# API: Get current budget status
-curl http://localhost:20128/api/usage/budget
-```
+Per-key USD caps are set on the key itself: **API Manager → key → Limits** (daily, weekly
+and 5-hour usage limits).
 
 **Cost Tracking:** Every request logs token usage and calculates cost using the pricing table. View breakdowns in **Dashboard → Usage** by provider, model, and API key.
 
@@ -1212,7 +1204,7 @@ OmniRoute persists **long-term conversational memory** with hybrid retrieval:
 Subscribe to OmniRoute events for real-time monitoring and automation.
 
 - Create a webhook in **Dashboard → Webhooks** with target URL and HMAC signing secret
-- Available events: `request.completed`, `request.failed`, `provider.unavailable`, `budget.exceeded`, `combo.switched`, `circuit_breaker.opened`, `circuit_breaker.closed`
+- Available events: `request.completed`, `request.failed`, `provider.unavailable`, `combo.switched`, `circuit_breaker.opened`, `circuit_breaker.closed`
 - Every payload includes `X-OmniRoute-Signature` (HMAC-SHA256) for verification
 - Retries: 3 attempts with exponential backoff, then dead-letter queue
 

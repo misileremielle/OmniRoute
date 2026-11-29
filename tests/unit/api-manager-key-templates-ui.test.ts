@@ -234,7 +234,7 @@ test("relative TTL decomposition, composition, and validation enforce positive b
   });
 });
 
-test("related configurations (groups, domainBudget, quotaLimits, tokenLimits, autoCandidateOverrides, reasoningRules) round-trip", () => {
+test("related configurations (groups, quotaLimits, tokenLimits, autoCandidateOverrides, reasoningRules) round-trip", () => {
   const fullPolicy: KeyTemplatePolicy = {
     schemaVersion: 1,
     key: {
@@ -287,14 +287,6 @@ test("related configurations (groups, domainBudget, quotaLimits, tokenLimits, au
     },
     related: {
       groupIds: ["group-prod", "group-analytics"],
-      domainBudget: {
-        dailyLimitUsd: 20,
-        weeklyLimitUsd: 100,
-        monthlyLimitUsd: 350,
-        warningThreshold: 0.85,
-        resetInterval: "monthly",
-        resetTime: "04:30",
-      },
       quotaLimits: {
         tpmLimit: 250000,
         rpmLimit: 300,
@@ -347,7 +339,6 @@ test("related configurations (groups, domainBudget, quotaLimits, tokenLimits, au
   };
 
   const form = policyToEditorFormState(fullPolicy);
-  assert.equal(form.domainWarningThresholdPct, "85");
   assert.equal(form.catalogScope, "combos");
   assert.equal(form.disableNonPublicModels, true);
   assert.deepEqual(form.extraScopes, ["lease:exclusive"]);
@@ -515,20 +506,12 @@ test("en.json contains all translation keys referenced across Key Templates UI f
   assert.deepEqual(missingEn, []);
 });
 
-test("fractional quota limits and budget warning thresholds survive an untouched template draft", () => {
+test("fractional quota limits survive an untouched template draft", () => {
   const policy = createDefaultKeyTemplatePolicy();
   policy.related.quotaLimits = { tpmLimit: 0.5, rpmLimit: 1.75, monthlyAmountUsd: 0.125 };
-  policy.related.domainBudget = {
-    dailyLimitUsd: 1,
-    weeklyLimitUsd: 2,
-    monthlyLimitUsd: 3,
-    warningThreshold: 0.855,
-    resetInterval: "daily",
-    resetTime: "00:00",
-  };
   const result = editorFormStateToPolicy(policyToEditorFormState(policy));
   assert.deepEqual(result.related.quotaLimits, policy.related.quotaLimits);
-  assert.deepEqual(result.related.domainBudget, policy.related.domainBudget);
+  assert.equal("domainBudget" in result.related, false);
 });
 
 test("an inactive-group warning follows its own value after another group is deactivated", () => {

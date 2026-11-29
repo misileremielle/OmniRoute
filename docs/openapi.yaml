@@ -3600,28 +3600,6 @@ paths:
         "200":
           description: Request log entries
 
-  /api/usage/budget:
-    get:
-      tags: [Usage]
-      summary: Get usage budget status
-      description: Returns current budget limits and consumption.
-      responses:
-        "200":
-          description: Budget status
-    post:
-      tags: [Usage]
-      summary: Configure usage budget
-      description: Set or update budget limits for usage tracking.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-      responses:
-        "200":
-          description: Updated budget configuration
-
   /api/usage/cache-health:
     get:
       tags: [Usage]
@@ -10539,14 +10517,6 @@ paths:
       responses:
         "200":
           description: OK
-  /api/usage/budget/bulk:
-    get:
-      tags:
-        - Usage
-      summary: "GET usage › budget › bulk"
-      responses:
-        "200":
-          description: OK
   /api/usage/codex-reset-credit:
     get:
       tags:
@@ -13169,8 +13139,8 @@ components:
         costUsd:
           type: number
           description: >-
-            Metered spend in the window from the budget ledger (what budgets and usage limits
-            count). Flat-rate / subscription providers count $0.
+            Metered spend in the window from the key's recorded spend history.
+            Flat-rate / subscription providers count $0.
         listPriceUsd:
           type: number
           description: >-
@@ -13203,31 +13173,19 @@ components:
     ApiKeySelfServiceCost:
       type: object
       description: >-
-        Spend in the key's budget period (the current UTC month when the key has no budget).
+        Spend in the current UTC month. Dollar caps are reported in `limits`.
       properties:
         period:
           type: string
-          description: The budget's reset interval, or monthly without a budget.
+          description: Always monthly.
         currency:
           type: string
           example: USD
         usedUsd:
           type: number
           description: >-
-            Metered spend in the period from the budget ledger (what the budget counts).
+            Metered spend in the period from the key's recorded spend history.
             Flat-rate / subscription providers count $0.
-        limitUsd:
-          type: number
-          nullable: true
-        remainingUsd:
-          type: number
-          nullable: true
-        usedPercent:
-          type: number
-          nullable: true
-        warningThreshold:
-          type: number
-          nullable: true
         resetAt:
           type: string
           format: date-time
@@ -13256,7 +13214,7 @@ components:
           example: usage_limit:daily
         source:
           type: string
-          enum: [usage_limit, budget, token_limit, key_quota]
+          enum: [usage_limit, token_limit, key_quota]
         metric:
           type: string
           enum: [usd, tokens, requests]

@@ -4,9 +4,8 @@
  * CRUD operations for persisting domain layer state in SQLite.
  * Replaces in-memory Map() storage with durable persistence.
  *
- * Tables: domain_fallback_chains, domain_budgets, domain_cost_history,
- *         domain_lockout_state, domain_circuit_breakers (+ the
- *         `budgetUnpricedUsage` namespace of key_value)
+ * Tables: domain_fallback_chains, domain_cost_history,
+ *         domain_lockout_state, domain_circuit_breakers
  *
  * @module lib/db/domainState
  */
@@ -14,30 +13,6 @@
 import { getDbInstance } from "./core";
 
 type JsonRecord = Record<string, unknown>;
-type BudgetResetInterval = "daily" | "weekly" | "monthly";
-
-interface BudgetConfigRecord {
-  dailyLimitUsd: number;
-  weeklyLimitUsd: number;
-  monthlyLimitUsd: number;
-  warningThreshold: number;
-  resetInterval: BudgetResetInterval;
-  resetTime: string;
-  budgetResetAt: number | null;
-  lastBudgetResetAt: number | null;
-  warningEmittedAt: number | null;
-  warningPeriodStart: number | null;
-}
-
-interface BudgetResetLogRecord {
-  apiKeyId: string;
-  resetInterval: BudgetResetInterval;
-  previousSpend: number;
-  resetAt: number;
-  nextResetAt: number;
-  periodStart: number;
-  periodEnd: number;
-}
 
 interface FallbackChainEntry {
   provider: string;
@@ -57,8 +32,6 @@ interface CircuitBreakerStateRecord {
   options?: JsonRecord | null;
 }
 
-let _budgetSchemaChecked = false;
-
 function asRecord(value: unknown): JsonRecord {
   return value && typeof value === "object" && !Array.isArray(value) ? (value as JsonRecord) : {};
 }
@@ -70,60 +43,6 @@ function toNumber(value: unknown, fallback = 0): number {
     return Number.isFinite(parsed) ? parsed : fallback;
   }
   return fallback;
-}
-
-function ensureBudgetSchema() {
-  if (_budgetSchemaChecked) return;
-
-  const db = getDbInstance();
-  const columns = db.prepare("PRAGMA table_info(domain_budgets)").all();
-  const columnNames = new Set(
-    columns
-      .map((column) => {
-        const record = asRecord(column);
-        return typeof record.name === "string" ? record.name : "";
-      })
-      .filter(Boolean)
-  );
-
-  if (!columnNames.has("weekly_limit_usd")) {
-    db.exec("ALTER TABLE domain_budgets ADD COLUMN weekly_limit_usd REAL DEFAULT 0");
-  }
-  if (!columnNames.has("reset_interval")) {
-    db.exec("ALTER TABLE domain_budgets ADD COLUMN reset_interval TEXT DEFAULT 'daily'");
-  }
-  if (!columnNames.has("reset_time")) {
-    db.exec("ALTER TABLE domain_budgets ADD COLUMN reset_time TEXT DEFAULT '00:00'");
-  }
-  if (!columnNames.has("budget_reset_at")) {
-    db.exec("ALTER TABLE domain_budgets ADD COLUMN budget_reset_at INTEGER");
-  }
-  if (!columnNames.has("last_budget_reset_at")) {
-    db.exec("ALTER TABLE domain_budgets ADD COLUMN last_budget_reset_at INTEGER");
-  }
-  if (!columnNames.has("warning_emitted_at")) {
-    db.exec("ALTER TABLE domain_budgets ADD COLUMN warning_emitted_at INTEGER");
-  }
-  if (!columnNames.has("warning_period_start")) {
-    db.exec("ALTER TABLE domain_budgets ADD COLUMN warning_period_start INTEGER");
-  }
-
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS domain_budget_reset_logs (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      api_key_id TEXT NOT NULL,
-      reset_interval TEXT NOT NULL,
-      previous_spend REAL NOT NULL DEFAULT 0,
-      reset_at INTEGER NOT NULL,
-      next_reset_at INTEGER NOT NULL,
-      period_start INTEGER NOT NULL,
-      period_end INTEGER NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_dbrl_key_reset
-      ON domain_budget_reset_logs(api_key_id, reset_at DESC);
-  `);
-
-  _budgetSchemaChecked = true;
 }
 
 // ──────────────── Fallback Chains ────────────────
@@ -190,228 +109,6 @@ export function deleteAllFallbackChains() {
   db.prepare("DELETE FROM domain_fallback_chains").run();
 }
 
-// ──────────────── Budgets ────────────────
-
-/**
- * Save a budget config for an API key.
- * @param {string} apiKeyId
- * @param {{ dailyLimitUsd: number, monthlyLimitUsd?: number, warningThreshold?: number }} config
- */
-export function saveBudget(apiKeyId: string, config: Partial<BudgetConfigRecord>) {
-  ensureBudgetSchema();
-  const db = getDbInstance();
-  db.prepare(
-    `INSERT OR REPLACE INTO domain_budgets (
-       api_key_id,
-       daily_limit_usd,
-       weekly_limit_usd,
-       monthly_limit_usd,
-       warning_threshold,
-       reset_interval,
-       reset_time,
-       budget_reset_at,
-       last_budget_reset_at,
-       warning_emitted_at,
-       warning_period_start
-     )
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(
-    apiKeyId,
-    toNumber(config.dailyLimitUsd),
-    toNumber(config.weeklyLimitUsd),
-    toNumber(config.monthlyLimitUsd),
-    toNumber(config.warningThreshold, 0.8),
-    typeof config.resetInterval === "string" ? config.resetInterval : "daily",
-    typeof config.resetTime === "string" ? config.resetTime : "00:00",
-    config.budgetResetAt ?? null,
-    config.lastBudgetResetAt ?? null,
-    config.warningEmittedAt ?? null,
-    config.warningPeriodStart ?? null
-  );
-}
-
-/**
- * Load a budget config.
- * @param {string} apiKeyId
- * @returns {{ dailyLimitUsd: number, monthlyLimitUsd: number, warningThreshold: number } | null}
- */
-export function loadBudget(apiKeyId: string): BudgetConfigRecord | null {
-  ensureBudgetSchema();
-  const db = getDbInstance();
-  const row = db.prepare("SELECT * FROM domain_budgets WHERE api_key_id = ?").get(apiKeyId);
-  const record = asRecord(row);
-  if (!row) return null;
-  return {
-    dailyLimitUsd: toNumber(record.daily_limit_usd),
-    weeklyLimitUsd: toNumber(record.weekly_limit_usd),
-    monthlyLimitUsd: toNumber(record.monthly_limit_usd),
-    warningThreshold: toNumber(record.warning_threshold, 0.8),
-    resetInterval:
-      typeof record.reset_interval === "string"
-        ? (record.reset_interval as BudgetResetInterval)
-        : "daily",
-    resetTime: typeof record.reset_time === "string" ? record.reset_time : "00:00",
-    budgetResetAt: toNumber(record.budget_reset_at, 0) || null,
-    lastBudgetResetAt: toNumber(record.last_budget_reset_at, 0) || null,
-    warningEmittedAt: toNumber(record.warning_emitted_at, 0) || null,
-    warningPeriodStart: toNumber(record.warning_period_start, 0) || null,
-  };
-}
-
-/**
- * Load all budget configs.
- * @returns {Record<string, BudgetConfigRecord>}
- */
-export function loadAllBudgets() {
-  ensureBudgetSchema();
-  const db = getDbInstance();
-  const rows = db.prepare("SELECT * FROM domain_budgets ORDER BY api_key_id").all();
-  const result: Record<string, BudgetConfigRecord> = {};
-
-  for (const row of rows) {
-    const record = asRecord(row);
-    const apiKeyId = typeof record.api_key_id === "string" ? record.api_key_id : "";
-    if (!apiKeyId) continue;
-
-    result[apiKeyId] = {
-      dailyLimitUsd: toNumber(record.daily_limit_usd),
-      weeklyLimitUsd: toNumber(record.weekly_limit_usd),
-      monthlyLimitUsd: toNumber(record.monthly_limit_usd),
-      warningThreshold: toNumber(record.warning_threshold, 0.8),
-      resetInterval:
-        typeof record.reset_interval === "string"
-          ? (record.reset_interval as BudgetResetInterval)
-          : "daily",
-      resetTime: typeof record.reset_time === "string" ? record.reset_time : "00:00",
-      budgetResetAt: toNumber(record.budget_reset_at, 0) || null,
-      lastBudgetResetAt: toNumber(record.last_budget_reset_at, 0) || null,
-      warningEmittedAt: toNumber(record.warning_emitted_at, 0) || null,
-      warningPeriodStart: toNumber(record.warning_period_start, 0) || null,
-    };
-  }
-
-  return result;
-}
-
-/**
- * Persist a budget reset log entry.
- * @param {BudgetResetLogRecord} entry
- */
-export function saveBudgetResetLog(entry: BudgetResetLogRecord) {
-  ensureBudgetSchema();
-  const db = getDbInstance();
-  db.prepare(
-    `INSERT INTO domain_budget_reset_logs
-       (api_key_id, reset_interval, previous_spend, reset_at, next_reset_at, period_start, period_end)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`
-  ).run(
-    entry.apiKeyId,
-    entry.resetInterval,
-    entry.previousSpend,
-    entry.resetAt,
-    entry.nextResetAt,
-    entry.periodStart,
-    entry.periodEnd
-  );
-}
-
-/**
- * Load recent budget reset logs for an API key.
- * @param {string} apiKeyId
- * @param {number} [limit=10]
- * @returns {Array<BudgetResetLogRecord & { id: number }>}
- */
-export function loadBudgetResetLogs(apiKeyId: string, limit = 10) {
-  ensureBudgetSchema();
-  const db = getDbInstance();
-  return db
-    .prepare(
-      `SELECT id, api_key_id, reset_interval, previous_spend, reset_at, next_reset_at, period_start, period_end
-       FROM domain_budget_reset_logs
-       WHERE api_key_id = ?
-       ORDER BY reset_at DESC
-       LIMIT ?`
-    )
-    .all(apiKeyId, Math.max(1, Math.floor(limit)))
-    .map((row) => {
-      const record = asRecord(row);
-      return {
-        id: toNumber(record.id),
-        apiKeyId: typeof record.api_key_id === "string" ? record.api_key_id : "",
-        resetInterval:
-          typeof record.reset_interval === "string"
-            ? (record.reset_interval as BudgetResetInterval)
-            : "daily",
-        previousSpend: toNumber(record.previous_spend),
-        resetAt: toNumber(record.reset_at),
-        nextResetAt: toNumber(record.next_reset_at),
-        periodStart: toNumber(record.period_start),
-        periodEnd: toNumber(record.period_end),
-      };
-    })
-    .filter((entry) => entry.apiKeyId.length > 0);
-}
-
-/**
- * Delete a budget config.
- * @param {string} apiKeyId
- */
-export function deleteBudget(apiKeyId: string) {
-  ensureBudgetSchema();
-  const db = getDbInstance();
-  db.prepare("DELETE FROM domain_budgets WHERE api_key_id = ?").run(apiKeyId);
-  db.prepare("DELETE FROM domain_budget_reset_logs WHERE api_key_id = ?").run(apiKeyId);
-  deleteBudgetUnpricedPeriodStart(apiKeyId);
-}
-
-// ──────────────── Budget Unpriced Usage ────────────────
-
-/**
- * The budget period in which a key used a metered model it could not price (no
- * pricing row and no provider-reported cost). Stored in `key_value` beside the
- * budget rather than as a `domain_budgets` column, so it needs no schema change.
- */
-const BUDGET_UNPRICED_NAMESPACE = "budgetUnpricedUsage";
-
-/**
- * Start of the budget period that recorded unpriced usage for a key, or null.
- * @param {string} apiKeyId
- */
-export function loadBudgetUnpricedPeriodStart(apiKeyId: string): number | null {
-  const db = getDbInstance();
-  const row = db
-    .prepare("SELECT value FROM key_value WHERE namespace = ? AND key = ?")
-    .get(BUDGET_UNPRICED_NAMESPACE, apiKeyId);
-  const periodStart = toNumber(asRecord(row).value, 0);
-  return periodStart > 0 ? periodStart : null;
-}
-
-/**
- * Record that a key's budget saw unpriced usage in the period starting at `periodStartAt`.
- * @param {string} apiKeyId
- * @param {number} periodStartAt
- */
-export function saveBudgetUnpricedPeriodStart(apiKeyId: string, periodStartAt: number) {
-  const db = getDbInstance();
-  db.prepare("INSERT OR REPLACE INTO key_value (namespace, key, value) VALUES (?, ?, ?)").run(
-    BUDGET_UNPRICED_NAMESPACE,
-    apiKeyId,
-    String(periodStartAt)
-  );
-}
-
-/**
- * Forget a key's unpriced-usage period.
- * @param {string} apiKeyId
- */
-export function deleteBudgetUnpricedPeriodStart(apiKeyId: string) {
-  const db = getDbInstance();
-  db.prepare("DELETE FROM key_value WHERE namespace = ? AND key = ?").run(
-    BUDGET_UNPRICED_NAMESPACE,
-    apiKeyId
-  );
-}
-
 // ──────────────── Cost History ────────────────
 
 /**
@@ -421,7 +118,6 @@ export function deleteBudgetUnpricedPeriodStart(apiKeyId: string) {
  * @param {number} [timestamp]
  */
 export function saveCostEntry(apiKeyId: string, cost: number, timestamp = Date.now()) {
-  ensureBudgetSchema();
   const db = getDbInstance();
   db.prepare("INSERT INTO domain_cost_history (api_key_id, cost, timestamp) VALUES (?, ?, ?)").run(
     apiKeyId,
@@ -433,7 +129,6 @@ export function saveCostEntry(apiKeyId: string, cost: number, timestamp = Date.n
 export function batchSaveCostEntries(
   entries: Array<{ apiKeyId: string; cost: number; timestamp: number }>
 ) {
-  ensureBudgetSchema();
   if (!Array.isArray(entries) || entries.length === 0) return;
 
   const db = getDbInstance();
@@ -452,7 +147,6 @@ export function batchSaveCostEntries(
 }
 
 export function loadCostTotal(apiKeyId: string, sinceTimestamp: number) {
-  ensureBudgetSchema();
   const db = getDbInstance();
   const row = db
     .prepare(
@@ -469,7 +163,6 @@ export function loadCostTotal(apiKeyId: string, sinceTimestamp: number) {
  * @returns {Array<{cost: number, timestamp: number}>}
  */
 export function loadCostEntries(apiKeyId: string, sinceTimestamp: number) {
-  ensureBudgetSchema();
   const db = getDbInstance();
   return db
     .prepare(
@@ -490,7 +183,6 @@ export function loadCostEntriesInRange(
   sinceTimestamp: number,
   untilTimestamp: number
 ) {
-  ensureBudgetSchema();
   const db = getDbInstance();
   return db
     .prepare(
@@ -508,7 +200,6 @@ export function loadCostEntriesInRange(
  * @returns {number} deleted count
  */
 export function cleanOldCostEntries(olderThanTimestamp: number) {
-  ensureBudgetSchema();
   const db = getDbInstance();
   const info = db
     .prepare("DELETE FROM domain_cost_history WHERE timestamp < ?")
@@ -521,7 +212,6 @@ export function cleanOldCostEntries(olderThanTimestamp: number) {
  * @param {string} apiKeyId
  */
 export function deleteCostEntries(apiKeyId: string) {
-  ensureBudgetSchema();
   const db = getDbInstance();
   db.prepare("DELETE FROM domain_cost_history WHERE api_key_id = ?").run(apiKeyId);
 }
@@ -530,12 +220,8 @@ export function deleteCostEntries(apiKeyId: string) {
  * Delete all cost data.
  */
 export function deleteAllCostData() {
-  ensureBudgetSchema();
   const db = getDbInstance();
   db.prepare("DELETE FROM domain_cost_history").run();
-  db.prepare("DELETE FROM domain_budgets").run();
-  db.prepare("DELETE FROM domain_budget_reset_logs").run();
-  db.prepare("DELETE FROM key_value WHERE namespace = ?").run(BUDGET_UNPRICED_NAMESPACE);
 }
 
 // ──────────────── Lockout State ────────────────

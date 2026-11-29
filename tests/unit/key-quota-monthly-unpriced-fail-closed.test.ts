@@ -6,8 +6,8 @@
  * pricing row (and no provider-reported cost) therefore never reached the quota,
  * so a key with a monthly cap could keep spending on that model all month. The
  * quota now fails closed for the rest of the calendar month, the policy the
- * dollar budget (#17162) and the usage limit (#12341) already apply, with the
- * same USAGE_LIMIT_IGNORE_UNPRICED opt-out.
+ * usage limit (#12341) already applies, with the same USAGE_LIMIT_IGNORE_UNPRICED
+ * opt-out.
  *
  * End-to-end proof through the real chat pipeline:
  * tests/integration/key-quota-monthly-unpriced-fail-closed.test.ts.
@@ -74,9 +74,9 @@ test("an unpriced metered charge closes the monthly quota for the rest of the mo
   assert.equal(verdict.status?.counters.monthlyAmountUsd, 0, "no fabricated spend is recorded");
 });
 
-test("the streaming charge site (recordUnpricedBudgetUsage) closes the monthly quota too", () => {
+test("the streaming charge site (recordUnpricedUsage) closes the monthly quota too", () => {
   giveMonthlyQuota(1);
-  costRules.recordUnpricedBudgetUsage(KEY, { provider: "openai", model: "gpt-unpriced" });
+  costRules.recordUnpricedUsage(KEY, { provider: "openai", model: "gpt-unpriced" });
   assert.equal(keyQuota.checkKeyQuota(KEY).allowed, false);
 });
 

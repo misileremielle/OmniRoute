@@ -70,6 +70,8 @@ describe("Chat Pipeline — handleSingleModelChat decomposition", () => {
 describe("Chat Pipeline — cost accounting", () => {
   let harness: Awaited<ReturnType<typeof createChatPipelineHarness>>;
   let costRules: typeof import("../../src/domain/costRules.ts");
+  let domainState: typeof import("../../src/lib/db/domainState.ts");
+  let spend: typeof import("../../src/lib/spend/batchWriter.ts");
   const originalFetch = globalThis.fetch;
 
   before(async () => {
@@ -78,6 +80,8 @@ describe("Chat Pipeline — cost accounting", () => {
     };
     harness = await createChatPipelineHarness("proxy-cost-accounting");
     costRules = await import("../../src/domain/costRules.ts");
+    domainState = await import("../../src/lib/db/domainState.ts");
+    spend = await import("../../src/lib/spend/batchWriter.ts");
     await harness.seedConnection("openai");
   });
 
@@ -130,13 +134,19 @@ describe("Chat Pipeline — cost accounting", () => {
       );
       assert.equal(response.status, 200);
       assert.match(await response.text(), /cost recorded/);
-      const summary = await harness.waitFor(() => {
-        const current = costRules.getCostSummary(key.id);
-        return current.totalEntries > 0 ? current : null;
+      const entries = await harness.waitFor(() => {
+        const current = [
+          ...(domainState.loadCostEntries(key.id, 0) as unknown[]),
+          ...spend.spendBatchWriter.getBufferedEntries(key.id, 0),
+        ];
+        return current.length > 0 ? current : null;
       });
-      assert.ok(summary, "completed chat must appear in the key's public cost summary");
-      assert.equal(summary.totalEntries, 1, "one completion must not be billed twice");
-      assert.ok(summary.dailyTotal > 0, "nonzero usage must carry a positive cost");
+      assert.ok(entries, "completed chat must appear in the key's spend history");
+      assert.equal(entries.length, 1, "one completion must not be billed twice");
+      assert.ok(
+        costRules.getRecordedSpendSince(key.id, 0) > 0,
+        "nonzero usage must carry a positive cost"
+      );
     });
   }
 });

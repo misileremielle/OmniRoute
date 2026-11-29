@@ -10,56 +10,24 @@ import assert from "node:assert/strict";
 
 // ──────────────── T-19: Cost Rules ────────────────
 
-import {
-  setBudget,
-  getBudget,
-  recordCost,
-  checkBudget,
-  getDailyTotal,
-  getCostSummary,
-  resetCostData,
-} from "../../src/domain/costRules.ts";
+import { recordCost, getRecordedSpendSince, resetCostData } from "../../src/domain/costRules.ts";
 
 describe("costRules", () => {
   before(() => resetCostData());
   after(() => resetCostData());
 
-  it("should allow when no budget set", () => {
-    const result = checkBudget("key-1");
-    assert.equal(result.allowed, true);
+  it("should report no spend for a fresh key", () => {
+    assert.equal(getRecordedSpendSince("key-1", 0), 0);
   });
 
-  it("should set and get budget", () => {
-    setBudget("key-1", { dailyLimitUsd: 10.0, warningThreshold: 0.8 });
-    const budget = getBudget("key-1");
-    assert.equal(budget.dailyLimitUsd, 10.0);
-    assert.equal(budget.warningThreshold, 0.8);
-  });
-
-  it("should record costs and check budget", () => {
+  it("should sum recorded costs", () => {
     recordCost("key-1", 5.0);
-    const result = checkBudget("key-1");
-    assert.equal(result.allowed, true);
-    assert.equal(result.dailyUsed, 5.0);
+    recordCost("key-1", 4.0);
+    assert.equal(getRecordedSpendSince("key-1", 0), 9.0);
   });
 
-  it("should detect warning threshold", () => {
-    recordCost("key-1", 4.0); // total = 9.0 / 10.0 = 90% > 80%
-    const result = checkBudget("key-1");
-    assert.equal(result.allowed, true);
-    assert.equal(result.warningReached, true);
-  });
-
-  it("should block when budget exceeded", () => {
-    const result = checkBudget("key-1", 2.0); // 9.0 + 2.0 = 11.0 > 10.0
-    assert.equal(result.allowed, false);
-    assert.ok(result.reason.includes("exceeded"));
-  });
-
-  it("should get cost summary", () => {
-    const summary = getCostSummary("key-1");
-    assert.ok(summary.dailyTotal >= 9.0);
-    assert.equal(summary.totalEntries, 2);
+  it("should only count spend inside the window", () => {
+    assert.equal(getRecordedSpendSince("key-1", Date.now() + 60_000), 0);
   });
 });
 

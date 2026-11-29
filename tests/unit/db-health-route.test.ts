@@ -47,9 +47,11 @@ function insertBrokenRows(db) {
       (provider, connection_id, window_key, remaining_percentage, is_exhausted, created_at)
      VALUES (?, ?, ?, ?, ?, ?)`
   ).run("openai", "missing-conn", "monthly", 75, 0, new Date().toISOString());
-  db.prepare(
-    "INSERT INTO domain_budgets (api_key_id, daily_limit_usd, monthly_limit_usd, warning_threshold) VALUES (?, ?, ?, ?)"
-  ).run("missing-key", 10, 100, 0.8);
+  db.prepare("INSERT INTO domain_cost_history (api_key_id, cost, timestamp) VALUES (?, ?, ?)").run(
+    "missing-key",
+    1.5,
+    Date.now()
+  );
 }
 
 test.beforeEach(async () => {
@@ -85,7 +87,11 @@ test("GET /api/db/health diagnoses without mutating database rows", async () => 
   assert.equal(body.isHealthy, false);
   assert.equal(body.repairedCount, 0);
   assert.equal((db.prepare("SELECT COUNT(*) AS count FROM quota_snapshots").get() as any).count, 1);
-  assert.equal((db.prepare("SELECT COUNT(*) AS count FROM domain_budgets").get() as any).count, 1);
+  assert.equal(
+    (db.prepare("SELECT COUNT(*) AS count FROM domain_cost_history").get() as { count: number })
+      .count,
+    1
+  );
 });
 
 test("POST /api/db/health repairs broken rows for authenticated callers", async () => {
@@ -100,5 +106,9 @@ test("POST /api/db/health repairs broken rows for authenticated callers", async 
   assert.equal(body.isHealthy, false);
   assert.equal(body.repairedCount, 2);
   assert.equal((db.prepare("SELECT COUNT(*) AS count FROM quota_snapshots").get() as any).count, 0);
-  assert.equal((db.prepare("SELECT COUNT(*) AS count FROM domain_budgets").get() as any).count, 0);
+  assert.equal(
+    (db.prepare("SELECT COUNT(*) AS count FROM domain_cost_history").get() as { count: number })
+      .count,
+    0
+  );
 });

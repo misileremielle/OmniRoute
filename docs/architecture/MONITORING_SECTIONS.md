@@ -36,11 +36,10 @@ Path prefix: `/dashboard/costs/`
 | ------------- | ------------------------------------ | ------------------------------------------------ |
 | Overview      | `/dashboard/costs`                   | Aggregated cost dashboard (moved from Analytics) |
 | Pricing       | `/dashboard/costs/pricing`           | Per-model pricing table                          |
-| Budget        | `/dashboard/costs/budget`            | Budget thresholds + alerts                       |
 | Quota Sharing | `/dashboard/costs/quota-share`       | Quota Share pools + usage                        |
 | Plan Config   | `/dashboard/costs/quota-share/plans` | Per-provider plan overrides                      |
 
-**Rationale**: Pricing, Budget, and Quota Sharing were previously under
+**Rationale**: Pricing and Quota Sharing were previously under
 `Monitoring > Costs Parameters`. Moving them to a dedicated top-level section
 makes them discoverable without navigating through observability tooling.
 

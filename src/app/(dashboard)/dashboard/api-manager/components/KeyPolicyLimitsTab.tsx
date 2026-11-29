@@ -16,7 +16,6 @@ import type { PolicyEditorFormState } from "../keyTemplatePolicyUtils";
 import { useKeyPolicyEditor } from "./KeyPolicyEditorContext";
 
 export default function KeyPolicyLimitsTab() {
-  const { formState } = useKeyPolicyEditor();
   return (
     <div className="flex flex-col gap-4">
       <SessionAndRequestLimits />
@@ -29,12 +28,6 @@ export default function KeyPolicyLimitsTab() {
 
       {/* Key USD Usage Limits */}
       <UsageBudgets />
-
-      {/* Related: Domain Budget */}
-      <div className="flex flex-col gap-3 p-3.5 rounded-lg border border-border bg-surface/40">
-        <DomainBudgetToggle />
-        {formState.domainBudgetEnabled && <DomainBudgetAmounts />}
-      </div>
 
       {/* Related: TPM / RPM / Monthly Quota Limits */}
       <QuotaLimits />
@@ -419,29 +412,6 @@ function TokenScopeSelect({
   );
 }
 
-function DomainBudgetToggle() {
-  const { t, formState, updateState } = useKeyPolicyEditor();
-  return (
-    <div className="flex items-start justify-between gap-3">
-      <div className="flex flex-col gap-1">
-        <p className="text-sm font-medium text-text-main">{t("templateDomainBudgetTitle")}</p>
-        <p className="text-xs text-text-muted">{t("templateDomainBudgetDesc")}</p>
-      </div>
-      <Toggle
-        size="sm"
-        checked={formState.domainBudgetEnabled}
-        onChange={() =>
-          updateState((p) => ({
-            ...p,
-            domainBudgetEnabled: !p.domainBudgetEnabled,
-          }))
-        }
-        ariaLabel={t("templateDomainBudgetTitle")}
-      />
-    </div>
-  );
-}
-
 function UsageBudgets() {
   const { formState, updateState } = useKeyPolicyEditor();
   return (
@@ -573,79 +543,6 @@ function TokenLimits() {
           </Button>
         </div>
       ))}
-    </div>
-  );
-}
-
-function DomainWarningThreshold() {
-  const { t, formState, updateState } = useKeyPolicyEditor();
-  return (
-    <Input
-      label={t("templateDomainWarningPct")}
-      type="number"
-      min={0}
-      step="any"
-      max={100}
-      value={formState.domainWarningThresholdPct}
-      onChange={(e) =>
-        updateState((p) => ({
-          ...p,
-          domainWarningThresholdPct: e.target.value,
-        }))
-      }
-    />
-  );
-}
-
-function DomainBudgetAmounts() {
-  const { t, formState, updateState } = useKeyPolicyEditor();
-  return (
-    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-border/50">
-      <Input
-        label={t("templateDomainDailyUsd")}
-        type="number"
-        min={0}
-        step="0.01"
-        value={formState.domainDailyLimitUsd}
-        onChange={(e) => updateState((p) => ({ ...p, domainDailyLimitUsd: e.target.value }))}
-      />
-      <Input
-        label={t("templateDomainWeeklyUsd")}
-        type="number"
-        min={0}
-        step="0.01"
-        value={formState.domainWeeklyLimitUsd}
-        onChange={(e) => updateState((p) => ({ ...p, domainWeeklyLimitUsd: e.target.value }))}
-      />
-      <Input
-        label={t("templateDomainMonthlyUsd")}
-        type="number"
-        min={0}
-        step="0.01"
-        value={formState.domainMonthlyLimitUsd}
-        onChange={(e) => updateState((p) => ({ ...p, domainMonthlyLimitUsd: e.target.value }))}
-      />
-      <DomainWarningThreshold />
-      <Select
-        label={t("templateResetInterval")}
-        value={formState.domainResetInterval}
-        onChange={(e) =>
-          updateState((p) => ({
-            ...p,
-            domainResetInterval: e.target.value as KeyTemplateResetInterval,
-          }))
-        }
-      >
-        <option value="daily">Daily</option>
-        <option value="weekly">Weekly</option>
-        <option value="monthly">Monthly</option>
-      </Select>
-      <Input
-        label={t("templateResetTime")}
-        type="time"
-        value={formState.domainResetTime}
-        onChange={(e) => updateState((p) => ({ ...p, domainResetTime: e.target.value }))}
-      />
     </div>
   );
 }

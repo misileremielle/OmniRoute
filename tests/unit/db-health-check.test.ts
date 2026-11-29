@@ -43,9 +43,6 @@ function insertBrokenRows(db) {
      VALUES (?, ?, ?, ?, ?, ?)`
   ).run("openai", "missing-conn-2", "monthly", 55, 0, "not-a-timestamp");
 
-  db.prepare(
-    "INSERT INTO domain_budgets (api_key_id, daily_limit_usd, monthly_limit_usd, warning_threshold) VALUES (?, ?, ?, ?)"
-  ).run("missing-key", 10, 100, 0.8);
   db.prepare("INSERT INTO domain_cost_history (api_key_id, cost, timestamp) VALUES (?, ?, ?)").run(
     "missing-key",
     1.5,
@@ -71,9 +68,13 @@ test("runDbHealthCheck reports issues without mutating when autoRepair is disabl
 
   assert.equal(result.isHealthy, false);
   assert.equal(result.repairedCount, 0);
-  assert.equal(result.issues.length, 6);
+  assert.equal(result.issues.length, 5);
   assert.equal((db.prepare("SELECT COUNT(*) AS count FROM quota_snapshots").get() as any).count, 2);
-  assert.equal((db.prepare("SELECT COUNT(*) AS count FROM domain_budgets").get() as any).count, 1);
+  assert.equal(
+    (db.prepare("SELECT COUNT(*) AS count FROM domain_cost_history").get() as { count: number })
+      .count,
+    1
+  );
   assert.equal(
     (db.prepare("SELECT COUNT(*) AS count FROM domain_fallback_chains").get() as any).count,
     1
@@ -104,9 +105,8 @@ test("runDbHealthCheck auto-repairs orphan rows and invalid JSON payloads", asyn
 
   assert.equal(result.isHealthy, false);
   assert.equal(result.backupCreated, true);
-  assert.equal(result.repairedCount, 7);
+  assert.equal(result.repairedCount, 6);
   assert.equal((db.prepare("SELECT COUNT(*) AS count FROM quota_snapshots").get() as any).count, 0);
-  assert.equal((db.prepare("SELECT COUNT(*) AS count FROM domain_budgets").get() as any).count, 0);
   assert.equal(
     (db.prepare("SELECT COUNT(*) AS count FROM domain_cost_history").get() as any).count,
     0
@@ -324,7 +324,11 @@ test("getDbInstance runs the startup health check synchronously when DB_HEALTHCH
   // runDbHealthCheck encounters, before any DELETE/UPDATE runs anywhere —
   // so every broken row inserted above is still present, unrepaired.
   assert.equal((db.prepare("SELECT COUNT(*) AS count FROM quota_snapshots").get() as any).count, 2);
-  assert.equal((db.prepare("SELECT COUNT(*) AS count FROM domain_budgets").get() as any).count, 1);
+  assert.equal(
+    (db.prepare("SELECT COUNT(*) AS count FROM domain_cost_history").get() as { count: number })
+      .count,
+    1
+  );
 });
 
 // The DB_HEALTHCHECK_STARTUP_DEFERRED_ENABLED=on path (#13717) is exercised in
@@ -341,7 +345,6 @@ test("getDbInstance skips automatic startup repair during tests unless forced", 
   db = core.getDbInstance();
 
   assert.equal((db.prepare("SELECT COUNT(*) AS count FROM quota_snapshots").get() as any).count, 2);
-  assert.equal((db.prepare("SELECT COUNT(*) AS count FROM domain_budgets").get() as any).count, 1);
   assert.equal(
     (db.prepare("SELECT COUNT(*) AS count FROM domain_cost_history").get() as any).count,
     1
@@ -375,13 +378,10 @@ test("runDbHealthCheck repairs a drifted db_meta schema version", async () => {
   );
 });
 
-test("deleteApiKey removes domain budget and cost history rows for that key", async () => {
+test("deleteApiKey removes cost history rows for that key", async () => {
   const created = await apiKeysDb.createApiKey("Cleanup Key", "machine-health");
   const db = core.getDbInstance();
 
-  db.prepare(
-    "INSERT INTO domain_budgets (api_key_id, daily_limit_usd, monthly_limit_usd, warning_threshold) VALUES (?, ?, ?, ?)"
-  ).run(created.id, 5, 50, 0.9);
   db.prepare("INSERT INTO domain_cost_history (api_key_id, cost, timestamp) VALUES (?, ?, ?)").run(
     created.id,
     0.5,
@@ -389,14 +389,6 @@ test("deleteApiKey removes domain budget and cost history rows for that key", as
   );
 
   assert.equal(await apiKeysDb.deleteApiKey(created.id), true);
-  assert.equal(
-    (
-      db
-        .prepare("SELECT COUNT(*) AS count FROM domain_budgets WHERE api_key_id = ?")
-        .get(created.id) as any
-    ).count,
-    0
-  );
   assert.equal(
     (
       db

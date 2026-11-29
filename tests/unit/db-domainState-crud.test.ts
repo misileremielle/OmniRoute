@@ -80,106 +80,6 @@ test("deleteAllFallbackChains clears everything", async () => {
   assert.deepEqual(ds.loadAllFallbackChains(), {});
 });
 
-// ──────────────── Budgets ────────────────
-
-test("saveBudget and loadBudget round-trip", async () => {
-  await resetStorage();
-  ds.saveBudget("key-1", {
-    dailyLimitUsd: 10,
-    weeklyLimitUsd: 50,
-    monthlyLimitUsd: 200,
-    warningThreshold: 0.8,
-    resetInterval: "daily",
-    resetTime: "08:00",
-    budgetResetAt: 1000,
-    lastBudgetResetAt: 500,
-    warningEmittedAt: 900,
-    warningPeriodStart: 800,
-  });
-
-  const loaded = ds.loadBudget("key-1");
-  assert.ok(loaded !== null);
-  assert.equal(loaded.dailyLimitUsd, 10);
-  assert.equal(loaded.weeklyLimitUsd, 50);
-  assert.equal(loaded.monthlyLimitUsd, 200);
-  assert.equal(loaded.warningThreshold, 0.8);
-  assert.equal(loaded.resetInterval, "daily");
-  assert.equal(loaded.resetTime, "08:00");
-  assert.equal(loaded.budgetResetAt, 1000);
-  assert.equal(loaded.lastBudgetResetAt, 500);
-  assert.equal(loaded.warningEmittedAt, 900);
-  assert.equal(loaded.warningPeriodStart, 800);
-});
-
-test("loadBudget returns null for missing key", () => {
-  assert.equal(ds.loadBudget("no-such-key"), null);
-});
-
-test("saveBudget with minimal fields uses defaults", async () => {
-  await resetStorage();
-  ds.saveBudget("key-minimal", {});
-  const loaded = ds.loadBudget("key-minimal");
-  assert.ok(loaded !== null);
-  assert.equal(loaded.dailyLimitUsd, 0);
-  assert.equal(loaded.warningThreshold, 0.8);
-  assert.equal(loaded.resetInterval, "daily");
-  assert.equal(loaded.resetTime, "00:00");
-  assert.equal(loaded.budgetResetAt, null);
-  assert.equal(loaded.lastBudgetResetAt, null);
-});
-
-test("loadAllBudgets returns all budget configs", async () => {
-  await resetStorage();
-  ds.saveBudget("key-a", { dailyLimitUsd: 5 });
-  ds.saveBudget("key-b", { dailyLimitUsd: 10 });
-
-  const all = ds.loadAllBudgets();
-  assert.equal(Object.keys(all).length, 2);
-  assert.equal(all["key-a"].dailyLimitUsd, 5);
-  assert.equal(all["key-b"].dailyLimitUsd, 10);
-});
-
-test("saveBudgetResetLog and loadBudgetResetLogs", async () => {
-  await resetStorage();
-  ds.saveBudget("budget-key", { dailyLimitUsd: 10 });
-
-  const now = Date.now();
-  ds.saveBudgetResetLog({
-    apiKeyId: "budget-key",
-    resetInterval: "daily",
-    previousSpend: 8,
-    resetAt: now,
-    nextResetAt: now + 86400000,
-    periodStart: now - 86400000,
-    periodEnd: now,
-  });
-
-  const logs = ds.loadBudgetResetLogs("budget-key");
-  assert.equal(logs.length, 1);
-  assert.equal(logs[0].previousSpend, 8);
-  assert.equal(logs[0].resetInterval, "daily");
-
-  const noLogs = ds.loadBudgetResetLogs("no-such-key");
-  assert.deepEqual(noLogs, []);
-});
-
-test("deleteBudget removes budget and reset logs", async () => {
-  await resetStorage();
-  ds.saveBudget("del-key", { dailyLimitUsd: 10 });
-  ds.saveBudgetResetLog({
-    apiKeyId: "del-key",
-    resetInterval: "daily",
-    previousSpend: 3,
-    resetAt: 1,
-    nextResetAt: 2,
-    periodStart: 0,
-    periodEnd: 1,
-  });
-  ds.deleteBudget("del-key");
-  assert.equal(ds.loadBudget("del-key"), null);
-  assert.deepEqual(ds.loadBudgetResetLogs("del-key"), []);
-});
-
 // ──────────────── Cost History ────────────────
 
 test("saveCostEntry and loadCostTotal", async () => {
@@ -254,12 +154,10 @@ test("deleteCostEntries removes all for key", async () => {
   assert.equal(ds.loadCostTotal("del-cost", 0), 0);
 });
 
-test("deleteAllCostData wipes budgets and cost data", async () => {
+test("deleteAllCostData wipes cost data", async () => {
   await resetStorage();
-  ds.saveBudget("wipe-key", { dailyLimitUsd: 10 });
   ds.saveCostEntry("wipe-key", 5, 100);
   ds.deleteAllCostData();
-  assert.equal(ds.loadBudget("wipe-key"), null);
   assert.equal(ds.loadCostTotal("wipe-key", 0), 0);
 });
 

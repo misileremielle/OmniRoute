@@ -7,7 +7,7 @@ import {
   reasoningSourceEffortSchema,
 } from "./reasoningRouting.ts";
 
-// Field bounds mirror createKeySchema / updateKeyPermissionsSchema, setBudgetSchema,
+// Field bounds mirror createKeySchema / updateKeyPermissionsSchema,
 // setKeyQuotaSchema, setTokenLimitSchema and the reasoning-rule schema, so a template
 // can hold exactly what the normal forms can store.
 
@@ -92,17 +92,6 @@ export const keyTemplateKeyPolicySchema = z
     }
   });
 
-const domainBudgetSchema = z
-  .object({
-    dailyLimitUsd: z.number().min(0),
-    weeklyLimitUsd: z.number().min(0),
-    monthlyLimitUsd: z.number().min(0),
-    warningThreshold: z.number().min(0).max(1),
-    resetInterval: resetIntervalSchema,
-    resetTime: hhmmSchema,
-  })
-  .strict();
-
 const quotaLimitsSchema = z
   .object({
     tpmLimit: z.number().min(0).nullable(),
@@ -181,10 +170,24 @@ const reasoningRuleSchema = z
     }
   });
 
-export const keyTemplateRelatedPolicySchema = z
+/**
+ * Related-policy fields of features the fork removed. Templates saved before a removal
+ * still carry them, so they are dropped before the strict check instead of failing it.
+ * `domainBudget` held a per-key dollar budget.
+ */
+const REMOVED_RELATED_FIELDS = ["domainBudget"] as const;
+
+function withoutRemovedRelatedFields(value: unknown): unknown {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+  if (!REMOVED_RELATED_FIELDS.some((field) => field in value)) return value;
+  const kept = { ...(value as Record<string, unknown>) };
+  for (const field of REMOVED_RELATED_FIELDS) delete kept[field];
+  return kept;
+}
+
+const relatedPolicyObjectSchema = z
   .object({
     groupIds: z.array(z.string().trim().min(1).max(200)).max(100),
-    domainBudget: domainBudgetSchema.nullable(),
     quotaLimits: quotaLimitsSchema.nullable(),
     tokenLimits: z.array(tokenLimitSchema).max(200),
     autoCandidateOverrides: z.array(autoCandidateOverrideSchema).max(500),
@@ -215,6 +218,11 @@ export const keyTemplateRelatedPolicySchema = z
       "Duplicate auto-candidate override"
     );
   });
+
+export const keyTemplateRelatedPolicySchema = z.preprocess(
+  withoutRemovedRelatedFields,
+  relatedPolicyObjectSchema
+);
 
 export const keyTemplateExpirySchema = z.discriminatedUnion("mode", [
   z.object({ mode: z.literal("none") }).strict(),

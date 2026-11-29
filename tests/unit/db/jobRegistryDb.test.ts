@@ -2,7 +2,7 @@
  * Tests for jobRegistry persistence (migration 139 + jobRegistryDb.ts).
  *
  * Verifies:
- *  - 3 built-in jobs seeded by the migration
+ *  - 2 built-in jobs remain after the migrations (budget_reset is removed with budgets)
  *  - upsertJob insert + column-level update (preserves enabled + created_at)
  *  - recordRun writes ISO-8601 timestamps
  *  - pruneRuns count dimension (150 rows -> keep 100)
@@ -41,11 +41,11 @@ test.after(() => {
   fs.rmSync(TEST_DATA_DIR, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 });
 
-test("seed: migration registers 3 built-in jobs", () => {
+test("seed: migrations leave 2 built-in jobs", () => {
   const jobs = db.getAllJobs();
-  assert.equal(jobs.length, 3);
+  assert.equal(jobs.length, 2);
   const ids = jobs.map((j) => j.id).sort();
-  assert.deepEqual(ids, ["budget_reset", "token_health_check", "warmup"]);
+  assert.deepEqual(ids, ["token_health_check", "warmup"]);
 });
 
 test("seed: warmup is cron type with env gate + envDefault=false", () => {
@@ -61,12 +61,8 @@ test("seed: warmup is cron type with env gate + envDefault=false", () => {
   assert.equal(warmup.config.timezone, "America/Los_Angeles");
 });
 
-test("seed: budget_reset is interval type with no env gate", () => {
-  const budget = db.getAllJobs().find((j) => j.id === "budget_reset");
-  assert.ok(budget);
-  assert.equal(budget.type, "interval");
-  assert.equal(budget.intervalMs, 600000);
-  assert.equal(budget.envFlag, null);
+test("seed: the removed budget_reset job is not registered", () => {
+  assert.equal(db.getJob("budget_reset"), null);
 });
 
 test("upsertJob: insert a new job then update scheduling fields", () => {

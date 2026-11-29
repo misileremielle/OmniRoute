@@ -7,7 +7,7 @@ import { setImmediate as nextTurn } from "node:timers/promises";
 
 // Provider-reported search cost: an operator-trusted search backend can report
 // what a call actually cost in `usage.search_cost_usd`, which then replaces the
-// static costPerQuery for budgets and lands in request_cost_ledger.
+// static costPerQuery in the key's spend history and lands in request_cost_ledger.
 
 const TEST_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "omniroute-search-reported-cost-"));
 process.env.DATA_DIR = TEST_DATA_DIR;
@@ -17,7 +17,7 @@ process.env.DISABLE_SQLITE_AUTO_BACKUP = "true";
 const core = await import("../../src/lib/db/core.ts");
 const providersDb = await import("../../src/lib/db/providers.ts");
 const costLedger = await import("../../src/lib/db/costLedger.ts");
-const costRules = await import("../../src/domain/costRules.ts");
+const { recordedSpend } = await import("./_helpers/recordedSpend.ts");
 const batchWriter = await import("../../src/lib/spend/batchWriter.ts");
 const { executeWebSearch } = await import("../../src/lib/search/executeWebSearch.ts");
 const searchProxy = await import("../../open-sse/handlers/search/searchProxy.ts");
@@ -151,7 +151,7 @@ test("opted-in operator baseUrl: reported cost is billed and lands in the ledger
   assert.equal(rows[0].model, "searxng-search/search");
   assert.equal(rows[0].requestId, "req-ok-1");
   assert.equal(rows[0].success, true);
-  assert.equal(costRules.getCostSummary(apiKeyId).totalCostToday, 0.25);
+  assert.equal(recordedSpend(apiKeyId), 0.25);
 });
 
 test("caller provider_options.baseUrl never gets its reported cost trusted", async () => {
@@ -173,7 +173,7 @@ test("caller provider_options.baseUrl never gets its reported cost trusted", asy
   assert.equal(data.usage.cost_source, undefined);
   await settle();
   assert.equal(costLedger.listLedgerEntries(apiKeyId).length, 0);
-  assert.equal(costRules.getCostSummary(apiKeyId).totalCostToday, 0);
+  assert.equal(recordedSpend(apiKeyId), 0);
 });
 
 test("without the opt-in a reported cost is ignored and costPerQuery is billed", async () => {
@@ -230,7 +230,7 @@ test("a request id is charged once even when reported again", async () => {
   await settle();
   const rows = await ledgerRows(apiKeyId, 1);
   assert.equal(rows.length, 1);
-  assert.equal(costRules.getCostSummary(apiKeyId).totalCostToday, 0.1);
+  assert.equal(recordedSpend(apiKeyId), 0.1);
 });
 
 test("a cache hit records no cost", async () => {
@@ -258,7 +258,7 @@ test("a cache hit records no cost", async () => {
   assert.equal(calls, 1);
   await settle();
   assert.equal((await ledgerRows(apiKeyId, 1)).length, 1);
-  assert.equal(costRules.getCostSummary(apiKeyId).totalCostToday, 0.2);
+  assert.equal(recordedSpend(apiKeyId), 0.2);
 });
 
 test("an error response from a trusted endpoint still charges its reported cost", async () => {
@@ -279,7 +279,7 @@ test("an error response from a trusted endpoint still charges its reported cost"
   assert.equal(rows[0].amountUsd, 0.07);
   assert.equal(rows[0].requestId, "req-err");
   assert.equal(rows[0].success, false);
-  assert.equal(costRules.getCostSummary(apiKeyId).totalCostToday, 0.07);
+  assert.equal(recordedSpend(apiKeyId), 0.07);
 });
 
 test("an error response without the opt-in charges nothing", async () => {
@@ -293,7 +293,7 @@ test("an error response without the opt-in charges nothing", async () => {
 
   await settle();
   assert.equal(costLedger.listLedgerEntries(apiKeyId).length, 0);
-  assert.equal(costRules.getCostSummary(apiKeyId).totalCostToday, 0);
+  assert.equal(recordedSpend(apiKeyId), 0);
 });
 
 test("per-key daily/weekly USD quotas count reported and static search spend, chat excluded", async () => {

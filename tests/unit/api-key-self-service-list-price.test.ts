@@ -120,18 +120,6 @@ function slice(windowIndex: number, model: string, extra: Partial<Slice> = {}): 
 function stubDeps(overrides: Record<string, unknown> = {}) {
   return {
     now: () => NOW,
-    getCostSummary: () => ({
-      budget: null,
-      totalCostMonth: 4.5,
-      totalCostPeriod: 0,
-      activeLimitUsd: 0,
-      resetInterval: null,
-      budgetResetAt: null,
-      periodStartAt: null,
-      nextResetAt: null,
-      warningThreshold: null,
-    }),
-    checkBudget: () => ({ allowed: true }),
     getDbInstance: () => ({ prepare: () => ({ get: () => ({ requests: 0 }), all: () => [] }) }),
     getProviderConnectionById: async () => null,
     getProviderConnections: async () => [],
@@ -140,8 +128,11 @@ function stubDeps(overrides: Record<string, unknown> = {}) {
     },
     getProviderLimitsCache: () => null,
     quotaRefreshTracker: createQuotaRefreshTracker(),
-    getBudgetWindowTotal: (_id: string, periodStartAt: number) =>
-      periodStartAt === Date.parse(DAY_START) ? 0.25 : 1.75,
+    getRecordedSpendSince: (_id: string, periodStartAt: number) => {
+      if (periodStartAt === Date.parse(DAY_START)) return 0.25;
+      if (periodStartAt === Date.parse(MONTH_START)) return 4.5;
+      return 1.75;
+    },
     getApiKeyUsageLimitStatus: async () => {
       throw new Error("unexpected usage limit read");
     },
@@ -286,7 +277,7 @@ test("listApiKeyUsageSlices sums one key's requests per window, provider, model 
     "the ISO week window starts on Monday"
   );
   assert.deepEqual(listApiKeyUsageSlices(core.getDbInstance(), keyId, []), []);
-  // Two windows may share a start (e.g. a weekly budget that resets on Monday).
+  // Two windows may share a start (e.g. a month that begins on a Monday).
   const sameStart = listApiKeyUsageSlices(core.getDbInstance(), keyId, [
     WEEK_START,
     WEEK_START,
@@ -462,23 +453,11 @@ test("listPriceUsd and unpricedRequests are added per window; metered fields are
   );
 });
 
-test("the usage.cost list price follows the budget period used by usage.cost", async () => {
+test("the usage.cost list price follows the UTC month used by usage.cost", async () => {
   const sliceCalls: unknown[][] = [];
-  const periodStart = Date.UTC(2026, 4, 24, 0, 0, 0);
   const status = await buildApiKeySelfServiceStatus(
     metadata,
     stubDeps({
-      getCostSummary: () => ({
-        budget: { resetInterval: "weekly" },
-        totalCostMonth: 9,
-        totalCostPeriod: 3,
-        activeLimitUsd: 10,
-        resetInterval: "weekly",
-        budgetResetAt: Date.UTC(2026, 4, 31, 0, 0, 0),
-        periodStartAt: periodStart,
-        nextResetAt: Date.UTC(2026, 4, 31, 0, 0, 0),
-        warningThreshold: null,
-      }),
       listApiKeyUsageSlices: (...args: unknown[]) => {
         sliceCalls.push(args);
         return [];
@@ -486,9 +465,9 @@ test("the usage.cost list price follows the budget period used by usage.cost", a
     })
   );
 
-  assert.equal(status.usage.cost.periodStartAt, "2026-05-24T00:00:00.000Z");
-  assert.deepEqual(sliceCalls[0][2], ["2026-05-24T00:00:00.000Z", DAY_START, WEEK_START]);
-  assert.equal(status.usage.cost.usedUsd, 3);
+  assert.equal(status.usage.cost.periodStartAt, MONTH_START);
+  assert.deepEqual(sliceCalls[0][2], [MONTH_START, DAY_START, WEEK_START]);
+  assert.equal(status.usage.cost.usedUsd, 4.5);
   assert.equal(status.usage.cost.listPriceUsd, 0);
   assert.equal(status.usage.cost.unpricedRequests, 0);
 });

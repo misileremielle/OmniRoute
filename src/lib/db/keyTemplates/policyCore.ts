@@ -10,13 +10,13 @@
  *   history   — last_used_at
  *   lifecycle — revoked_at, expires_at (plus is_active / is_banned policy flags)
  *   policy    — API_KEY_POLICY_FIELDS in fieldParsing.ts
- *   related configuration — key_group_members, domain_budgets, api_key_quota_limits,
+ *   related configuration — key_group_members, api_key_quota_limits,
  *               api_key_token_limits, auto_candidate_overrides, reasoning_routing_rules
  *   excluded (never copied, disclosed when present) — sso_identities,
  *               quota_allocations / quota_allocation_model_caps (weighted pool shares),
  *               api_key_billing_team_history
  *   runtime state / counters (never copied) — usage/cost history, token/quota counters,
- *               budget reset state, leases, recovery tickets, call logs.
+ *               leases, recovery tickets, call logs.
  * Any other api_keys or related-table column holding a non-default value fails closed.
  */
 
@@ -83,25 +83,6 @@ export const RELATED_TABLES = {
     keyColumn: "key_id",
     config: ["group_id"],
     ignored: ["key_id", "created_at"],
-  },
-  domainBudget: {
-    table: "domain_budgets",
-    keyColumn: "api_key_id",
-    config: [
-      "daily_limit_usd",
-      "weekly_limit_usd",
-      "monthly_limit_usd",
-      "warning_threshold",
-      "reset_interval",
-      "reset_time",
-    ],
-    ignored: [
-      "api_key_id",
-      "budget_reset_at",
-      "last_budget_reset_at",
-      "warning_emitted_at",
-      "warning_period_start",
-    ],
   },
   quotaLimits: {
     table: "api_key_quota_limits",
@@ -239,7 +220,6 @@ export interface KeyPolicyRows {
   /** Raw api_keys values for policy + lifecycle columns present in the table. */
   keyColumns: Row;
   groupIds: string[];
-  domainBudget: Row | null;
   quotaLimits: Row | null;
   tokenLimits: Row[];
   autoCandidateOverrides: Row[];
@@ -301,7 +281,6 @@ export function readKeyPolicyRows(db: PolicyDb, keyId: string): KeyPolicyRows | 
   }
 
   const groups = readRelated(db, RELATED_TABLES.groups, keyId, unclassified);
-  const budgets = readRelated(db, RELATED_TABLES.domainBudget, keyId, unclassified);
   const quotas = readRelated(db, RELATED_TABLES.quotaLimits, keyId, unclassified);
   const source =
     typeof keyRow.source === "string" && keyRow.source.trim() ? keyRow.source : "manual";
@@ -311,7 +290,6 @@ export function readKeyPolicyRows(db: PolicyDb, keyId: string): KeyPolicyRows | 
     createdAt: typeof keyRow.created_at === "string" ? keyRow.created_at : null,
     keyColumns,
     groupIds: groups.map((row) => String(row.group_id)),
-    domainBudget: budgets[0] ?? null,
     quotaLimits: quotas[0] ?? null,
     tokenLimits: readRelated(db, RELATED_TABLES.tokenLimits, keyId, unclassified),
     autoCandidateOverrides: readRelated(
@@ -362,7 +340,6 @@ export interface NewKeyIdentity {
 export interface KeyPolicyInsertRows {
   keyColumns: Row;
   groupIds: string[];
-  domainBudget: Row | null;
   quotaLimits: Row | null;
   tokenLimits: Row[];
   autoCandidateOverrides: Row[];
@@ -418,13 +395,6 @@ export function insertKeyPolicyRows(
   if (rows.groupIds.length > 0) requireTable(db, RELATED_TABLES.groups.table);
   for (const groupId of rows.groupIds) {
     insertRow(db, RELATED_TABLES.groups.table, { key_id: identity.id, group_id: groupId });
-  }
-  if (rows.domainBudget) {
-    requireTable(db, RELATED_TABLES.domainBudget.table);
-    insertRow(db, RELATED_TABLES.domainBudget.table, {
-      api_key_id: identity.id,
-      ...rows.domainBudget,
-    });
   }
   if (rows.quotaLimits) {
     requireTable(db, RELATED_TABLES.quotaLimits.table);
@@ -703,22 +673,9 @@ function captureRelated(
   rows: KeyPolicyRows,
   problems: TemplateReferenceIssue[]
 ): KeyTemplatePolicy["related"] {
-  const budget = rows.domainBudget;
   const quota = rows.quotaLimits;
   return {
     groupIds: [...rows.groupIds],
-    domainBudget: budget
-      ? {
-          dailyLimitUsd: relatedNumber(budget.daily_limit_usd, 0),
-          weeklyLimitUsd: relatedNumber(budget.weekly_limit_usd, 0),
-          monthlyLimitUsd: relatedNumber(budget.monthly_limit_usd, 0),
-          warningThreshold: relatedNumber(budget.warning_threshold, 0.8),
-          resetInterval: (typeof budget.reset_interval === "string"
-            ? budget.reset_interval
-            : "daily") as "daily",
-          resetTime: typeof budget.reset_time === "string" ? budget.reset_time : "00:00",
-        }
-      : null,
     quotaLimits: quota
       ? {
           tpmLimit: relatedNullableNumber(quota.tpm_limit),
@@ -804,16 +761,6 @@ function serializeRelatedRows(policy: KeyTemplatePolicy): Omit<KeyPolicyInsertRo
   const { related } = policy;
   return {
     groupIds: [...related.groupIds],
-    domainBudget: related.domainBudget
-      ? {
-          daily_limit_usd: related.domainBudget.dailyLimitUsd,
-          weekly_limit_usd: related.domainBudget.weeklyLimitUsd,
-          monthly_limit_usd: related.domainBudget.monthlyLimitUsd,
-          warning_threshold: related.domainBudget.warningThreshold,
-          reset_interval: related.domainBudget.resetInterval,
-          reset_time: related.domainBudget.resetTime,
-        }
-      : null,
     quotaLimits: related.quotaLimits
       ? {
           tpm_limit: related.quotaLimits.tpmLimit,

@@ -4,7 +4,6 @@ import type {
   KeyTemplateCacheDefaultMode,
   KeyTemplateCatalogScope,
   KeyTemplateCodexServiceMode,
-  KeyTemplateDomainBudget,
   KeyTemplateExpiry,
   KeyTemplatePolicy,
   KeyTemplateQuotaLimits,
@@ -150,7 +149,6 @@ export function createDefaultKeyTemplatePolicy(): KeyTemplatePolicy {
     },
     related: {
       groupIds: [],
-      domainBudget: null,
       quotaLimits: null,
       tokenLimits: [],
       autoCandidateOverrides: [],
@@ -235,13 +233,6 @@ export interface PolicyEditorFormState {
   quotaTpmLimit: string;
   quotaRpmLimit: string;
   quotaMonthlyUsd: string;
-  domainBudgetEnabled: boolean;
-  domainDailyLimitUsd: string;
-  domainWeeklyLimitUsd: string;
-  domainMonthlyLimitUsd: string;
-  domainWarningThresholdPct: string;
-  domainResetInterval: KeyTemplateResetInterval;
-  domainResetTime: string;
   tokenLimits: KeyTemplateTokenLimit[];
 
   // Behaviour & Related
@@ -326,7 +317,6 @@ export function policyToEditorFormState(
     ...readScheduleForm(policy),
     ...readUsageForm(policy),
     ...readQuotaForm(policy),
-    ...readBudgetForm(policy),
     ...readTokensForm(policy),
     ...readBehaviourForm(policy),
   };
@@ -551,37 +541,6 @@ function readQuotaForm(
   };
 }
 
-function readBudgetForm(
-  policyInput: KeyTemplatePolicy
-): Pick<
-  PolicyEditorFormState,
-  | "domainBudgetEnabled"
-  | "domainDailyLimitUsd"
-  | "domainWeeklyLimitUsd"
-  | "domainMonthlyLimitUsd"
-  | "domainWarningThresholdPct"
-  | "domainResetInterval"
-  | "domainResetTime"
-> {
-  const policy = policyInput;
-  const related = policy.related;
-  const domainBudget = related?.domainBudget;
-  return {
-    domainBudgetEnabled: domainBudget !== null && domainBudget !== undefined,
-    domainDailyLimitUsd:
-      domainBudget && domainBudget.dailyLimitUsd > 0 ? String(domainBudget.dailyLimitUsd) : "",
-    domainWeeklyLimitUsd:
-      domainBudget && domainBudget.weeklyLimitUsd > 0 ? String(domainBudget.weeklyLimitUsd) : "",
-    domainMonthlyLimitUsd:
-      domainBudget && domainBudget.monthlyLimitUsd > 0 ? String(domainBudget.monthlyLimitUsd) : "",
-    domainWarningThresholdPct: domainBudget
-      ? String((domainBudget.warningThreshold ?? 0.8) * 100)
-      : "80",
-    domainResetInterval: domainBudget?.resetInterval ?? "daily",
-    domainResetTime: domainBudget?.resetTime ?? "00:00",
-  };
-}
-
 function readTokensForm(
   policyInput: KeyTemplatePolicy
 ): Pick<PolicyEditorFormState, "tokenLimits"> {
@@ -646,7 +605,6 @@ export function editorFormStateToPolicy(state: PolicyEditorFormState): KeyTempla
     },
     related: {
       ...writeGroupIds(state),
-      ...writeDomainBudget(state),
       ...writeQuotaLimits(state),
       ...writeTokenLimits(state),
       ...writeAutoCandidateOverrides(state),
@@ -818,30 +776,6 @@ function writeGroupIds(
   };
 }
 
-function writeDomainBudget(
-  state: PolicyEditorFormState
-): Pick<KeyTemplatePolicy["related"], "domainBudget"> {
-  const domainDaily = parseOptionalPositiveNumber(state.domainDailyLimitUsd) ?? 0;
-  const domainWeekly = parseOptionalPositiveNumber(state.domainWeeklyLimitUsd) ?? 0;
-  const domainMonthly = parseOptionalPositiveNumber(state.domainMonthlyLimitUsd) ?? 0;
-  const warnPct = Number(state.domainWarningThresholdPct);
-  const warningThreshold =
-    Number.isFinite(warnPct) && warnPct >= 0 && warnPct <= 100 ? warnPct / 100 : 0.8;
-  const domainBudget: KeyTemplateDomainBudget | null = state.domainBudgetEnabled
-    ? {
-        dailyLimitUsd: domainDaily,
-        weeklyLimitUsd: domainWeekly,
-        monthlyLimitUsd: domainMonthly,
-        warningThreshold,
-        resetInterval: state.domainResetInterval,
-        resetTime: state.domainResetTime || "00:00",
-      }
-    : null;
-  return {
-    domainBudget,
-  };
-}
-
 function writeQuotaLimits(
   state: PolicyEditorFormState
 ): Pick<KeyTemplatePolicy["related"], "quotaLimits"> {
@@ -915,7 +849,6 @@ export function mapReferenceIssueToTab(path: string): AccessEditorTab {
       "limits",
       [
         "key.allowedQuotas",
-        "related.domainBudget",
         "related.quotaLimits",
         "related.tokenLimits",
         "key.rateLimits",
@@ -1266,7 +1199,7 @@ function summarizeLimits(
   const badges: PolicySummaryBadge[] = [];
   const k = policy.key;
   const r = policy.related;
-  if (k.usageLimitEnabled || r.domainBudget || r.quotaLimits || r.tokenLimits.length > 0) {
+  if (k.usageLimitEnabled || r.quotaLimits || r.tokenLimits.length > 0) {
     badges.push({
       id: "budgets",
       label: t("templateSummaryBudgetsConfigured"),

@@ -27,7 +27,7 @@ Every request that flows through OmniRoute generates a **usage record** that cap
 - **Timing**: latency, start/end timestamps
 - **Status**: success, error, rate-limited, etc.
 
-These records are aggregated into **analytics**, persisted as **quota snapshots**, and used to enforce **per-key budget limits**.
+These records are aggregated into **analytics**, persisted as **quota snapshots**, and used to enforce **per-key usage limits**.
 
 ```
 Request ──▶ chatCore ──▶ usage.record() ──▶ SQLite

@@ -176,7 +176,6 @@ test("the reasons that used to hide in a disabled title are GuardedAction reason
   const expected: Array<[string, string]> = [
     ["src/app/(dashboard)/dashboard/HomePageClient.tsx", "autoUpdateError"],
     ["src/app/(dashboard)/dashboard/compression/studio/CompareView.tsx", "enterJudgeModel"],
-    ["src/app/(dashboard)/dashboard/usage/components/BudgetTab.tsx", "budgetSelectKeysFirst"],
     ["src/app/(dashboard)/dashboard/combos/ComboStepTestButton.tsx", "testStepNotTestable"],
   ];
   for (const [file, key] of expected) {

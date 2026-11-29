@@ -107,19 +107,6 @@ export interface KeyTemplateKeyPolicy {
   forcedModel: string | null;
 }
 
-/** Per-key spend budget configuration (counters and reset state are excluded). */
-export interface KeyTemplateDomainBudget {
-  /** 0 = no limit for the period. */
-  dailyLimitUsd: number;
-  weeklyLimitUsd: number;
-  monthlyLimitUsd: number;
-  /** 0 … 1 */
-  warningThreshold: number;
-  resetInterval: KeyTemplateResetInterval;
-  /** HH:MM */
-  resetTime: string;
-}
-
 /** Per-key TPM/RPM/monthly quota (null = unlimited for that dimension). */
 export interface KeyTemplateQuotaLimits {
   tpmLimit: number | null;
@@ -168,7 +155,6 @@ export interface KeyTemplateReasoningRule {
 export interface KeyTemplateRelatedPolicy {
   /** Key group memberships. Group permissions are shared by every member. */
   groupIds: string[];
-  domainBudget: KeyTemplateDomainBudget | null;
   quotaLimits: KeyTemplateQuotaLimits | null;
   tokenLimits: KeyTemplateTokenLimit[];
   autoCandidateOverrides: KeyTemplateAutoCandidateOverride[];
@@ -344,7 +330,6 @@ export function createDefaultKeyTemplatePolicy(): KeyTemplatePolicy {
     },
     related: {
       groupIds: [],
-      domainBudget: null,
       quotaLimits: null,
       tokenLimits: [],
       autoCandidateOverrides: [],

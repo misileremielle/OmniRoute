@@ -5,7 +5,6 @@
  * Every limit entry reports the ENFORCER's own window and comparison so the key
  * holder sees exactly what will block them:
  *   - usage_limit: per-key daily/weekly USD caps (apiKeyUsageLimits.ts)
- *   - budget:      the per-key cost budget (domain/costRules.checkBudget)
  *   - token_limit: per-key token budgets (db/tokenLimits.ts)
  *   - key_quota:   tpm / rpm / monthly USD (db/keyQuota.ts)
  *
@@ -18,7 +17,6 @@ import {
   roundNumber,
   toNumber,
   type DateLike,
-  type JsonRecord,
 } from "./apiKeySelfServiceShared";
 
 const MINUTE_MS = 60_000;
@@ -29,7 +27,7 @@ const WEEK_MS = 7 * DAY_MS;
 // Types
 // ---------------------------------------------------------------------------
 
-export type SelfServiceLimitSource = "usage_limit" | "budget" | "token_limit" | "key_quota";
+export type SelfServiceLimitSource = "usage_limit" | "token_limit" | "key_quota";
 export type SelfServiceLimitMetric = "usd" | "tokens" | "requests";
 export type SelfServiceLimitWindow = "minute" | "daily" | "weekly" | "monthly";
 export type SelfServiceLimitScopeType = "global" | "provider" | "model";
@@ -118,7 +116,6 @@ export interface UsageDbLike {
 
 export interface SelfServiceLimitDeps {
   now: () => number;
-  checkBudget: (apiKeyId: string) => unknown;
   getApiKeyUsageLimitStatus: (metadata: SelfServiceLimitMetadata) => Promise<UsageLimitStatusLike>;
   listTokenLimits: (apiKeyId: string) => TokenLimitLike[];
   getWindowUsage: (limit: TokenLimitLike, now: number) => number;
@@ -161,13 +158,13 @@ function getUtcMonthWindow(now: number): { periodStartAt: number; resetAt: numbe
 
 /**
  * Tokens + request count from usage_history (same source as usage.tokens) and
- * USD from the recorded cost history the budget enforcer uses.
+ * USD from the key's recorded spend history.
  */
 export function buildUsageWindowSummary(
   db: UsageDbLike,
   apiKeyId: string,
   window: { periodStartAt: number; resetAt: number },
-  getBudgetWindowTotal: (apiKeyId: string, periodStartAt: number) => number
+  getRecordedSpendSince: (apiKeyId: string, sinceMs: number) => number
 ): UsageWindowSummary {
   const periodStartAt = new Date(window.periodStartAt).toISOString();
   const row = asRecord(
@@ -198,7 +195,7 @@ export function buildUsageWindowSummary(
   return {
     periodStartAt,
     resetAt: new Date(window.resetAt).toISOString(),
-    costUsd: roundNumber(toNumber(getBudgetWindowTotal(apiKeyId, window.periodStartAt))),
+    costUsd: roundNumber(toNumber(getRecordedSpendSince(apiKeyId, window.periodStartAt))),
     requests: toNumber(row?.requests),
     tokens: {
       input,
@@ -309,28 +306,6 @@ async function usageLimitEntries(
     );
   }
   return entries;
-}
-
-function budgetEntries(apiKeyId: string, deps: SelfServiceLimitDeps): SelfServiceLimitEntry[] {
-  const verdict: JsonRecord = asRecord(deps.checkBudget(apiKeyId)) ?? {};
-  const limit = positiveOrNull(verdict.activeLimitUsd);
-  const window = toWindow(verdict.resetInterval);
-  if (limit === null || window === null) return [];
-
-  return [
-    makeLimitEntry({
-      id: "budget",
-      source: "budget",
-      metric: "usd",
-      window,
-      limit,
-      used: toNumber(verdict.periodUsed),
-      // checkBudget rejects only when the period total is strictly above the limit.
-      exceeded: verdict.allowed === false,
-      periodStartAt: verdict.periodStartAt as DateLike,
-      resetAt: verdict.budgetResetAt as DateLike,
-    }),
-  ];
 }
 
 function toScope(limit: TokenLimitLike): { type: SelfServiceLimitScopeType; value: string | null } {
@@ -458,7 +433,6 @@ export async function buildSelfServiceLimits(
   }
 
   const syncSources: Array<[SelfServiceLimitSource, () => SelfServiceLimitEntry[]]> = [
-    ["budget", () => budgetEntries(metadata.id, deps)],
     ["token_limit", () => tokenLimitEntries(metadata.id, deps, now)],
     ["key_quota", () => keyQuotaEntries(metadata.id, deps, now)],
   ];
