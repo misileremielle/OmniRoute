@@ -1,8 +1,8 @@
 /**
  * GET /api/init was on the PUBLIC route list and had no auth of its own, so an
  * anonymous caller passed the middleware even with requireLogin=true. Its first
- * call starts the cloud-sync scheduler, model sync and the budget-reset,
- * token-health and log_export jobs. The route is now MANAGEMENT-classified and
+ * call starts the cloud-sync scheduler, model sync and the token-health and
+ * log_export jobs. The route is now MANAGEMENT-classified and
  * the handler calls requireManagementAuth() before doing anything.
  *
  * Every case resets settings and env in beforeEach, so the cases do not depend

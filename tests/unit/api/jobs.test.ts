@@ -70,7 +70,8 @@ test("GET /api/jobs -> 200 + list with lastRun, seeds present", async () => {
   const body = (await json(res)) as { data: Array<{ id: string; lastRun: unknown }> };
   assert.ok(Array.isArray(body.data));
   const ids = body.data.map((j) => j.id);
-  assert.ok(ids.includes("budget_reset"), "seeded budget_reset present");
+  assert.ok(ids.includes("token_health_check"), "seeded token_health_check present");
+  assert.ok(!ids.includes("budget_reset"), "removed budget_reset job is gone");
   assert.ok(ids.includes("warmup"), "seeded warmup present");
   assert.ok(ids.includes("custom"), "runtime-registered custom present");
   // DTO whitelist: no handler/timer leaked.
@@ -194,7 +195,7 @@ test("POST /api/jobs/unknown/run-now -> 404", async () => {
 test("LOCAL_ONLY guard: /api/jobs and children are loopback-only", () => {
   assert.equal(isLocalOnlyPath("/api/jobs"), true, "bare /api/jobs");
   assert.equal(isLocalOnlyPath("/api/jobs/"), true, "/api/jobs/");
-  assert.equal(isLocalOnlyPath("/api/jobs/budget_reset/runs"), true, "runs sub-path");
+  assert.equal(isLocalOnlyPath("/api/jobs/token_health_check/runs"), true, "runs sub-path");
   assert.equal(isLocalOnlyPath("/api/jobs/warmup/enable"), true, "enable sub-path");
   assert.equal(isLocalOnlyPath("/api/jobs/warmup/disable"), true, "disable sub-path");
   assert.equal(isLocalOnlyPath("/api/jobs/warmup/run-now"), true, "run-now sub-path");

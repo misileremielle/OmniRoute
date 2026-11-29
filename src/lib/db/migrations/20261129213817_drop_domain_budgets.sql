@@ -17,8 +17,12 @@
 -- The fork removed per-key dollar budgets (src/domain/costRules.ts budgets: the
 -- Budgets page, /api/usage/budget, the key-template domain budget and the
 -- budget_exceeded check). Spend history (domain_cost_history) stays: the per-key
--- cost view still reads it. Drop the budget config, its reset log and the
--- unpriced-period markers kept in key_value.
+-- cost view still reads it. Drop the budget config, its reset log, the
+-- unpriced-period markers kept in key_value, and the budget_reset job that
+-- migration 146 registered (its handler is gone). job_runs rows are deleted
+-- explicitly: the ON DELETE CASCADE only fires with foreign_keys on.
 DROP TABLE IF EXISTS domain_budget_reset_logs;
 DROP TABLE IF EXISTS domain_budgets;
 DELETE FROM key_value WHERE namespace = 'budgetUnpricedUsage';
+DELETE FROM job_runs WHERE job_id = 'budget_reset';
+DELETE FROM jobs WHERE id = 'budget_reset';
