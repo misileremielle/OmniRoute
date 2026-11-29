@@ -30,7 +30,7 @@ export interface RejectedRequestUsageInput {
   comboStepId?: string | null;
   comboExecutionKey?: string | null;
   correlationId?: string | null;
-  /** Conversation id (X-ConversationId) — see open-sse/services/conversationTracker.ts. */
+  /** Caller-supplied x-omniroute-session-id, echoed as X-ConversationId. */
   sessionTag?: string | null;
   apiKeyId?: string | null;
   apiKeyName?: string | null;

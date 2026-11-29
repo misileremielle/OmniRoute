@@ -97,8 +97,6 @@ tags:
     description: Codex endpoints (generated route coverage)
   - name: Context
     description: Context endpoints (generated route coverage)
-  - name: Conversations
-    description: Conversations endpoints (generated route coverage)
   - name: Copilot
     description: Copilot endpoints (generated route coverage)
   - name: Cursor cli
@@ -109,8 +107,6 @@ tags:
     description: Db endpoints (generated route coverage)
   - name: Db backups
     description: Db backups endpoints (generated route coverage)
-  - name: Discovery
-    description: Discovery endpoints (generated route coverage)
   - name: Docs
     description: Docs endpoints (generated route coverage)
   - name: Evals
@@ -7663,22 +7659,6 @@ paths:
       responses:
         "200":
           description: OK
-  /api/conversations:
-    get:
-      tags:
-        - Conversations
-      summary: "GET conversations"
-      responses:
-        "200":
-          description: OK
-  /api/conversations/{id}/tree:
-    get:
-      tags:
-        - Conversations
-      summary: "GET conversations › <id> › tree"
-      responses:
-        "200":
-          description: OK
   /api/copilot/chat:
     post:
       tags:
@@ -7784,50 +7764,6 @@ paths:
       tags:
         - Db
       summary: "POST db › health"
-      responses:
-        "200":
-          description: OK
-  /api/discovery/results:
-    get:
-      tags:
-        - Discovery
-      summary: "GET discovery › results"
-      x-loopback-only: true
-      responses:
-        "200":
-          description: OK
-  /api/discovery/results/{id}:
-    delete:
-      tags:
-        - Discovery
-      summary: "DELETE discovery › results › <id>"
-      x-loopback-only: true
-      responses:
-        "200":
-          description: OK
-    get:
-      tags:
-        - Discovery
-      summary: "GET discovery › results › <id>"
-      x-loopback-only: true
-      responses:
-        "200":
-          description: OK
-  /api/discovery/scan:
-    post:
-      tags:
-        - Discovery
-      summary: "POST discovery › scan"
-      x-loopback-only: true
-      responses:
-        "200":
-          description: OK
-  /api/discovery/verify/{id}:
-    post:
-      tags:
-        - Discovery
-      summary: "POST discovery › verify › <id>"
-      x-loopback-only: true
       responses:
         "200":
           description: OK
@@ -10529,14 +10465,6 @@ paths:
           description: No token limit with the given `id`.
         "409":
           description: The update would take another limit's scope and reset interval.
-  /api/usage/utilization:
-    get:
-      tags:
-        - Usage
-      summary: "GET usage › utilization"
-      responses:
-        "200":
-          description: OK
   /api/v1/{omnirouteCatchAll}:
     delete:
       tags:

@@ -24,8 +24,6 @@ export const HIDEABLE_SIDEBAR_ITEM_IDS = [
   "context-omniglyph",
   "compression-studio",
   "compression-exclusions",
-  // OmniProxy > Tools
-  "discovery",
   // OmniProxy > Integrations
   "api-endpoints",
   // OmniProxy — proxy tools
@@ -33,7 +31,6 @@ export const HIDEABLE_SIDEBAR_ITEM_IDS = [
   // Analytics
   "analytics",
   "analytics-combo-health",
-  "analytics-utilization",
   "costs",
   "cache",
   "analytics-compression",
@@ -41,13 +38,10 @@ export const HIDEABLE_SIDEBAR_ITEM_IDS = [
   "analytics-evals",
   "provider-stats",
   // Monitoring — flat
-  "activity",
   "logs",
   "logs-proxy",
   "logs-console",
   "logs-timeline",
-  "conversations",
-  "logs-activity",
   "health",
   "runtime",
   "resilience-connections",

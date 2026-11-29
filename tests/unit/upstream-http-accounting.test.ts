@@ -277,11 +277,9 @@ test("server and browser filters agree on settled transport and unknown no-respo
   assert.equal(rowMatchesFilter(cutoff, { status: "error" }), false);
 });
 
-test("health, failure-family attribution and canonical links use only logical rows", async () => {
+test("health and failure-family attribution use only logical rows", async () => {
   const { buildProviderHealthMatrix } =
     await import("../../src/lib/monitoring/providerHealthMatrix.ts");
-  const { resolveCallLogIdsByCorrelationIds } =
-    await import("../../src/lib/db/agenticConversations.ts");
   const { getPoolEgressFailureBreakdown } = await import("../../src/lib/db/proxyLogs.ts");
   const proxies = await import("../../src/lib/db/proxies.ts");
   const db = core.getDbInstance();
@@ -322,13 +320,6 @@ test("health, failure-family attribution and canonical links use only logical ro
     {
       requests: model?.requests,
       lastStatus: model?.lastStatus,
-      links: [
-        ...resolveCallLogIdsByCorrelationIds([
-          "canonical-known",
-          "canonical-legacy",
-          "canonical-wire-only",
-        ]),
-      ],
       families: getPoolEgressFailureBreakdown(
         "provider",
         "feature-health",
@@ -338,10 +329,6 @@ test("health, failure-family attribution and canonical links use only logical ro
     {
       requests: 2,
       lastStatus: 502,
-      links: [
-        ["canonical-known", "health-logical"],
-        ["canonical-legacy", "health-legacy"],
-      ],
       families: [
         { family: "legacy_error", count: 1 },
         { family: "server_error", count: 1 },

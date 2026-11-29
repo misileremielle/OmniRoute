@@ -62,7 +62,6 @@ export interface DatabaseSettings {
     mcpAudit: number;
     configAudit: number;
     callLogs: number;
-    conversationTurnNodes: number;
     usageHistory: number;
     domainCostHistory: number;
     compressionCacheStats: number;
@@ -151,10 +150,6 @@ export const DEFAULT_DATABASE_SETTINGS: Omit<DatabaseSettings, "location" | "sta
     mcpAudit: 30,
     configAudit: 30,
     callLogs: 30,
-    // Default matches callLogs (30) so merging this knob changes no behavior for
-    // existing installs — operators can lower it independently if they want a
-    // shorter reconnect-anchor window than their call-log retention (#12453).
-    conversationTurnNodes: 30,
     usageHistory: 30,
     domainCostHistory: 30,
     compressionCacheStats: 30,

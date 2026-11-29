@@ -1006,10 +1006,9 @@ async function handleChatCoreInner({
       noLogEnabled,
       correlationId,
       modelPinned,
-      // Resolved conversationId (open-sse/services/conversationTracker.ts) wins when
-      // present — it's populated for every request now, not just ones where the
-      // client explicitly sent x-omniroute-session-id. The raw header remains a
-      // fallback for any caller that somehow bypassed conversationId resolution.
+      // conversationId is the caller's x-omniroute-session-id as read by the chat
+      // route (src/sse/handlers/chat.ts); the raw header is the fallback for
+      // callers that reach handleChatCore without that route.
       sessionTag: conversationId || explicitSessionIdHeader,
     });
   };

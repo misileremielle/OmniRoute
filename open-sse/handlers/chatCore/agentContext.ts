@@ -10,7 +10,7 @@
  *            directory:" in the top-level `system` field (older builds), or Codex's `<cwd>` inside
  *            `<environment_context>`.
  *   session  x-omniroute-session-id, then the client's own session id exactly as call logs
- *            record it (resolveClientSessionId in services/conversationTracker.ts:
+ *            record it (resolveClientSessionId in ./clientSessionId.ts:
  *            x-claude-code-session-id, x-opencode-session, Codex `session_id`, the Claude Code
  *            `metadata.user_id` JSON `session_id`), so agent_sessions.client_session_id joins
  *            call_logs.client_session_id.
@@ -19,8 +19,10 @@
  * entries and the first MAX_SCAN_CHARS of each text, and uses indexOf rather than regexes.
  */
 
-import { resolveClientSessionId as resolveSharedClientSessionId } from "../../services/conversationTracker.ts";
-import { clientSessionIdFromRawRequest } from "./clientSessionId.ts";
+import {
+  clientSessionIdFromRawRequest,
+  resolveClientSessionId as resolveSharedClientSessionId,
+} from "./clientSessionId.ts";
 import { getHeaderValueCaseInsensitive } from "./headers.ts";
 
 type HeaderSource = Record<string, unknown> | Headers | null | undefined;

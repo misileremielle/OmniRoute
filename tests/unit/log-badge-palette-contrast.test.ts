@@ -278,7 +278,6 @@ test("white text on a brand fill and brand-coloured text are gone from the audit
     "src/shared/components/RequestLoggerDetail.tsx",
     "src/shared/components/ProxyLogger.tsx",
     "src/shared/components/ProxyLogDetail.tsx",
-    "src/app/(dashboard)/dashboard/conversations/page.tsx",
   ];
   for (const file of loggers) {
     const source = read(file);
