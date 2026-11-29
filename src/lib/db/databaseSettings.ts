@@ -67,7 +67,6 @@ const LEGACY_FLAT_KEYS: {
     quotaSnapshots: ["quotaSnapshots"],
     compressionAnalytics: ["compressionAnalytics"],
     mcpAudit: ["mcpAudit"],
-    configAudit: ["configAudit"],
     callLogs: ["callLogs"],
     usageHistory: ["usageHistory"],
     domainCostHistory: ["domainCostHistory"],

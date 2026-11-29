@@ -146,13 +146,6 @@ export interface PipelineStateHooks {
     credentials?: Record<string, unknown> | null;
   }) => void | Promise<void>;
   onClearSessionAffinity?: (params: { failedConnectionId: string }) => void | Promise<void>;
-  onAuditAccountRotation?: (params: {
-    action: "codex.account_rotation";
-    failedConnectionId: string;
-    newConnectionId: string;
-    attempt: number;
-    retryAfterMs: number | null;
-  }) => void | Promise<void>;
 }
 
 export interface ProviderExecutionPipelineInput {
@@ -556,13 +549,6 @@ export async function runProviderExecutionPipeline(
         nextCreds.connectionId &&
         (await connection.admitRotation?.(String(nextCreds.connectionId))) !== false
       ) {
-        await state.onAuditAccountRotation?.({
-          action: "codex.account_rotation",
-          failedConnectionId: failedId,
-          newConnectionId: String(nextCreds.connectionId),
-          attempt: attempts + 1,
-          retryAfterMs,
-        });
         connection.replaceCredentials(nextCreds as Record<string, unknown>);
         attempts += 1;
         continue;

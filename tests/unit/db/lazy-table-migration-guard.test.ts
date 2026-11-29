@@ -38,11 +38,6 @@ const BOOT_TIME_TABLES: Record<string, { why: string; callSite: string; contains
     callSite: "src/lib/db/core.ts",
     contains: "db.exec(SCHEMA_TABLES_SQL);",
   },
-  audit_log: {
-    why: "registerNodejs() calls initAuditLog() unconditionally on every server boot",
-    callSite: "src/instrumentation-node.ts",
-    contains: "initAuditLog();",
-  },
 };
 
 /**

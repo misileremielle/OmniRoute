@@ -8,7 +8,6 @@ import {
 } from "@/lib/db/teams";
 import { TeamMemberAssignmentSchema } from "@/shared/validation/schemas";
 import { buildErrorBody } from "@omniroute/open-sse/utils/error";
-import { getAuditRequestContext, logAuditEvent } from "@/lib/compliance";
 
 type RouteParams = { params: Promise<{ id: string }> };
 export const dynamic = "force-dynamic";
@@ -49,15 +48,6 @@ export async function PUT(request: Request, { params }: RouteParams): Promise<Re
       undefined,
       parsed.data.expectedTeamId
     );
-    const ctx = getAuditRequestContext(request);
-    logAuditEvent({
-      action: "team.key.assign",
-      target: id,
-      resourceType: "team",
-      details: { apiKeyId: assignment.apiKeyId },
-      ipAddress: ctx.ipAddress ?? undefined,
-      requestId: ctx.requestId,
-    });
     return NextResponse.json({ assignment });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Failed to assign API key";
@@ -88,15 +78,6 @@ export async function DELETE(request: Request, { params }: RouteParams): Promise
         status: 404,
       });
     }
-    const ctx = getAuditRequestContext(request);
-    logAuditEvent({
-      action: "team.key.unassign",
-      target: id,
-      resourceType: "team",
-      details: { apiKeyId: parsed.data.apiKeyId },
-      ipAddress: ctx.ipAddress ?? undefined,
-      requestId: ctx.requestId,
-    });
     return NextResponse.json({ success: true });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Failed to unassign API key";

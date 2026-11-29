@@ -7,8 +7,7 @@ import {
   createConnectionFromAgyToken,
 } from "@/lib/oauth/utils/agyAuthImport";
 import { detectLocalAgyTokenRaw } from "@/lib/oauth/utils/agyLocalDetect";
-import { getAuditRequestContext, logAuditEvent } from "@/lib/compliance/index";
-import { getProviderAuditTarget } from "@/lib/compliance/providerAudit";
+
 import { sanitizeErrorMessage } from "@omniroute/open-sse/utils/error";
 import { applyLocalAgyAuthSchema } from "@/shared/validation/schemas";
 import { validateBody, isValidationFailure } from "@/shared/validation/helpers";
@@ -30,8 +29,6 @@ export async function POST(request: Request) {
   const authError = await requireManagementAuth(request);
   if (authError) return authError;
 
-  const auditContext = getAuditRequestContext(request);
-
   // Body is optional for this route; tolerate an empty/absent body.
   let body: unknown = {};
   try {
@@ -50,11 +47,9 @@ export async function POST(request: Request) {
   const { name, email, overwriteExisting = true } = parsedBody.data;
 
   let rawJson: unknown;
-  let source = "apply-local";
   try {
     const detected = await detectLocalAgyTokenRaw();
     rawJson = detected.raw;
-    source = detected.source;
   } catch (error) {
     if (error instanceof AgyAuthFileError) {
       return NextResponse.json(
@@ -75,23 +70,6 @@ export async function POST(request: Request) {
       name,
       email,
       overwriteExisting,
-    });
-
-    logAuditEvent({
-      action: "provider.credentials.imported",
-      actor: "admin",
-      target: getProviderAuditTarget(connection),
-      resourceType: "provider_credentials",
-      status: "success",
-      ipAddress: auditContext.ipAddress || undefined,
-      requestId: auditContext.requestId,
-      metadata: {
-        provider: "agy",
-        created,
-        source: `apply-local:${source}`,
-        email: enriched.email || email,
-        hasProjectId: !!enriched.projectId,
-      },
     });
 
     return NextResponse.json({

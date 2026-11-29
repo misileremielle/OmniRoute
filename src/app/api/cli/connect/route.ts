@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getAuditRequestContext, logAuditEvent } from "@/lib/compliance/index";
 import { getCachedSettings } from "@/lib/db/readCache";
 import {
   ensurePersistentManagementPasswordHash,
@@ -15,12 +14,8 @@ import {
   endLoginAttempt,
   recordLoginFailure,
 } from "@/server/auth/loginGuard";
-import {
-  getLoginLockoutKey,
-  getLoginSourceScope,
-  isHostOperatorRequest,
-} from "@/server/auth/loginPeer";
-import { getRequestPeerLocality } from "@/shared/utils/apiAuth";
+import { getClientIpFromRequest } from "@/lib/ipUtils";
+import { getLoginLockoutKey, isHostOperatorRequest } from "@/server/auth/loginPeer";
 import { createAccessToken } from "@/lib/db/accessTokens";
 import { isMfaRequiredForRequest, verifyDashboardSecondFactor } from "@/server/auth/dashboardMfa";
 import { ACCESS_SCOPES } from "@/lib/accessTokens/scopes";
@@ -48,7 +43,7 @@ const connectSchema = z.object({
 });
 
 export async function POST(request: Request) {
-  const auditContext = getAuditRequestContext(request);
+  const forwardedIp = getClientIpFromRequest(request);
   // The guard reserves a failure slot while the password is being verified; release it on
   // every exit so an aborted request cannot leak budget.
   let heldSlotKey: string | null | undefined;
@@ -70,7 +65,7 @@ export async function POST(request: Request) {
 
     const settings = await getCachedSettings();
     const bruteForceEnabled = settings.bruteForceProtection !== false;
-    const clientIp = auditContext.ipAddress || null;
+    const clientIp = forwardedIp || null;
     // Key the lockout on the socket peer the authz pipeline stamped: any value
     // taken from forwarding headers is chosen by the caller, so rotating it
     // would hand out a fresh attempt budget on every request.
@@ -78,16 +73,6 @@ export async function POST(request: Request) {
 
     const guardCheck = beginLoginAttempt(lockoutKey, { enabled: bruteForceEnabled });
     if (!guardCheck.allowed) {
-      logAuditEvent({
-        action: "cli.connect.locked",
-        actor: "anonymous",
-        target: "cli-access-token",
-        resourceType: "auth_session",
-        status: "failed",
-        ipAddress: clientIp || undefined,
-        requestId: auditContext.requestId,
-        metadata: { retryAfterSeconds: guardCheck.retryAfterSeconds || 0 },
-      });
       return NextResponse.json(
         { error: "Too many failed attempts. Try again later." },
         {
@@ -117,16 +102,6 @@ export async function POST(request: Request) {
     const isValid = await verifyManagementPassword(password, storedHash);
     if (!isValid) {
       const failureDecision = recordLoginFailure(lockoutKey, { enabled: bruteForceEnabled });
-      logAuditEvent({
-        action: "cli.connect.failed",
-        actor: "anonymous",
-        target: "cli-access-token",
-        resourceType: "auth_session",
-        status: "failed",
-        ipAddress: clientIp || undefined,
-        requestId: auditContext.requestId,
-        metadata: { reason: "invalid_password", lockedOut: failureDecision.allowed === false },
-      });
       if (!failureDecision.allowed) {
         return NextResponse.json(
           { error: "Too many failed attempts. Try again later." },
@@ -149,20 +124,6 @@ export async function POST(request: Request) {
     // admin from anywhere the port is reachable. Pair from a local console first,
     // then rotate.
     if (isKnownInsecureManagementPassword(password) && !isHostOperatorRequest(request)) {
-      logAuditEvent({
-        action: "cli.connect.insecure_default_blocked",
-        actor: "anonymous",
-        target: "cli-access-token",
-        resourceType: "auth_session",
-        status: "failed",
-        ipAddress: clientIp || undefined,
-        requestId: auditContext.requestId,
-        metadata: {
-          reason: "well_known_default_password_non_loopback",
-          sourceScope: getLoginSourceScope(request, clientIp),
-          peerLocality: getRequestPeerLocality(request),
-        },
-      });
       return NextResponse.json(
         {
           error:
@@ -177,16 +138,6 @@ export async function POST(request: Request) {
     // token either — otherwise this route is a way around the dashboard's second factor.
     if (isMfaRequiredForRequest(request)) {
       if (!totp) {
-        logAuditEvent({
-          action: "cli.connect.mfa_required",
-          actor: "anonymous",
-          target: "cli-access-token",
-          resourceType: "auth_session",
-          status: "failed",
-          ipAddress: clientIp || undefined,
-          requestId: auditContext.requestId,
-          metadata: { reason: "missing_second_factor" },
-        });
         return NextResponse.json(
           {
             error: "Two-factor authentication is enabled. Provide a verification code (totp).",
@@ -198,19 +149,6 @@ export async function POST(request: Request) {
       const secondFactor = await verifyDashboardSecondFactor(totp);
       if (!secondFactor.ok) {
         const failureDecision = recordLoginFailure(lockoutKey, { enabled: bruteForceEnabled });
-        logAuditEvent({
-          action: "cli.connect.failed",
-          actor: "anonymous",
-          target: "cli-access-token",
-          resourceType: "auth_session",
-          status: "failed",
-          ipAddress: clientIp || undefined,
-          requestId: auditContext.requestId,
-          metadata: {
-            reason: "invalid_second_factor",
-            lockedOut: failureDecision.allowed === false,
-          },
-        });
         if (!failureDecision.allowed) {
           return NextResponse.json(
             { error: "Too many failed attempts. Try again later." },
@@ -242,17 +180,6 @@ export async function POST(request: Request) {
       name: tokenName,
       scope: tokenScope,
       expiresAt,
-    });
-
-    logAuditEvent({
-      action: "cli.connect.success",
-      actor: "admin",
-      target: "cli-access-token",
-      resourceType: "auth_session",
-      status: "success",
-      ipAddress: clientIp || undefined,
-      requestId: auditContext.requestId,
-      metadata: { tokenId: record.id, scope: tokenScope },
     });
 
     return NextResponse.json({

@@ -35,7 +35,6 @@ const apiKeysDb = await import("../../src/lib/db/apiKeys.ts");
 const accessTokensDb = await import("../../src/lib/db/accessTokens.ts");
 const settingsDb = await import("../../src/lib/db/settings.ts");
 const managementPassword = await import("../../src/lib/auth/managementPassword.ts");
-const compliance = await import("../../src/lib/compliance/index.ts");
 const settingsRoute = await import("../../src/app/api/settings/route.ts");
 const importJsonRoute = await import("../../src/app/api/settings/import-json/route.ts");
 const { inferRequiredScope } = await import("../../src/server/authz/accessScopes.ts");
@@ -112,12 +111,6 @@ async function keepingSeededPolicy(run: () => Promise<void>) {
   } finally {
     await settingsDb.updateSettings(SEEDED_POLICY);
   }
-}
-
-function failureReasons(): string[] {
-  return compliance
-    .getAuditLog({ action: "settings.update_failed", limit: 100 })
-    .map((row) => (row.details as { reason?: string } | null)?.reason ?? "");
 }
 
 // ─── B1: access-token scope — settings mutations are admin, reads stay read ────────────
@@ -245,16 +238,13 @@ test("a write oma_ access token is refused on PATCH /api/settings (scope), secur
     assert.equal(ordinary.status, 403, await ordinary.text());
   }));
 
-test("a refused machine credential is audited as settings.update_failed / OPERATOR_REQUIRED", () =>
+test("a refused machine credential keeps its 403 operator control", () =>
   keepingSeededPolicy(async () => {
-    const before = failureReasons().filter((r) => r === "OPERATOR_REQUIRED").length;
     const response = await patch(
       { bruteForceProtection: false, currentPassword: PASSWORD },
       { authorization: `Bearer ${manageKey.key}` }
     );
     assert.equal(response.status, 403);
-    const after = failureReasons().filter((r) => r === "OPERATOR_REQUIRED").length;
-    assert.equal(after, before + 1);
   }));
 
 // ─── Positive controls: ordinary settings keep working for machine credentials ─────────

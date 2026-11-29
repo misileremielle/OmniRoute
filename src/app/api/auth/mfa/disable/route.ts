@@ -13,7 +13,6 @@ import {
   NO_STORE_HEADERS,
   beginMfaAttempt,
   checkCurrentManagementPassword,
-  logMfaEvent,
   mfaErrorResponse,
   recordMfaFailure,
   type MfaAttempt,
@@ -65,35 +64,24 @@ export async function POST(request: Request) {
       return mfaErrorResponse(400, "Verification code is required.");
     }
 
-    const started = await beginMfaAttempt(request, "auth.mfa.disable");
+    const started = await beginMfaAttempt(request);
     if (started.blocked) return started.blocked;
     attempt = started.attempt;
 
     const passwordCheck = await checkCurrentManagementPassword(password);
     if (passwordCheck !== "ok") {
-      return recordMfaFailure(attempt, {
-        action: "auth.mfa.disable_failed",
-        reason: "invalid_password",
-        message: "Invalid password.",
-      });
+      return recordMfaFailure(attempt, { message: "Invalid password." });
     }
 
-    let secondFactor: string = "recovery_switch";
     if (!viaRecoverySwitch) {
       const result = await verifyDashboardSecondFactor(code);
       if (!result.ok) {
-        return recordMfaFailure(attempt, {
-          action: "auth.mfa.disable_failed",
-          reason: "invalid_code",
-          message: "Invalid verification code.",
-        });
+        return recordMfaFailure(attempt, { message: "Invalid verification code." });
       }
-      secondFactor = result.method;
     }
 
     disableDashboardMfa();
     clearLoginAttempts(attempt.lockoutKey);
-    logMfaEvent(attempt, "auth.mfa.disabled", { secondFactor });
     return NextResponse.json({ success: true }, { headers: NO_STORE_HEADERS });
   } catch (error) {
     console.error("[AUTH] MFA disable failed:", error instanceof Error ? error.name : "unknown");

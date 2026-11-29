@@ -109,15 +109,15 @@ describe("Settings API - persisted preferences", () => {
   });
 
   describe("hiddenSidebarGroupLabels", () => {
-    test("updateSettings with hiddenSidebarGroupLabels=['logs','audit'] succeeds", async () => {
-      const result = await harness.updateSettings({ hiddenSidebarGroupLabels: ["logs", "audit"] });
+    test("updateSettings with hiddenSidebarGroupLabels=['logs','system'] succeeds", async () => {
+      const result = await harness.updateSettings({ hiddenSidebarGroupLabels: ["logs", "system"] });
       assert.ok(result, "updateSettings should return truthy result");
 
       const settings = await harness.getSettings();
       assert.deepStrictEqual(
         settings.hiddenSidebarGroupLabels,
-        ["logs", "audit"],
-        "hiddenSidebarGroupLabels should contain logs and audit"
+        ["logs", "system"],
+        "hiddenSidebarGroupLabels should contain logs and system"
       );
     });
 

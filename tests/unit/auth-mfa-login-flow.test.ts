@@ -431,7 +431,6 @@ function managementPost(url: string, body: unknown, peerIp = "127.0.0.1") {
 }
 
 test("recovery switch: the host operator removes a corrupted factor without a code, then re-enrolls", async () => {
-  const compliance = await import("../../src/lib/compliance/index.ts");
   corruptFactorRow();
   process.env.OMNIROUTE_DISABLE_MFA = "true";
 
@@ -448,15 +447,6 @@ test("recovery switch: the host operator removes a corrupted factor without a co
   assert.equal(disable.status, 200);
   assert.deepEqual(await disable.json(), { success: true });
   assert.equal(mfaDb.getDashboardMfaState().enabled, false);
-
-  const audit = compliance.getAuditLog({ action: "auth.mfa.disabled" });
-  assert.ok(
-    audit.some(
-      (entry) =>
-        entry.action === "auth.mfa.disabled" && JSON.stringify(entry).includes("recovery_switch")
-    ),
-    "the code-less removal is audited as a recovery-switch disable"
-  );
 
   const setup = await setupRoute.POST(
     await managementPost("/api/auth/mfa/setup", { password: PASSWORD })

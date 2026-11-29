@@ -48,7 +48,6 @@ for (const race of ["current", "replacement", "ABA"] as const) {
       let bodiesLearned = 0;
       let scopesPersisted = 0;
       let affinitiesCleared = 0;
-      let rotationsAudited = 0;
       let before = first;
       const assertDispatchScope = () => {
         assert.equal(fences.getCodexOperationFence(first.id)?.ownerEpoch, fence.ownerEpoch);
@@ -112,10 +111,6 @@ for (const race of ["current", "replacement", "ABA"] as const) {
             assertDispatchScope();
             affinitiesCleared++;
           },
-          onAuditAccountRotation: async () => {
-            assertDispatchScope();
-            rotationsAudited++;
-          },
         },
         sendProviderAttempt: async () => {
           sends++;
@@ -161,7 +156,6 @@ for (const race of ["current", "replacement", "ABA"] as const) {
         assert.equal(bodiesLearned, exhausted ? 1 : 0);
         assert.equal(scopesPersisted, exhausted ? 1 : 0);
         assert.equal(affinitiesCleared, 1);
-        assert.equal(rotationsAudited, 1);
       } else {
         assert.equal(outcome.kind, "error");
         assert.equal(outcome.kind === "error" ? outcome.result.status : null, 429);
@@ -171,7 +165,6 @@ for (const race of ["current", "replacement", "ABA"] as const) {
         assert.equal(bodiesLearned, 0);
         assert.equal(scopesPersisted, 0);
         assert.equal(affinitiesCleared, 0);
-        assert.equal(rotationsAudited, 0);
       }
       assert.deepEqual(await providers.getProviderConnectionById(first.id), before);
     });

@@ -9,7 +9,6 @@ import {
   createLazyRowProxy,
   createLazyConnectionView,
 } from "../../src/lib/db/providers/lazyConnectionView.ts";
-import { summarizeProviderConnectionForAudit } from "../../src/lib/compliance/providerAudit.ts";
 import { sanitizeProviderSpecificDataForResponse } from "../../src/lib/providers/requestDefaults.ts";
 import { webSessionCredentialKey } from "../../src/lib/db/webSessionDedup.ts";
 
@@ -97,28 +96,7 @@ test("#16836 lazy views expose plaintext while the row and JSON stay protected a
   assert.equal(typed.providerSpecificData.consoleApiKey, "lazy-secret-16836");
 });
 
-// The audit writer must not persist either the decrypted value or ciphertext.
-test("#16836 audit snapshots never include nested console credentials", () => {
-  const stored = encryptConnectionFields({
-    id: "conn-audit",
-    provider: "agentrouter",
-    apiKey: "primary-secret-16836",
-    providerSpecificData: {
-      consoleApiKey: "audit-secret-16836",
-      workspaceId: "ws-public",
-    },
-  });
-  for (const row of [stored, decryptConnectionFields(stored), createLazyRowProxy(stored)]) {
-    const snapshot = summarizeProviderConnectionForAudit(row);
-    const serialized = JSON.stringify(snapshot);
-    assert.ok(!serialized.includes("audit-secret-16836"));
-    assert.ok(!serialized.includes("primary-secret-16836"));
-    assert.ok(!serialized.includes("enc:v1:"));
-    assert.deepEqual(snapshot?.providerSpecificData, { workspaceId: "ws-public" });
-  }
-});
-
-test("#16836 all existing audit-redacted console secrets are encrypted", () => {
+test("#16836 all console secrets are encrypted at rest", () => {
   const sensitiveFields = [
     "consoleApiKey",
     "alibabaConsoleCookie",
@@ -159,9 +137,6 @@ test("#16836 all existing audit-redacted console secrets are encrypted", () => {
   assert.equal(atRest.workspaceId, "ws-visible");
   const restored = decryptConnectionFields(stored);
   assert.deepEqual(restored.providerSpecificData, metadata);
-  assert.deepEqual(summarizeProviderConnectionForAudit(restored)?.providerSpecificData, {
-    workspaceId: "ws-visible",
-  });
 });
 
 test("#16836 invalid nested ciphertext sets the existing credential recovery flag", () => {
@@ -174,7 +149,8 @@ test("#16836 invalid nested ciphertext sets the existing credential recovery fla
   const encrypted = metadata.consoleApiKey;
   assert.equal(looksEncrypted(encrypted), true);
   metadata.consoleApiKey = encrypted.slice(0, -1) + (encrypted.endsWith("0") ? "1" : "0");
-  const restored: NonNullable<ReturnType<typeof decryptConnectionFields>> = decryptConnectionFields(row);
+  const restored: NonNullable<ReturnType<typeof decryptConnectionFields>> =
+    decryptConnectionFields(row);
   assert.equal(restored.credentialDecryptFailed, true);
   assert.equal(
     (restored.providerSpecificData as Record<string, unknown>).consoleApiKey,
@@ -232,91 +208,6 @@ test("#16836 quota console cookies stay encrypted in lazy and eager connection r
   assert.deepEqual(createLazyRowProxy(stored).providerSpecificData, {
     ...secrets,
     workspaceId: "visible-workspace",
-  });
-  const audited = JSON.stringify(summarizeProviderConnectionForAudit(stored));
-  for (const [key, secret] of Object.entries(secrets)) {
-    assert.ok(!audited.includes(key), key);
-    assert.ok(!audited.includes(secret), key);
-  }
-  assert.ok(!audited.includes("enc:v1:"));
-});
-
-test("#16836 compliance audits strip dashboard-redacted credential metadata", () => {
-  // Protect both ciphertext and legacy plaintext. These fields are already
-  // omitted by sanitizeProviderSpecificDataForResponse and must not leak into
-  // the longer-lived compliance audit database.
-  const secrets = {
-    qwenCloudCookie: "quota-cookie-16836",
-    qwenCloudSecToken: "quota-sectoken-16836",
-    volcConsoleCookie: "volc-cookie-16836",
-    volcCsrfToken: "volc-csrf-16836",
-    ollamaCloudUsageCookie: "ollama-usage-16836",
-    secretAccessKey: "aws-secret-16836",
-    sessionToken: "session-token-16836",
-    codexFingerprintSeed: "fingerprint-16836",
-  };
-  const row = {
-    id: "audit-redaction-16836",
-    provider: "qwen-cloud-token-plan",
-    providerSpecificData: { ...secrets, workspaceId: "safe-workspace" },
-  };
-  for (const candidate of [row, encryptConnectionFields({ ...row })]) {
-    const audit = summarizeProviderConnectionForAudit(candidate);
-    assert.deepEqual(audit?.providerSpecificData, { workspaceId: "safe-workspace" });
-    const serialized = JSON.stringify(audit);
-    for (const [key, secret] of Object.entries(secrets)) {
-      assert.ok(!serialized.includes(key), key);
-      assert.ok(!serialized.includes(secret), key);
-    }
-    assert.ok(!serialized.includes("enc:v1:"));
-  }
-});
-
-test("#16836 audit redaction cannot drift from dashboard redaction", () => {
-  const sensitive = [
-    "accessToken",
-    "refreshToken",
-    "idToken",
-    "apiKey",
-    "consoleApiKey",
-    "secretAccessKey",
-    "awsSecretAccessKey",
-    "sessionToken",
-    "awsSessionToken",
-    "openCodeGoAuthCookie",
-    "opencodeGoAuthCookie",
-    "authCookie",
-    "ollamaUsageCookie",
-    "ollamaCloudUsageCookie",
-    "ollamaCloudCookie",
-    "usageCookie",
-    "qwenCloudCookie",
-    "qwenCloudSecToken",
-    "alibabaConsoleCookie",
-    "alibabaConsoleSecToken",
-    "xiaomiMimoConsoleCookie",
-    "runtimeKey",
-    "validationId",
-    "volcConsoleCookie",
-    "volcCsrfToken",
-    "codexFingerprintSeed",
-    "codexClientIdentity",
-    "codexOriginalIdentityHeaders",
-    "codexTurnStateEcho",
-  ];
-  const metadata: Record<string, unknown> = { workspaceId: "visible-workspace" };
-  for (const key of sensitive) metadata[key] = `private-${key}`;
-  metadata.browserCdpEndpoint = "wss://private.example/browser?token=secret";
-  const dashboard = sanitizeProviderSpecificDataForResponse(metadata);
-  const audit = summarizeProviderConnectionForAudit({
-    id: "audit-should-match",
-    provider: "qwen-cloud-token-plan",
-    providerSpecificData: metadata,
-  });
-  assert.deepEqual(audit?.providerSpecificData, dashboard);
-  assert.deepEqual(dashboard, {
-    workspaceId: "visible-workspace",
-    browserCdpEndpoint: "configured",
   });
 });
 

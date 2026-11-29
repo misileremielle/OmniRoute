@@ -2,9 +2,8 @@
  * GET  /api/quota/pools  — list all quota pools with allocations
  * POST /api/quota/pools  — create a new quota pool
  *
- * Auth: requireManagementAuth (same pattern as /api/compliance/audit-log)
+ * Auth: requireManagementAuth
  * Zod:  PoolCreateSchema from @/shared/schemas/quota
- * Audit: quota.pool.created logged on POST (B26)
  * Sanitization: all error responses via buildErrorBody (Hard Rule #12, B25)
  *
  * NOT LOCAL_ONLY — does not spawn processes (B18, Hard Rules #15/#16 do not apply).
@@ -17,7 +16,6 @@ import { buildErrorBody } from "@omniroute/open-sse/utils/error";
 import { requireManagementAuth } from "@/lib/api/requireManagementAuth";
 import { PoolCreateSchema } from "@/shared/schemas/quota";
 import { listPools, createPool, ensurePool } from "@/lib/db/quotaPools";
-import { logAuditEvent, getAuditRequestContext } from "@/lib/compliance/index";
 
 export const dynamic = "force-dynamic";
 
@@ -51,20 +49,6 @@ export async function POST(request: Request): Promise<Response> {
     const ensure = new URL(request.url).searchParams.get("ensure") === "true";
     const ensured = ensure ? ensurePool(parsed.data) : null;
     const pool = ensured?.pool ?? createPool(parsed.data);
-    const ctx = getAuditRequestContext(request);
-    logAuditEvent({
-      action: ensured?.updated ? "quota.pool.updated" : "quota.pool.created",
-      target: pool.id,
-      metadata: {
-        connectionId: pool.connectionId,
-        name: pool.name,
-        ensure,
-        created: ensured?.created ?? true,
-        updated: ensured?.updated ?? false,
-      },
-      ipAddress: ctx.ipAddress ?? undefined,
-      requestId: ctx.requestId,
-    });
 
     return NextResponse.json(
       { pool, ...(ensured ? { created: ensured.created, updated: ensured.updated } : {}) },

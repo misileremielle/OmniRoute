@@ -11,18 +11,14 @@ import type {
  * chatCore per-attempt logging persistence (Quality Gate v2 / Fase 9 — chatCore god-file
  * decomposition, #3501).
  *
- * Extracted from handleChatCore: persists one attempt's call log. Emits a provider.warning audit
- * event when the provider response carries warnings, fills the detailed pipeline payloads (when
+ * Extracted from handleChatCore: persists one attempt's call log. Fills the detailed pipeline payloads (when
  * detailed logging is on), and writes the bounded/truncated call-log row (request/response bodies
  * with the Claude prompt-cache meta attached). Best-effort: the saveCallLog write swallows its own
  * errors. The per-request context (provider/model/ids/combo/etc.) is threaded via `ctx` so the 16
  * call sites in the handler stay byte-identical; behaviour is unchanged.
  */
 
-import { extractProviderWarnings } from "@/lib/compliance/providerAudit";
-import { logAuditEvent } from "@/lib/compliance";
 import { emit } from "@/lib/events/eventBus";
-import { maybeLogToolCallSpecViolation } from "./toolCallSpecViolationAudit.ts";
 import type { RequestCompletedPayload, RequestFailedPayload } from "@/lib/events/types";
 import { saveCallLog, saveUpstreamHttpAttempt } from "@/lib/usageDb";
 import { captureReasoningSnapshotMeta } from "@/lib/usage/callLogs";
@@ -289,7 +285,6 @@ export function persistAttemptLogs(args: PersistAttemptLogsArgs, ctx: PersistAtt
     provider,
     connectionId,
     model,
-    skillRequestId,
     detailedLoggingEnabled,
     reqLogger,
     clientRawRequest,
@@ -323,34 +318,6 @@ export function persistAttemptLogs(args: PersistAttemptLogsArgs, ctx: PersistAtt
   const noLogReasoningSnapshot = noLogEnabled
     ? captureReasoningSnapshotMeta(retainedResponse)
     : null;
-
-  const providerWarnings = extractProviderWarnings(providerResponse, clientResponse, responseBody);
-  if (providerWarnings.length > 0) {
-    logAuditEvent({
-      action: "provider.warning",
-      actor: "system",
-      target: [provider, finalConnectionId].filter(Boolean).join(":") || provider || model,
-      resourceType: "provider_warning",
-      status: "warning",
-      requestId: skillRequestId,
-      details: {
-        provider,
-        model,
-        connectionId: finalConnectionId,
-        httpStatus: status,
-        warnings: providerWarnings,
-      },
-    });
-  }
-
-  maybeLogToolCallSpecViolation({
-    responseBody,
-    provider,
-    model,
-    connectionId: finalConnectionId,
-    httpStatus: status,
-    requestId: skillRequestId,
-  });
 
   const capturedPipeline = reqLogger?.getPipelinePayloads?.() ?? null;
   const pipelinePayloads = detailedLoggingEnabled ? (capturedPipeline ?? {}) : null;

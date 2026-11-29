@@ -229,12 +229,6 @@ Create, scope, and revoke API keys. Each key can be restricted to specific model
 
 ---
 
-## 📋 Audit Log
-
-Administrative action tracking with filtering by action type, actor, target, IP address, and timestamp. Full security event history.
-
----
-
 ## 🌐 V1 WebSocket Bridge _(v3.6.6+)_
 
 OmniRoute now supports **OpenAI-compatible WebSocket clients** via the `/v1/ws` upgrade endpoint. The custom `scripts/dev/v1-ws-bridge.mjs` server wraps Next.js and upgrades WS connections to full bidirectional streaming sessions. Authentication uses the same API key or session cookie as HTTP requests.
@@ -274,14 +268,8 @@ All provider validation and model discovery calls now go through a two-layer out
 1. **URL guard** (`src/shared/network/outboundUrlGuard.ts`) — Checks the target's hostname or IP literal as written first; in public-only mode the safe-fetch wrapper also resolves the name and refuses private answers. By default it blocks cloud-metadata endpoints — all of 169.254.0.0/16 plus the known metadata hostnames; `OMNIROUTE_ALLOW_LOCAL_PROVIDER_URLS=false` blocks private and loopback hosts too; `OMNIROUTE_ALLOW_PRIVATE_PROVIDER_URLS=true` (or the legacy `OUTBOUND_SSRF_GUARD_ENABLED=false`) turns the checks off. A value saved from a flag's dashboard toggle takes precedence over its variable, and built-in local providers skip the guard during key validation. See `docs/reference/ENVIRONMENT.md`.
 2. **Safe fetch wrapper** (`src/shared/network/safeOutboundFetch.ts`) — Applies the URL guard, normalises timeouts, and retries transient errors with exponential backoff.
 
-Guard violations surface as `URL_GUARD_BLOCKED` — HTTP 503 via `getSafeOutboundFetchErrorStatus` (400 on the model-discovery route) — and genuine SSRF blocks during validation are written to the audit log as `provider.validation.ssrf_blocked` events.
+Guard violations surface as `URL_GUARD_BLOCKED` — HTTP 503 via `getSafeOutboundFetchErrorStatus` (400 on the model-discovery route).
 
 ---
 
 ## 🔄 Cooldown-Aware Retries _(v3.6.6+)_
-
----
-
-## 📋 Compliance Audit v2 _(v3.6.6+)_
-
-The audit log has been expanded with cursor-based pagination, request context enrichment (request ID, user agent, IP), structured auth events, provider CRUD events with diff context, and SSRF-blocked validation logging. New events emitted by `src/lib/compliance/providerAudit.ts`.

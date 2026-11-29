@@ -83,7 +83,8 @@ const {
 // SYSTEMONE_OLLAMA_LOCAL_BACKEND_ENABLED (#14667), COMBO_JEV_STRATEGY_ENABLED (#15279) and
 // COMBO_DECISION_ROUTER_ENABLED (+4): 110. PII_REVERSIBLE_VAULT_ENABLED and
 // PLUGIN_PERMISSION_MODEL_ENABLED are not carried: this fork has no PII masker or plugins.
-const EXPECTED_FEATURE_FLAG_COUNT = 110;
+// Removing the audit log drops API_KEY_AUDIT_CLIENT_DETAILS_ENABLED (-1): 109.
+const EXPECTED_FEATURE_FLAG_COUNT = 109;
 // tool_call wrapper repair, default on) to 86; OPENCODE_V2_CLIENT_FINGERPRINT_ENABLED
 // (#16571, OpenCode v2 client fingerprint, default off) to 87.
 // tool_call wrapper repair, default on) to 86; CLAUDE_OAUTH_SUMMARIZED_THINKING_UNREDACTED

@@ -29,7 +29,6 @@ process.env.OMNIROUTE_PEER_STAMP_TOKEN = "test-peer-stamp-14486";
 const ORIGINAL_INITIAL_PASSWORD = process.env.INITIAL_PASSWORD;
 
 const core = await import("../../src/lib/db/core.ts");
-const compliance = await import("../../src/lib/compliance/index.ts");
 const connectRoute = await import("../../src/app/api/cli/connect/route.ts");
 
 async function resetStorage() {
@@ -86,12 +85,6 @@ test("a public-IP cli/connect with the well-known default password is refused an
   const body = (await response.json()) as { token?: string; error?: string };
   assert.equal(body.token, undefined, "no access token may be minted for the blocked attempt");
   assert.ok(!String(body.error ?? "").includes("at /"), "no stack trace in the error body");
-
-  const [entry] = compliance.getAuditLog({
-    action: "cli.connect.insecure_default_blocked",
-    limit: 1,
-  });
-  assert.ok(entry, "expected a cli.connect.insecure_default_blocked audit entry");
 });
 
 test("a loopback cli/connect with the well-known default password still works", async () => {

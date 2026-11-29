@@ -200,7 +200,6 @@ import {
   getCallLogPipelineMaxSizeBytes,
   resolveCallLogPipelineEnabled,
 } from "@/lib/logEnv";
-import { logAuditEvent } from "@/lib/compliance";
 import { emit } from "@/lib/events/eventBus";
 import { adaptBodyForCompression } from "../services/compression/bodyAdapter.ts";
 import { handleBypassRequest } from "../utils/bypassHandler.ts";
@@ -727,16 +726,6 @@ async function handleChatCoreInner({
       body.model = model;
     }
 
-    logAuditEvent({
-      action: "routing.background_task_redirect",
-      actor: apiKeyInfo?.name || "system",
-      target: connectionId || provider || "chat",
-      details: {
-        original_model: originalModel,
-        redirected_to: bgRedirect.degradedModel,
-        reason: bgRedirect.reason,
-      },
-    });
   }
 
   const ca = await resolveCopilotAuto(provider, model, body, credentials, sessionAffinityKey, log);
@@ -1984,18 +1973,6 @@ async function handleChatCoreInner({
           `Context compressed: ${stats.original} → ${stats.final} message tokens${layersInfo}`
         );
 
-        logAuditEvent({
-          action: "context.proactive_compression",
-          actor: apiKeyInfo?.name || "system",
-          target: connectionId || provider || "chat",
-          details: {
-            provider,
-            model: effectiveModel,
-            original_tokens: stats.original,
-            final_tokens: stats.final,
-            layers: "layers" in stats ? stats.layers : undefined,
-          },
-        });
       } else {
         log?.debug?.("CONTEXT", `Compression not applied: context already fits within target`);
       }
@@ -3351,7 +3328,6 @@ async function handleChatCoreInner({
       isSemaphoreCapacityError,
       isServerOwnedToolLoopEnabled,
       log,
-      logAuditEvent,
       managedLease,
       managedLeaseFenceErrorResult,
       markAccountSemaphoreBlocked,
