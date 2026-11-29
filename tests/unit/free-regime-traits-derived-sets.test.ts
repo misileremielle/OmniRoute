@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import {
   FREE_REGIME_TRAITS,
   computeFreeModelTotals,
@@ -74,24 +73,6 @@ test("a regime that grants no free access feeds no total", () => {
 test("only the keyless regime takes the no-auth shortcut", () => {
   const shortcut = ALL_FREE_TYPES.filter((t) => FREE_REGIME_TRAITS[t].allowsNoAuthShortcut);
   assert.deepEqual(shortcut, ["keyless"]);
-});
-
-test("the dashboard's own copy of the steady regimes still matches the derived set", () => {
-  // FreeBudgetCard states the invariant it depends on: "Segments therefore sum
-  // to `steadyRecurringTokens`". It cannot import the catalog — that would pull
-  // every budget row into the client bundle — so the copy is guarded here
-  // instead of being hoped for.
-  const card = readFileSync(
-    new URL(
-      "../../src/app/(dashboard)/dashboard/usage/components/FreeBudgetCard.tsx",
-      import.meta.url
-    ),
-    "utf8"
-  );
-  const literal = card.match(/const RECURRING_TYPES = new Set\(\[([^\]]*)\]\)/);
-  assert.ok(literal, "RECURRING_TYPES literal not found in FreeBudgetCard.tsx");
-  const clientSide = [...literal[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]).sort();
-  assert.deepEqual(clientSide, [...freeTypesInBucket("steady-monthly")].sort());
 });
 
 test("totals stay split across the buckets the table declares", () => {

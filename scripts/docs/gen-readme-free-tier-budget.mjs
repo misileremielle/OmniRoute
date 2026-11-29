@@ -1,6 +1,6 @@
 // README free-tier budget card in the Cheaper Inference UI Kit style (KEA-6307). Every figure
-// comes from the catalog through computeFreeModelTotals() — the same loader the counts gate, the
-// dashboard and scripts/research/gen-budget-card-svg.mjs use — so the picture cannot rot by hand
+// comes from the catalog through computeFreeModelTotals() — the same loader the counts gate
+// uses — so the picture cannot rot by hand
 // again (controller ruling R4). Provider names come from AI_PROVIDERS. The catalog is read at
 // RELEASE time, not here: the facts probe reduces it to the rows this card draws
 // (scripts/docs/readmeFactsFreeTier.mjs) and stores them in the facts snapshot as
@@ -149,7 +149,7 @@ export function buildFreeTierBudgetModel() {
     : "";
 
   const copy = {
-    kicker: ["FREE-TIER BUDGET · LIVE ON ", "/dashboard/free-tiers"],
+    kicker: ["FREE-TIER BUDGET · FROM ", "docs/reference/FREE_TIERS.md"],
     pill: ["HONEST · POOL-DEDUPED"],
     hero: [`~${fmtTokens(steady)}`],
     heroLabel: ["FREE TOKENS / MONTH · ", "STEADY"],
@@ -191,9 +191,9 @@ export function buildFreeTierBudgetModel() {
     boost: ["$10", " OpenRouter top-up → ", `+${fmtTokens(boost)}/mo`],
     separately: ["surfaced separately — never inflates the headline"],
     footer: [
-      "CURRENT MONTH",
-      "LIVE",
-      "used / remaining · per-model breakdown · transparent ",
+      "FREE CATALOG",
+      "CURATED",
+      "per-pool budgets · per-model breakdown · transparent ",
       "terms flag",
       " per provider",
     ],
@@ -214,7 +214,7 @@ export function buildFreeTierBudgetModel() {
     (gated > 0
       ? ` A further ${fmtWords(gated)} behind regional identity verification (${t.gatedProviderNames.join(", ")}) is also shown apart.`
       : "") +
-    ` Live usage remains available at /dashboard/free-tiers.`;
+    ` Full methodology in docs/reference/FREE_TIERS.md.`;
   const desc = `Pool-deduplicated chart of the ${quantified.length} recurring free-token pools with positive published budgets${capped.length ? ` (plus ${capped.map((p) => `${p.name}'s ${numberWord(p.caps)} per-model caps as one segment`).join(" and ")})` : ""}, plus signup credits and uncapped providers shown separately.`;
 
   return {
@@ -246,7 +246,7 @@ export async function renderReadmeFreeTierBudget() {
   // The strike through the published-nowhere figure overhangs it by 6 px each side.
   const strike = Math.ceil(roleWidth("num", C.math[1])) + 12;
 
-  // The header pill hugs its label, right-aligned to the content edge; the footer note follows LIVE.
+  // The header pill hugs its label, right-aligned to the content edge; the footer note follows CURATED.
   const pillW = 32 + Math.ceil(roleWidth("lbl", C.pill[0])) + 16;
   const footerNoteX = 356 + Math.ceil(roleWidth("lbl", C.footer[1])) + 28;
 
