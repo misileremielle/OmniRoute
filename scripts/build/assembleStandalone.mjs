@@ -255,7 +255,7 @@ export const EXTRA_MODULE_ENTRIES = [
     // ioredis is a deliberately LAZY dependency (Redis is optional — see the
     // #6559 comment in src/shared/utils/rateLimiter.ts) — reached only via a
     // runtime `await import("ioredis")` in rateLimiter.ts,
-    // warmupScheduler/circuitBreakerFactory.ts and quota/redisQuotaStore.ts,
+    // warmupScheduler/circuitBreakerFactory.ts and cache/redisVectorStore.ts,
     // never through a static top-level import. The standalone tracer only
     // follows statically-analyzable imports, so it never sees these call
     // sites and drops ioredis from node_modules/ entirely. Any self-hosted

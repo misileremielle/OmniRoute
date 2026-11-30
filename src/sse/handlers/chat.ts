@@ -225,7 +225,7 @@ import {
   shouldRetrySameAccountTransport,
   sameAccountTransportRetryDelayMs,
 } from "../services/sameAccountTransportRetry";
-import { constrainConnectionsToQuota, resolveQuotaKeyScope } from "../../lib/quota/quotaKey";
+import { hasRemovedQuotaPoolBinding } from "../../shared/utils/apiKeyPoolBinding";
 import { checkConnectionCapacity } from "../utils/backpressure";
 import {
   buildManagedLeaseErrorResponse,
@@ -1055,14 +1055,9 @@ async function handleChatImplementation(
       const restrictions = resolveConnectionRestrictions(apiKeyInfo, target, true);
       let allowedConnections = restrictions.allowedConnections;
 
-      // A4: quota-exclusive keys must only use the pool's connection(s).
-      if (apiKeyInfo?.allowedQuotas && apiKeyInfo.allowedQuotas.length > 0) {
-        const quotaScope = await resolveQuotaKeyScope(apiKeyInfo.allowedQuotas);
-        allowedConnections = constrainConnectionsToQuota(
-          allowedConnections ?? [],
-          quotaScope.connectionIds
-        );
-      }
+      // A key still bound to the removed quota pools admits no connection (the policy
+      // already refused it; this keeps the target check closed too).
+      if (hasRemovedQuotaPoolBinding(apiKeyInfo)) allowedConnections = [];
 
       if (Array.isArray(allowedConnections) && allowedConnections.length === 0) {
         return false;
@@ -1598,14 +1593,8 @@ async function handleSingleModelChat(
   const restrictions = resolveConnectionRestrictions(apiKeyInfo, pinTarget, isCombo);
   let effectiveAllowedConnections = restrictions.allowedConnections;
 
-  // A4: quota-exclusive keys must only use the pool's connection(s).
-  if (apiKeyInfo?.allowedQuotas && apiKeyInfo.allowedQuotas.length > 0) {
-    const quotaScope = await resolveQuotaKeyScope(apiKeyInfo.allowedQuotas);
-    effectiveAllowedConnections = constrainConnectionsToQuota(
-      effectiveAllowedConnections ?? [],
-      quotaScope.connectionIds
-    );
-  }
+  // A key still bound to the removed quota pools admits no connection (refused at line ~1684).
+  if (hasRemovedQuotaPoolBinding(apiKeyInfo)) effectiveAllowedConnections = [];
 
   const bypassReason = forceLiveComboTest
     ? "combo live test"
@@ -2372,18 +2361,6 @@ async function handleSingleModelChat(
         (result.errorType === "lease_error" || String(result.errorCode || "").startsWith("LEASE_"))
       ) {
         return result.response;
-      }
-
-      // #17132: a Quota Share absolute-cap block is a decision about THIS API key,
-      // never about the shared connection. The pre-hook already finalized the
-      // pending-request slot and built the clean 429 (operator reason + retry hint)
-      // — return it untouched. Letting the 429 account-fallback machinery below run
-      // on this result would cool down the shared connection (hurting the other
-      // pool keys), poison the quota cache and trip the provider breaker over a
-      // per-key policy decision — before the fix it even crashed on
-      // `result.response.headers` (bare Response) and returned a 500/502.
-      if (result.errorCode === "quota_share_blocked") {
-        return withRoutingTelemetry(result.response, credentials.connectionId);
       }
 
       // Missing Cloud Code project assignment is configuration, not a transient failure.

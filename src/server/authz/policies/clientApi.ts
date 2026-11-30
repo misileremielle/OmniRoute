@@ -1,5 +1,6 @@
 import { isDashboardSessionAuthenticated } from "@/shared/utils/apiAuth.ts";
 import { isRequireApiKeyEnabled } from "@/shared/utils/featureFlags";
+import { POOL_BOUND_KEY_MESSAGE } from "@/shared/utils/apiKeyPoolBinding";
 import { extractApiKeyCandidates } from "@/sse/services/clientApiKeyResolver.ts";
 import { isEntraSsoEnabled } from "../entra/config";
 import { evaluateSsoAuth, looksLikeEntraJwt } from "../entra/evaluate";
@@ -74,12 +75,20 @@ export const clientApiPolicy: RoutePolicy = {
       });
     }
 
-    const { validateApiKey } = await import("../../../lib/db/apiKeys");
+    const { validateApiKey, isRemovedQuotaPoolBoundKey } = await import("../../../lib/db/apiKeys");
     for (const credential of credentials) {
       // The subject is the credential that actually validated, so identity and
       // usage never bind to a stale Bearer sent next to a valid x-api-key.
       if (await validateApiKey(credential)) {
         return allow({ kind: "client_api_key", id: maskKeyId(credential) });
+      }
+    }
+
+    // A key still bound to the removed quota pools is refused in every mode, even
+    // REQUIRE_API_KEY=false: degrading it to anonymous would keep it working.
+    for (const credential of credentials) {
+      if (await isRemovedQuotaPoolBoundKey(credential)) {
+        return reject(403, "QUOTA_POOL_REMOVED", POOL_BOUND_KEY_MESSAGE);
       }
     }
 

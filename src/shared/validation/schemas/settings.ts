@@ -99,7 +99,7 @@ export const waitForCooldownSettingsSchema = z
   })
   .strict();
 
-// Quota-share combo cooldown-aware retry (Variante A). Bounds mirror
+// Combo cooldown-aware retry (Variante A). Bounds mirror
 // normalizeComboCooldownWaitSettings: a single wait <= 30s, <= 10 attempts.
 export const comboCooldownWaitSettingsSchema = z
   .object({
@@ -107,15 +107,6 @@ export const comboCooldownWaitSettingsSchema = z
     maxWaitMs: z.number().int().min(0).max(30000).optional(),
     maxAttempts: z.number().int().min(0).max(10).optional(),
     budgetMs: z.number().int().min(0).max(300000).optional(),
-  })
-  .strict();
-
-// FASE 2.1: kill-switch for the per-connection quota-share concurrency limit.
-// The cap itself comes from each connection's max_concurrent, so only `enabled`
-// is configurable here.
-export const quotaShareConcurrencyLimitSettingsSchema = z
-  .object({
-    enabled: z.boolean().optional(),
   })
   .strict();
 
@@ -257,7 +248,6 @@ export const updateResilienceSchema = z
       .optional(),
     waitForCooldown: waitForCooldownSettingsSchema.optional(),
     comboCooldownWait: comboCooldownWaitSettingsSchema.optional(),
-    quotaShareConcurrencyLimit: quotaShareConcurrencyLimitSettingsSchema.optional(),
     streamStallCooldown: streamStallCooldownSettingsSchema.optional(),
     p2cLatency: p2cLatencySettingsSchema.optional(),
     streamRecovery: streamRecoverySettingsSchema.optional(),
@@ -305,7 +295,6 @@ export const updateResilienceSchema = z
       value.tokenRefreshBreaker,
       value.waitForCooldown,
       value.comboCooldownWait,
-      value.quotaShareConcurrencyLimit,
       value.streamStallCooldown,
       value.p2cLatency,
       value.streamRecovery,

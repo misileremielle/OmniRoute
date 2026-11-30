@@ -103,11 +103,11 @@ is byte-identical to the pre-PR-1 guardrail.
 
 #### API-key scope (`visionBridgeKeyScope.ts`)
 
-When the caller's API key restricts `allowedConnections`, quota pools
-(`allowedQuotas`) or models (`allowedModels` / `blockedModels` /
-`modelAccessMode: "restricted"` / `disableNonPublicModels`), the bridge only
-picks reroute and describe models the key may use, on connections the key may
-use. The describe call then always goes through the OmniRoute self-loop with
+When the caller's API key restricts `allowedConnections` or models
+(`allowedModels` / `blockedModels` / `modelAccessMode: "restricted"` /
+`disableNonPublicModels`), the bridge only picks reroute and describe models the
+key may use, on connections the key may use. A key still bound to a removed
+Quota share pool (`allowedQuotas`) admits no connection, so the bridge picks none. The describe call then always goes through the OmniRoute self-loop with
 the `x-omniroute-self-loop-key-id` header, so the receiving chat request
 enforces that key's connection and model policy again. `enforceApiKeyPolicy()`
 honors that header only together with the self-loop bearer, so it can only

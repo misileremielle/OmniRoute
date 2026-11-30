@@ -110,7 +110,6 @@ const BREADCRUMB_LABEL_KEYS: Readonly<Record<string, string>> = {
   "session-dedup": "sessionDedup",
   ultra: "ultra",
   pricing: "pricing",
-  "quota-share": "quotaShare",
   discovery: "discovery",
   "free-provider-rankings": "freeProviderRankings",
   radar: "radar",

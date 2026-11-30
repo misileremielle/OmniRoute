@@ -1,8 +1,8 @@
 /**
  * Connection-aware expansion -- shared pipeline stage for all combo strategies.
  *
- * Group-A strategies (reset-aware / reset-window / expiry-first / headroom /
- * quota-share) and `auto` already expand targets to concrete per-connection
+ * Group-A strategies (reset-aware / reset-window / expiry-first / headroom)
+ * and `auto` already expand targets to concrete per-connection
  * candidates inside their own ordering (applyStrategyOrdering /
  * buildAutoCandidates). The other strategies ("group B": priority, weighted,
  * round-robin, random, p2c, least-used, cost-optimized, lkgp, fill-first, strict-random,
@@ -27,8 +27,8 @@ import { expandTargetsByQuotaAwareConnections } from "./quotaStrategies.ts";
 
 /**
  * The group-B strategies that gain per-connection awareness through this
- * stage. A-group strategies (reset-aware, reset-window, expiry-first, headroom,
- * quota-share) and `auto` are deliberately absent -- they expand inside their
+ * stage. A-group strategies (reset-aware, reset-window, expiry-first, headroom)
+ * and `auto` are deliberately absent -- they expand inside their
  * own ordering and a second pass here would only burn another connection-list read
  * (idempotent but wasteful).
  */

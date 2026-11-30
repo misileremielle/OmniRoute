@@ -1,6 +1,6 @@
 /**
- * TDD — ResilienceSettings.comboCooldownWait (quota-share combo cooldown-aware
- * retry, Variante A). Locks the defaults, the resolve/merge round-trip and the
+ * TDD — ResilienceSettings.comboCooldownWait (combo cooldown-aware retry,
+ * Variante A). Locks the defaults, the resolve/merge round-trip and the
  * clamping/validation contract of normalizeComboCooldownWaitSettings.
  */
 import { test } from "node:test";

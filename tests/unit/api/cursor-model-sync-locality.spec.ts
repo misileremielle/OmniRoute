@@ -267,7 +267,6 @@ afterEach(() => {
 });
 
 afterAll(async () => {
-  await import("@/lib/db/quotaPools");
   await yieldIo();
   core.resetDbInstance();
   for (const [key, value] of Object.entries(originalEnv)) {

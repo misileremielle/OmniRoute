@@ -115,7 +115,6 @@ function buildDeps(claudeBody, sinks, overrides = {}) {
     buildCostCtx: () => ({}),
     recordChatCallCost: noop,
     saveIdempotency: async () => undefined,
-    scheduleQuotaShareConsumption: async () => undefined,
     emitRequestGamificationEvent: async () => undefined,
     finalizePendingScope: noop,
     echoModelInObject: noop,

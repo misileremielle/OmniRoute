@@ -215,12 +215,8 @@ reflecting the savings-tracker model.
 
 ### Related Costs sub-pages
 
-The Costs area also hosts (all under `/dashboard/costs/`):
-
-- **Pricing** (`/dashboard/costs/pricing`) — view and override per-model prices (renders
-  the shared Pricing tab).
-- **Quota Share** (`/dashboard/costs/quota-share`) — shared-quota pools and burn-rate
-  views.
+The Costs area also hosts **Pricing** (`/dashboard/costs/pricing`): view and override
+per-model prices (renders the shared Pricing tab).
 
 ---
 
@@ -251,12 +247,6 @@ noted.
 | `POST`   | `/api/pricing/sync`     | Trigger a manual sync from external sources (LiteLLM).                                                                         |
 | `GET`    | `/api/pricing/sync`     | Current sync status.                                                                                                           |
 | `DELETE` | `/api/pricing/sync`     | Clear LiteLLM-synced pricing only (`pricing_synced`); models.dev data is separate.                                             |
-
-### Other cost-relevant endpoints
-
-| Method | Endpoint                      | Purpose                        |
-| ------ | ----------------------------- | ------------------------------ |
-| `GET`  | `/api/quota/pools/[id]/usage` | Usage for a shared-quota pool. |
 
 ---
 

@@ -270,7 +270,8 @@ function findImportDagFailure(
  * Every entry goes through the same pipeline as POST /api/combos (Zod schema,
  * step normalization, dead-key strip, composite-tier and DAG validation).
  * `merge` keeps every existing combo and skips name conflicts; `replace` keeps
- * only hidden system-managed combos (quota pools), which are never replaced.
+ * only hidden combos (`isHidden`; formerly the removed Quota share pool combos),
+ * which are never replaced.
  */
 export function prepareComboImport(
   rawEntries: unknown[],

@@ -59,7 +59,6 @@ test("a quarentena contém os 3 flakes conhecidos e os gates de discovery/TIA a 
   const files = readdirSync(path.join(ROOT, "tests/unit/serial"));
   for (const f of [
     "glm-coding-plan-monthly-3580.test.ts",
-    "quota-division-blocks.test.ts",
     "provider-health-autopilot.test.ts",
     "combo-health-autopilot.test.ts",
   ]) {

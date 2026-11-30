@@ -1,8 +1,9 @@
 /**
- * quotaShareInflight.ts — In-flight request counter for the quota-share strategy.
+ * quotaShareInflight.ts — In-flight request counter per connection.
  *
  * Tracks how many requests are currently in-flight per connectionId so the
- * quota-share P2C tie-break can prefer the least-loaded connection in real time.
+ * quota-weighted strategy can prefer the least-loaded connection in real time.
+ * (It began with the since-removed quota-share strategy, hence the name.)
  *
  * Decrement-on-abort safety (TTL/lease):
  *   The generic combo dispatch path is intentionally NOT instrumented (so this

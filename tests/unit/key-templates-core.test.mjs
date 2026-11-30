@@ -52,7 +52,6 @@ function fixture() {
   );
   CREATE TABLE provider_connections (id TEXT PRIMARY KEY);
   CREATE TABLE combos (id TEXT PRIMARY KEY, name TEXT);
-  CREATE TABLE quota_pools (id TEXT PRIMARY KEY);
   CREATE TABLE proxy_registry (id TEXT PRIMARY KEY);
   CREATE TABLE key_groups (id TEXT PRIMARY KEY, name TEXT, is_active INTEGER NOT NULL DEFAULT 1);
   CREATE TABLE key_group_members (key_id TEXT NOT NULL, group_id TEXT NOT NULL,
@@ -76,13 +75,10 @@ function fixture() {
     target_model TEXT, target_combo_id TEXT, budget_action TEXT NOT NULL DEFAULT 'preserve',
     budget_tokens INTEGER, priority INTEGER NOT NULL DEFAULT 0, enabled INTEGER NOT NULL DEFAULT 1,
     created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
-  CREATE TABLE quota_allocations (pool_id TEXT, api_key_id TEXT, weight REAL);
-  CREATE TABLE quota_allocation_model_caps (pool_id TEXT, api_key_id TEXT, model TEXT);
   CREATE TABLE sso_identities (oid TEXT, api_key_id TEXT);
 
   INSERT INTO provider_connections VALUES ('${CONN_A}'), ('${CONN_B}');
   INSERT INTO combos VALUES ('combo-1', 'team-combo');
-  INSERT INTO quota_pools VALUES ('pool-1');
   INSERT INTO proxy_registry VALUES ('proxy-1');
   INSERT INTO key_groups VALUES ('group-1', 'Group', 1), ('group-off', 'Off', 0);
 
@@ -267,8 +263,9 @@ test("legacy NULL combos stay allow-all and non-empty legacy models stay restric
 
 test("lifecycle and excluded settings require acknowledgement and are normalized explicitly", () => {
   const db = fixture();
-  db.exec(`UPDATE api_keys SET is_active=0, is_banned=1, revoked_at='2026-11-02', expires_at='2026-11-03T12:00:00.000Z', source='sso' WHERE id='src';
-    INSERT INTO quota_allocations VALUES ('pool-1','src',50);`);
+  db.exec(
+    "UPDATE api_keys SET is_active=0, is_banned=1, revoked_at='2026-11-02', expires_at='2026-11-03T12:00:00.000Z', source='sso' WHERE id='src'"
+  );
   const { policy, warnings } = snapshotToTemplatePolicy(readKeyPolicyRows(db, "src"), NOW);
   const ack = new Set(warnings.filter((w) => w.requiresAcknowledgement).map((w) => w.code));
   for (const code of [
@@ -277,10 +274,13 @@ test("lifecycle and excluded settings require acknowledgement and are normalized
     "KEY_BANNED",
     "KEY_EXPIRED",
     "SSO_IDENTITY_EXCLUDED",
-    "WEIGHTED_ALLOCATION_EXCLUDED",
   ]) {
     assert.ok(ack.has(code), `${code} requires acknowledgement`);
   }
+  assert.ok(
+    !warnings.some((w) => w.code === "WEIGHTED_ALLOCATION_EXCLUDED"),
+    "quota pool allocations no longer exist, so there is nothing to exclude"
+  );
   assert.equal(policy.key.isActive, true);
   assert.equal(policy.key.isBanned, false);
   db.close();
@@ -316,6 +316,18 @@ test("unreadable stored restrictions and unclassified fields fail closed", () =>
     count(db, "SELECT count(*) n FROM api_keys"),
     1,
     "snapshot capture never writes a key"
+  );
+  db.close();
+});
+
+test("every quota-pool binding blocks, without reading the dropped quota_pools table", () => {
+  const db = fixture(); // has no quota_pools table, as after the drop migration
+  const policy = createDefaultKeyTemplatePolicy();
+  policy.key.allowedQuotas = ["pool-1"];
+  const issues = collectReferenceIssues(db, policy);
+  assert.deepEqual(
+    issues.map(({ path, code, blocking, value }) => ({ path, code, blocking, value })),
+    [{ path: "key.allowedQuotas.0", code: "QUOTA_POOL_REMOVED", blocking: true, value: "pool-1" }]
   );
   db.close();
 });
@@ -363,7 +375,8 @@ test("reference issues never prune and only block when dropping could broaden ac
   assert.equal(byPath["key.allowedCombos.3"], undefined, "patterns are never invalid by absence");
   assert.equal(byPath["key.allowedCombos.4"].value, "rt-concrete", "rt- alone is a literal");
   assert.equal(byPath["key.allowedConnections.1"].value, CONN_GONE);
-  assert.equal(byPath["key.allowedQuotas.0"].blocking, false);
+  assert.equal(byPath["key.allowedQuotas.0"].code, "QUOTA_POOL_REMOVED");
+  assert.equal(byPath["key.allowedQuotas.0"].blocking, true, "a pool binding would block the key");
   assert.equal(byPath["key.proxyId"].blocking, true);
   assert.equal(byPath["related.groupIds.1"].code, "GROUP_INACTIVE");
   assert.equal(byPath["related.groupIds.1"].value, "group-off");

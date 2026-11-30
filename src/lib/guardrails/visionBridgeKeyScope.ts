@@ -1,8 +1,8 @@
 /**
  * API-key scope for the Vision Bridge describe path.
  *
- * Chat enforces the caller key's `allowedConnections`, quota pools and model
- * allow/deny lists before any upstream call. The Vision Bridge sends the image
+ * Chat enforces the caller key's `allowedConnections` and model allow/deny lists
+ * before any upstream call, and refuses keys still bound to the removed quota pools. The Vision Bridge sends the image
  * to a vision model it picks itself, through an internal self-loop, so it must
  * apply the same scope: candidates are limited to models the key may use on
  * connections the key may use, and the describe self-loop carries the key id
@@ -14,6 +14,7 @@
  */
 
 import { getApiKeyById, isModelAllowedForKey } from "@/lib/db/apiKeys";
+import { hasRemovedQuotaPoolBinding } from "@/shared/utils/apiKeyPoolBinding";
 import { hasApiKeyModelRestrictions } from "@/shared/utils/resolvedModelAccess";
 import { intersectAllowedConnectionIds } from "@/sse/handlers/chat/connectionConstraints.ts";
 import { hasUsableCredentialsForModel } from "./visionBridgeCredentials";
@@ -46,7 +47,7 @@ function stringList(value: unknown): string[] {
 /**
  * Resolve the Vision Bridge scope for the caller's key metadata
  * (`GuardrailContext.apiKeyInfo`). Returns null when there is no key or the key
- * carries no connection, quota or model restriction.
+ * carries no connection, pool binding or model restriction.
  */
 export async function resolveVisionBridgeKeyScope(
   apiKeyInfo: Record<string, unknown> | null | undefined,
@@ -56,9 +57,9 @@ export async function resolveVisionBridgeKeyScope(
   if (!apiKeyInfo || !apiKeyId) return null;
 
   const allowedConnections = intersectAllowedConnectionIds(apiKeyInfo.allowedConnections, null);
-  const allowedQuotas = stringList(apiKeyInfo.allowedQuotas);
+  const poolBound = hasRemovedQuotaPoolBinding(apiKeyInfo);
   const modelRestricted = hasApiKeyModelRestrictions(apiKeyInfo);
-  if (!allowedConnections && allowedQuotas.length === 0 && !modelRestricted) return null;
+  if (!allowedConnections && !poolBound && !modelRestricted) return null;
 
   const checkCreds = deps.hasUsableCredentials ?? hasUsableCredentialsForModel;
   const isAllowed = deps.isModelAllowed ?? isModelAllowedForKey;
@@ -72,9 +73,8 @@ export async function resolveVisionBridgeKeyScope(
   }
 
   const hasUsableCredentials = async (model: string): Promise<boolean | null> => {
-    // Quota-exclusive keys may only use their pool's quotaShared-* models,
-    // which are never Vision Bridge candidates.
-    if (allowedQuotas.length > 0) return false;
+    // A key still bound to the removed quota pools may use nothing.
+    if (poolBound) return false;
     if (modelRestricted) {
       // Unknown secret → the model policy cannot be proven: fail closed.
       if (!keySecret) return false;
@@ -95,7 +95,7 @@ export async function resolveVisionBridgeKeyScope(
     apiKeyId,
     cacheScope: `${apiKeyId}:${JSON.stringify([
       allowedConnections,
-      allowedQuotas,
+      poolBound,
       apiKeyInfo.modelAccessMode ?? null,
       stringList(apiKeyInfo.allowedModels),
       stringList(apiKeyInfo.blockedModels),

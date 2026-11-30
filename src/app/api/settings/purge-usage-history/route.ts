@@ -53,7 +53,6 @@ export async function POST(request: Request) {
         deletedCompressionEngineBreakdown: result.deletedCompressionEngineBreakdown,
         deletedCompressionRunTelemetry: result.deletedCompressionRunTelemetry,
         deletedRoutingDecisions: result.deletedRoutingDecisions,
-        deletedQuotaConsumption: result.deletedQuotaConsumption,
         errors: result.errors,
       },
       { status: result.errors > 0 ? 500 : 200 }

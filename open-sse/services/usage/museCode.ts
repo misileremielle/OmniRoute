@@ -7,9 +7,7 @@ remaining-quota or balance endpoint. OmniRoute therefore cannot fetch a live
 token/USD balance for Muse Code.
 
 This fetcher:
-- Returns an empty/unknown quota (no used/total figures) — the planRegistry
-  already records `muse-code` with `limit: Number.EPSILON`, so the wizard
-  treats it as "unknown, set manually".
+- Returns an empty/unknown quota (no used/total figures).
 - Surfaces the subscription tier captured at auth time (`subsTierName`,
   `subsTierId`, `isSubsActive`, `hasPaymentMethod`) from `providerSpecificData`
   so the quota page can show *something* meaningful.

@@ -19,7 +19,6 @@ import { register_oauth } from "./oauth.mjs";
 import { register_cloud } from "./cloud.mjs";
 import { register_fallback } from "./fallback.mjs";
 import { register_telemetry } from "./telemetry.mjs";
-import { register_quota } from "./quota.mjs";
 
 export const API_TAGS = [
   "chat",
@@ -42,7 +41,6 @@ export const API_TAGS = [
   "cloud",
   "fallback",
   "telemetry",
-  "quota",
 ];
 
 export function registerApiCommands(program) {
@@ -75,5 +73,4 @@ export function registerApiCommands(program) {
   register_cloud(api);
   register_fallback(api);
   register_telemetry(api);
-  register_quota(api);
 }

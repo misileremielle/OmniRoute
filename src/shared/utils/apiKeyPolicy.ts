@@ -34,8 +34,10 @@ import {
   resolveCanonicalEndpointPath,
   resolveEndpointCategory,
 } from "@/shared/constants/endpointCategories";
-import { resolveQuotaKeyScope } from "@/lib/quota/quotaKey";
-import { isQuotaModelName, parseQuotaModelName } from "@/lib/quota/quotaModelNaming";
+import {
+  hasRemovedQuotaPoolBinding,
+  POOL_BOUND_KEY_MESSAGE,
+} from "@/shared/utils/apiKeyPoolBinding";
 import { buildApiKeyUsageLimitPolicyRejection } from "@/lib/usage/apiKeyUsageLimits";
 import { ALL_COMBOS_ACCESS_RULE } from "@/shared/constants/comboAccess";
 import { hasApiKeyModelRestrictions } from "./resolvedModelAccess";
@@ -275,14 +277,14 @@ async function resolveRequestedComboName(modelStr: string): Promise<string | nul
 }
 
 /**
- * Built-in virtual routes (`auto/*`, `qtSd/*`) dispatch like combos but are not
+ * Built-in virtual routes (`auto/*`) dispatch like combos but are not
  * persisted combo rows, so `resolveRequestedComboName` cannot find them. They
  * must still be matched against the key's combo allow-list; otherwise a key
  * restricted to one named combo could reach every provider through them
  * (GHSA-7j4q-6gx6-pg77).
  */
 function isVirtualComboModel(modelStr: string): boolean {
-  return modelStr.startsWith("auto/") || modelStr.startsWith("qtSd/");
+  return modelStr.startsWith("auto/");
 }
 
 async function isComboAllowedForKey(
@@ -298,44 +300,15 @@ async function isComboAllowedForKey(
   return { allowed, comboName };
 }
 
-function quotaPolicyResponse(message: string, code: string): Response {
-  const body = buildErrorBody(HTTP_STATUS.FORBIDDEN, message, undefined, { code });
+/** 403 for a key still bound to the removed quota pools (apiKeyPoolBinding.ts). */
+function poolBoundKeyResponse(): Response {
+  const body = buildErrorBody(HTTP_STATUS.FORBIDDEN, POOL_BOUND_KEY_MESSAGE, undefined, {
+    code: "QUOTA_POOL_REMOVED",
+  });
   return new Response(JSON.stringify(body), {
     status: HTTP_STATUS.FORBIDDEN,
     headers: { "Content-Type": "application/json" },
   });
-}
-
-async function validateQuotaRoutingTarget(
-  modelStr: string,
-  allowedQuotas: string[]
-): Promise<Response | null> {
-  if (isQuotaModelName(modelStr) && allowedQuotas.length === 0) {
-    return quotaPolicyResponse(
-      `Model "${modelStr}" requires a quota-pool allocation; this API key is not allocated to any quota pool`,
-      "QUOTA_NOT_ALLOCATED"
-    );
-  }
-  if (allowedQuotas.length === 0) return null;
-
-  try {
-    const scope = await resolveQuotaKeyScope(allowedQuotas);
-    const parsed = isQuotaModelName(modelStr) ? parseQuotaModelName(modelStr) : null;
-    const allowed =
-      parsed !== null &&
-      scope.poolSlugs.includes(parsed.groupSlug) &&
-      scope.providers.includes(parsed.provider);
-    if (allowed) return null;
-    return quotaPolicyResponse(
-      isQuotaModelName(modelStr)
-        ? `Model "${modelStr}" is not in this key's quota pools`
-        : "This quota-exclusive API key may only use quotaShared-* models",
-      "QUOTA_ONLY"
-    );
-  } catch (error) {
-    log.error("API_POLICY", "Routing target quota check failed. Request blocked.", { error });
-    return errorResponse(HTTP_STATUS.SERVICE_UNAVAILABLE, "API key quota policy unavailable");
-  }
 }
 
 /**
@@ -423,10 +396,7 @@ export async function validateApiKeyRoutingTarget(
   modelStr: string | null
 ): Promise<Response | null> {
   if (!apiKey || !apiKeyInfo || !modelStr) return null;
-
-  const allowedQuotas = Array.isArray(apiKeyInfo.allowedQuotas) ? apiKeyInfo.allowedQuotas : [];
-  const quotaRejection = await validateQuotaRoutingTarget(modelStr, allowedQuotas);
-  if (quotaRejection || allowedQuotas.length > 0) return quotaRejection;
+  if (hasRemovedQuotaPoolBinding(apiKeyInfo)) return poolBoundKeyResponse();
   return validateStandardRoutingTarget(request, apiKey, apiKeyInfo, modelStr);
 }
 
@@ -439,8 +409,7 @@ export interface ApiKeyPolicyResult {
   rejection: Response | null;
 }
 
-type PolicyValidationStage =
-  "validateEndpointAccess" | "validateQuotaAccess" | "validateModelAccess";
+type PolicyValidationStage = "validateEndpointAccess" | "validateModelAccess";
 
 export interface EnforceApiKeyPolicyOptions {
   /** Test/diagnostic observer; it cannot alter policy outcomes. */
@@ -509,6 +478,7 @@ function validateKeyStatus(context: PolicyContext): Response | null {
   if (apiKeyInfo.expiresAt && Date.now() > new Date(apiKeyInfo.expiresAt).getTime()) {
     return errorResponse(HTTP_STATUS.FORBIDDEN, "This API key has expired");
   }
+  if (hasRemovedQuotaPoolBinding(apiKeyInfo)) return poolBoundKeyResponse();
   return null;
 }
 
@@ -560,37 +530,6 @@ function validateEndpointAccess(context: PolicyContext): Response | null {
     // URL parse failure — fail open, let other checks decide.
   }
   return null;
-}
-
-async function validateQuotaAccess(context: PolicyContext): Promise<Response | null> {
-  const { apiKeyInfo, modelStr } = context;
-  if (!modelStr) return null;
-  const allowedQuotas = Array.isArray(apiKeyInfo.allowedQuotas) ? apiKeyInfo.allowedQuotas : [];
-  if (isQuotaModelName(modelStr) && allowedQuotas.length === 0) {
-    return quotaPolicyResponse(
-      `Model "${modelStr}" requires a quota-pool allocation; this API key is not allocated to any quota pool`,
-      "QUOTA_NOT_ALLOCATED"
-    );
-  }
-  if (!allowedQuotas.length) return null;
-
-  try {
-    const scope = await resolveQuotaKeyScope(allowedQuotas);
-    const parsed = isQuotaModelName(modelStr) ? parseQuotaModelName(modelStr) : null;
-    const allowed =
-      parsed !== null &&
-      scope.poolSlugs.length > 0 &&
-      scope.poolSlugs.includes(parsed.groupSlug) &&
-      scope.providers.includes(parsed.provider);
-    if (allowed) return null;
-    const message = isQuotaModelName(modelStr)
-      ? `Model "${modelStr}" is not in this key's quota pools`
-      : "This quota-exclusive API key may only use quotaShared-* models";
-    return quotaPolicyResponse(message, "QUOTA_ONLY");
-  } catch (error) {
-    log.error("API_POLICY", "Quota scope check failed. Request blocked.", { error });
-    return errorResponse(HTTP_STATUS.SERVICE_UNAVAILABLE, "API key quota policy unavailable");
-  }
 }
 
 /**
@@ -656,7 +595,7 @@ async function resolveBareAutoPolicy(
 
 async function validateModelAccess(context: PolicyContext): Promise<Response | null> {
   const { request, apiKey, apiKeyInfo, modelStr } = context;
-  if (!modelStr || apiKeyInfo.allowedQuotas?.length) return null;
+  if (!modelStr) return null;
   // `auto/*` always denotes the built-in virtual router; bare `auto` is
   // resolved against persisted combos in resolveBareAutoPolicy() below.
   if (modelStr !== "auto" && isAutoComboDeniedForKey(apiKeyInfo, modelStr)) {
@@ -1001,7 +940,7 @@ function unresolvedScopedKeyRejection(selfLoopScope: SelfLoopScope): Response | 
 }
 
 /**
- * Endpoint, quota and model access checks, in this fixed order. The first rejection wins.
+ * Endpoint and model access checks, in this fixed order. The first rejection wins.
  */
 async function runAccessValidators(
   context: PolicyContext,
@@ -1009,7 +948,6 @@ async function runAccessValidators(
 ): Promise<Response | null> {
   const stages: Array<[PolicyValidationStage, () => Response | null | Promise<Response | null>]> = [
     ["validateEndpointAccess", () => validateEndpointAccess(context)],
-    ["validateQuotaAccess", () => validateQuotaAccess(context)],
     ["validateModelAccess", () => validateModelAccess(context)],
   ];
   for (const [stage, validate] of stages) {
@@ -1025,10 +963,8 @@ async function runAccessValidators(
  * (schedule, budget, limits): re-check authorization only, so the key's
  * allowances are not charged twice.
  */
-async function validateSelfLoopScopedAccess(
-  context: Parameters<typeof validateQuotaAccess>[0]
-): Promise<Response | null> {
-  return (await validateQuotaAccess(context)) ?? (await validateModelAccess(context));
+async function validateSelfLoopScopedAccess(context: PolicyContext): Promise<Response | null> {
+  return validateModelAccess(context);
 }
 
 export async function enforceApiKeyPolicy(

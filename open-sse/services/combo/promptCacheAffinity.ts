@@ -301,10 +301,10 @@ export function expandPromptCacheAffinityTargetsFromConnections(
  * strategies: their first target is a meaningful choice (explicit priority
  * order, first-available slot, last-known-good pin) that a rendezvous-hash
  * reorder must not silently override, even though affinity is still free to
- * pick among the remaining/fallback targets. `quota-share` and `weighted`
- * were already protected before this fix; session stickiness and an explicit
+ * pick among the remaining/fallback targets. `weighted` (and the since-removed
+ * `quota-share`) were already protected before this fix; session stickiness and an explicit
  * auto-router pin remain independently protected via their own flags. The protected set
- * (auto / quota-share / quota-weighted / weighted / priority / fill-first / lkgp) is the
+ * (auto / quota-weighted / weighted / priority / fill-first / lkgp) is the
  * `protectsFirstTargetFromAffinity` trait in the strategy registry.
  */
 export function shouldProtectOriginalFirst(

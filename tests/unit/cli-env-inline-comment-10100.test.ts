@@ -38,12 +38,10 @@ test("plain values are unchanged", () => {
   assert.equal(parseEnvValue(""), "");
 });
 
-test(".env.example no longer annotates QUOTA_STORE_DRIVER inline", () => {
+test(".env.example has no inline comment on an unquoted value", () => {
   const example = fs.readFileSync(path.resolve(".env.example"), "utf8");
-  const line = example.split("\n").find((l) => l.startsWith("QUOTA_STORE_DRIVER="));
-  assert.ok(line, "QUOTA_STORE_DRIVER should still be documented");
-  assert.equal(line, "QUOTA_STORE_DRIVER=sqlite");
-  // Guard the whole file against reintroducing the pattern on unquoted values.
+  // QUOTA_STORE_DRIVER (the original #10100 line) left with Quota share. Guard the
+  // whole file against reintroducing the pattern on unquoted values.
   const offenders = example
     .split("\n")
     .filter((l) => /^[A-Z0-9_]+=[^"'#\n]*\s#/.test(l))

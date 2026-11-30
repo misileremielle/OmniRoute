@@ -48,7 +48,6 @@ export const HIDEABLE_SIDEBAR_ITEM_IDS = [
   "resilience-cooldowns",
   // Costs section
   "costs-pricing",
-  "costs-quota-share",
   // Dev Tools
   "search-tools",
   // Configuration

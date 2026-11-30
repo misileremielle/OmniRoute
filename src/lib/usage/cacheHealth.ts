@@ -293,7 +293,7 @@ export function buildCacheHealthResponse(opts: {
   const summary = summarizeCacheHealth(
     rows.slice(0, MAX_ROWS).map((r) => ({
       // requested_model carries the alias the caller actually asked for
-      // (e.g. a quota-share `qtSd/...` id); model is what the upstream saw.
+      // (e.g. a combo name); model is what the upstream saw.
       // The alias is the useful grouping key for an operator.
       model: r.requested_model || r.model || "unknown",
       cacheRead: r.tokens_cache_read,

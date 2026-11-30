@@ -30,6 +30,7 @@ import CombosTab, { type ComboOption } from "./tabs/CombosTab";
 import ConnectionsTab from "./tabs/ConnectionsTab";
 import LimitsTab from "./tabs/LimitsTab";
 import BehaviourTab from "./tabs/BehaviourTab";
+import PoolBindingBanner from "./PoolBindingBanner";
 
 const TABS: Array<{ id: AccessEditorTab; icon: string; labelKey: string }> = [
   { id: "general", icon: "tune", labelKey: "tabGeneral" },
@@ -105,6 +106,7 @@ function useAccessFormContext({
     switchTab,
     handleTabKeyDown,
     isSubmitting,
+    setIsSubmitting,
     handleSave,
     permissionModels,
     filteredModelsByProvider,
@@ -585,6 +587,12 @@ function ApiKeyAccessEditorForm(props: ApiKeyAccessEditorFormProps) {
   return (
     <div className="flex flex-col gap-6">
       <AccessHeader context={context} />
+      <PoolBindingBanner
+        apiKey={props.apiKey}
+        setApiKey={props.setApiKey}
+        formBusy={context.form.isDirty || context.isSubmitting}
+        setFormLocked={context.setIsSubmitting}
+      />
       <Tabs
         variant="underline"
         value={context.activeTab}

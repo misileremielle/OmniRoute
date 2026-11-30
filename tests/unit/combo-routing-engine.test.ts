@@ -1413,7 +1413,7 @@ test("#11408 guard: no-executable-targets early exit still records the combo fai
   });
 
   assert.equal(result.status, 404);
-  // The quota-share slot release must not replace the #5923 silent-stop
+  // The in-flight slot release must not replace the #5923 silent-stop
   // bookkeeping: the consecutive-failure counter must still advance so the
   // session pin auto-clears after COMBO_FAILURE_THRESHOLD no-target failures.
   assert.equal(

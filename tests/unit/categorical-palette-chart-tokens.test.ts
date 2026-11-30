@@ -137,7 +137,8 @@ test("strategy palette covers every public routing strategy, in ROUTING_STRATEGY
     assert.equal(slot?.token, token, strategy);
     assert.equal(strategyColorVar(strategy), `var(--color-chart-${token})`);
   }
-  assert.ok(strategySlot("quota-share"), "internal strategies are coloured too");
+  // The removed internal quota-share strategy has no slot and falls back to the neutral colour.
+  assert.equal(strategySlot("quota-share"), null);
 });
 
 test("strategy badges: -subtle tint + token border + the same token's -ink, never a raw hue", () => {

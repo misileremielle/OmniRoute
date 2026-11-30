@@ -6,13 +6,14 @@ export interface ReferenceCatalog {
   connectionIds?: ReadonlySet<string>;
   comboNames?: ReadonlySet<string>;
   comboIds?: ReadonlySet<string>;
-  quotaPoolIds?: ReadonlySet<string>;
   proxyIds?: ReadonlySet<string>;
   groupIds?: ReadonlySet<string>;
   inactiveGroupIds?: ReadonlySet<string>;
 }
 
 type AnchoredIssue = TemplateReferenceIssue & { rowId?: string };
+
+const NO_QUOTA_POOLS: ReadonlySet<string> = new Set();
 type RowCollection = "reasoningRules" | "autoCandidateOverrides";
 
 function compoundTarget(path: string) {
@@ -122,7 +123,8 @@ function knownValues(issue: TemplateReferenceIssue, catalog?: ReferenceCatalog) 
   const sets: Record<string, ReadonlySet<string> | undefined> = {
     PROXY_NOT_FOUND: catalog?.proxyIds,
     GROUP_NOT_FOUND: catalog?.groupIds,
-    QUOTA_POOL_NOT_FOUND: catalog?.quotaPoolIds,
+    // Quota share was removed: no pool id resolves.
+    QUOTA_POOL_REMOVED: NO_QUOTA_POOLS,
     CONNECTION_NOT_FOUND: catalog?.connectionIds,
     REASONING_CONNECTION_NOT_FOUND: catalog?.connectionIds,
     COMBO_NOT_FOUND: catalog?.comboNames,
@@ -204,13 +206,18 @@ function narrowingReferenceIssues(state: PolicyEditorFormState, catalog?: Refere
       false,
       isLiteralKeyTemplateComboReference
     ),
-    ...missingReferences(
-      state.allowedQuotas,
-      catalog?.quotaPoolIds,
-      "key.allowedQuotas",
-      "QUOTA_POOL_NOT_FOUND"
-    ),
   ];
+}
+
+/** Quota share was removed: every pool binding blocks until it is removed. */
+function removedQuotaPoolIssues(state: PolicyEditorFormState): TemplateReferenceIssue[] {
+  return missingReferences(
+    state.allowedQuotas,
+    NO_QUOTA_POOLS,
+    "key.allowedQuotas",
+    "QUOTA_POOL_REMOVED",
+    true
+  );
 }
 
 function bindingReferenceIssues(state: PolicyEditorFormState, catalog?: ReferenceCatalog) {
@@ -253,13 +260,12 @@ export function resolveActiveReferenceIssues(
       .filter((issue) => serverIssuePresent(state, issue, catalog))
       .map((issue) => refreshIssuePath(state, issue)),
     ...narrowingReferenceIssues(state, catalog),
+    ...removedQuotaPoolIssues(state),
     ...bindingReferenceIssues(state, catalog),
   ];
   const unique = new Map<string, TemplateReferenceIssue>();
   for (const issue of issues) {
-    const nonblocking = ["CONNECTION_NOT_FOUND", "QUOTA_POOL_NOT_FOUND", "GROUP_INACTIVE"].includes(
-      issue.code
-    );
+    const nonblocking = ["CONNECTION_NOT_FOUND", "GROUP_INACTIVE"].includes(issue.code);
     unique.set(referenceIssueKey(issue), nonblocking ? { ...issue, blocking: false } : issue);
   }
   return [...unique.values()];
@@ -301,13 +307,6 @@ export function removeReferenceTarget(
   }
 
   return state;
-}
-
-export function removesLastQuotaRestriction(
-  previous: PolicyEditorFormState,
-  next: PolicyEditorFormState
-): boolean {
-  return previous.allowedQuotas.length > 0 && next.allowedQuotas.length === 0;
 }
 
 /** Display current indices without changing the snapshot identity used for removal. */

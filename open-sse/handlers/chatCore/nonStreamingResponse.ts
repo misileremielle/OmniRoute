@@ -53,7 +53,6 @@ import { buildPostCallGuardrailContext } from "../chatCore/postCallGuardrailCont
 import { buildNonStreamingResponseHeaders } from "../chatCore/nonStreamingResponseHeaders.ts";
 import { maybeWrapForcedNonStreamingResponsesJson } from "../chatCore/responsesJsonToSse.ts";
 import { runProviderExecutionPipeline } from "../chatCore/providerExecutionPipeline.ts";
-import { admitQuotaShareRotation } from "../chatCore/quotaSharePreHook.ts";
 import {
   createRequestFamilyFallback,
   modelAfterFamilyFallback,
@@ -173,7 +172,6 @@ export async function runNonStreamingResponse(deps: NonStreamingDeps) {
     sanitizeErrorMessage,
     sanitizeUpstreamDetails,
     saveIdempotency,
-    scheduleQuotaShareConsumption,
     semanticCacheEnabled,
     sessionAffinityKey,
     shouldIsolateProbeFailures,
@@ -273,13 +271,6 @@ export async function runNonStreamingResponse(deps: NonStreamingDeps) {
           getProviderCredentials,
           getProviderCredentialsWithQuotaPreflight,
           allowedConnections: deps.allowedConnections ?? null,
-          admitRotation: (nextConnectionId) =>
-            admitQuotaShareRotation({
-              apiKeyInfo,
-              connectionId: nextConnectionId,
-              provider,
-              model,
-            }),
         },
         wire: {
           body: translatedBody as Record<string, unknown>,
@@ -1034,18 +1025,6 @@ export async function runNonStreamingResponse(deps: NonStreamingDeps) {
       true,
       unpricedBudgetCost
     );
-
-    // === Quota Share POST-hook (B/F7) — fire-and-forget, fail-open ===
-    await scheduleQuotaShareConsumption({
-      apiKeyId: apiKeyInfo?.id,
-      connectionId: credentials?.connectionId,
-      provider,
-      model,
-      usage,
-      estimatedCost,
-      log,
-    });
-    // === /Quota Share POST-hook ===
 
     finalizePendingScope(pendingScope, {
       providerResponse: responseBody,

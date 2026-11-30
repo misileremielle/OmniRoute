@@ -2,10 +2,9 @@
  * catalogResponse.ts — the tail of the /v1/models build: the post-filter chain and
  * the response envelope.
  *
- * Extracted from catalog.ts so the full catalog build and the quota-exclusive
- * short-circuit share one implementation. Two paths emitting the same envelope by
- * copy would drift; the quota path in particular silently lost the discovery
- * mirrors the first time it was written as a duplicate.
+ * Extracted from catalog.ts so the full catalog build and its early exits (such as
+ * the empty catalog for a key bound to the removed quota pools) share one
+ * implementation. Two paths emitting the same envelope by copy would drift.
  */
 
 import {
@@ -33,6 +32,7 @@ import {
 import { buildFunctionalGatewayPredicate } from "./functionalGatewayPredicate";
 import { getPassthroughProviders, REGISTRY } from "@omniroute/open-sse/config/providerRegistry";
 import { hasEligibleConnectionForModel } from "@/domain/connectionModelRules";
+import { hasRemovedQuotaPoolBinding } from "@/shared/utils/apiKeyPoolBinding";
 import { getActiveSyncedCatalog } from "@/lib/db/models/activeSyncedCatalog";
 import { getCustomModels } from "@/lib/db/models";
 import { isProviderBlockedByIdOrAlias } from "@/shared/utils/noAuthProviders";
@@ -70,7 +70,9 @@ async function resolveCatalogVariantAuthorizer(
 
   const { getApiKeyMetadata, isModelAllowedForKey } = await import("@/lib/db/apiKeys");
   const keyMeta = await getApiKeyMetadata(apiKey);
-  if (!keyMeta || keyMeta.id === "env-key" || keyMeta.allowedQuotas?.length) return null;
+  if (!keyMeta || keyMeta.id === "env-key") return null;
+  // A key bound to the removed quota pools may see nothing.
+  if (hasRemovedQuotaPoolBinding(keyMeta)) return () => false;
 
   const hasModelRestrictions =
     keyMeta.modelAccessMode === "restricted" ||
@@ -197,9 +199,7 @@ function appendCcMirrorsWhenEnabled(
  * Post-filter chain applied AFTER the API-key filter, so variants and mirrors are
  * only derived from models the caller may actually see.
  *
- * Shared by the full build and by the quota-exclusive short-circuit: the quota path
- * returns early, but it still owes the caller these steps — the discovery mirrors in
- * particular are what let Claude Code see a quota pool's models at all.
+ * Shared by the full build and by its early exits.
  */
 export async function applyCatalogPostFilters(
   request: Request,
@@ -402,10 +402,9 @@ export async function filterUnauthorizedFunctionalGatewayMirrors(
 /**
  * Enrich the selected models and serialise the catalog response.
  *
- * Shared by the full build and by the quota-exclusive short-circuit so both emit a
- * byte-identical envelope. `getContextFallback` supplies the registry default
- * context length for non-combo entries; the quota path passes a no-op because its
- * entries are all `owned_by: "combo"`, which skips enrichment entirely.
+ * Shared by the full build and by its early exits so both emit a byte-identical
+ * envelope. `getContextFallback` supplies the registry default context length for
+ * non-combo entries; an early exit with no entries passes a no-op.
  */
 export async function finalizeCatalogResponse(
   request: Request,
@@ -418,7 +417,9 @@ export async function finalizeCatalogResponse(
   if (apiKey) {
     const { getApiKeyMetadata, isModelAllowedForKey } = await import("@/lib/db/apiKeys");
     const keyMeta = await getApiKeyMetadata(apiKey);
-    if (keyMeta && keyMeta.id !== "env-key" && !keyMeta.allowedQuotas?.length) {
+    if (keyMeta && hasRemovedQuotaPoolBinding(keyMeta)) {
+      finalModels = [];
+    } else if (keyMeta && keyMeta.id !== "env-key") {
       finalModels = await filterUnauthorizedFunctionalGatewayMirrors(
         finalModels,
         apiKey,

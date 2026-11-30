@@ -1,10 +1,11 @@
 /**
- * comboCooldownRetry.ts — pure decision helper for the quota-share combo
- * cooldown-aware retry (Variante A).
+ * comboCooldownRetry.ts — pure decision helper for the combo cooldown-aware
+ * retry (Variante A). It began with the since-removed quota-share combos and now
+ * applies to every combo strategy.
  *
  * Problem it solves
  * -----------------
- * In a single-connection quota-share combo (`qtSd/…`), when the upstream
+ * In a single-connection combo, when the upstream
  * returns a SHORT transient 429 (reset in a few seconds), the combo loop
  * treats the only target as locked-by-resilience, skips it, and crystallizes a
  * 429 `model_cooldown` to the client immediately — even though waiting a couple
@@ -112,7 +113,7 @@ export function isTransientComboCooldownReason(reason: unknown): boolean {
 }
 
 /**
- * Decide whether a quota-share combo should wait for a short cooldown and
+ * Decide whether a combo should wait for a short cooldown and
  * re-dispatch. Pure — no I/O, no clock. All inputs are explicit.
  *
  * Returns wait=true only when ALL hold:
@@ -196,7 +197,7 @@ export const COMBO_COOLDOWN_WAIT_MARGIN_MS = 50;
 
 /**
  * Resolve, from the combo targets and the crystallized retry-after, whether the
- * quota-share combo should wait and re-dispatch. Picks the locked target with
+ * combo should wait and re-dispatch. Picks the locked target with
  * the SMALLEST positive remaining cooldown (the soonest to recover) and uses its
  * reason. The wait must last long enough to actually clear that lock, so it is
  * `max(lock remainingMs, upstream retry-after hint) + margin` — the lock's own

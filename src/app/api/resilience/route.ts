@@ -156,7 +156,6 @@ export async function GET() {
         maxRetryWaitSec: resilience.waitForCooldown.maxRetryWaitSec,
       },
       comboCooldownWait: resilience.comboCooldownWait,
-      quotaShareConcurrencyLimit: resilience.quotaShareConcurrencyLimit,
       streamStallCooldown: resilience.streamStallCooldown,
       p2cLatency: resilience.p2cLatency,
       streamRecovery: resilience.streamRecovery,
@@ -251,12 +250,6 @@ export async function PATCH(request) {
               body.comboCooldownWait as ResilienceSettingsPatch["comboCooldownWait"],
           }
         : {}),
-      ...(body.quotaShareConcurrencyLimit
-        ? {
-            quotaShareConcurrencyLimit:
-              body.quotaShareConcurrencyLimit as ResilienceSettingsPatch["quotaShareConcurrencyLimit"],
-          }
-        : {}),
       ...(body.streamStallCooldown
         ? {
             streamStallCooldown:
@@ -337,7 +330,6 @@ export async function PATCH(request) {
         maxRetryWaitSec: nextResilience.waitForCooldown.maxRetryWaitSec,
       },
       comboCooldownWait: nextResilience.comboCooldownWait,
-      quotaShareConcurrencyLimit: nextResilience.quotaShareConcurrencyLimit,
       streamStallCooldown: nextResilience.streamStallCooldown,
       p2cLatency: nextResilience.p2cLatency,
       streamRecovery: nextResilience.streamRecovery,

@@ -1,8 +1,8 @@
 /**
- * TDD — shouldWaitForComboCooldown (pure decision helper for the quota-share
- * combo cooldown-aware retry, Variante A).
+ * TDD — shouldWaitForComboCooldown (pure decision helper for the combo
+ * cooldown-aware retry, Variante A).
  *
- * The helper decides whether a quota-share (qtSd/) combo that would otherwise
+ * The helper decides whether a combo that would otherwise
  * crystallize a 429 `model_cooldown` should instead WAIT for a short transient
  * cooldown and re-dispatch. It is pure (no I/O, no clock) so every branch is
  * exhaustively covered here:

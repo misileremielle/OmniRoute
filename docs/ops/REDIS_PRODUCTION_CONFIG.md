@@ -9,35 +9,32 @@ lastUpdated: 2026-11-05
 ## Overview
 
 Redis is an **optional, soft dependency** in OmniRoute — the application degrades gracefully (in-memory
-fallbacks) when Redis is unavailable. In production, tuning Redis reduces latency for four distinct
+fallbacks) when Redis is unavailable. In production, tuning Redis reduces latency for three distinct
 workloads:
 
 | Workload               | Driver                        | Client Factory                                | Key Pattern                                  |
 | ---------------------- | ----------------------------- | --------------------------------------------- | -------------------------------------------- |
 | Rate limiting          | `rateLimiter.ts`              | `getRedisClient()` — lazy `ioredis` singleton | `<prefix>rl:*` Lua‑atomic rate limit windows |
 | Auth cache             | `apiKeys.ts`                  | Reuses `rateLimiter`'s client                 | `<prefix>auth:api_key:<sha256>` with TTL     |
-| Quota store            | `redisQuotaStore.ts`          | Separate `getRedisClient(url)` singleton      | `<prefix>quota:*` configurable per-instance  |
 | Warmup circuit breaker | `redisCircuitBreakerStore.ts` | Separate client in `circuitBreakerFactory.ts` | `<prefix>warmup:cb:<connectionId>`           |
 
-All four workloads share one namespace prefix so OmniRoute can co-exist with other apps on a
+All three workloads share one namespace prefix so OmniRoute can co-exist with other apps on a
 single Redis instance (e.g. `127.0.0.1:6379`). See [Key Namespacing](#key-namespacing).
 
 ---
 
 ## Current Configuration (Code Defaults)
 
-| Setting                         | Value                                              | Where                                                                                 |
-| ------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `REDIS_URL` env var             | `redis://redis:6379` (compose), optional           | `rateLimiter.ts:5`, `.env.example`                                                    |
-| `REDIS_KEY_PREFIX` env var      | `omniroute:` (default)                             | `rateLimiter.ts`, `redisQuotaStore.ts`, `redisCircuitBreakerStore.ts`, `.env.example` |
-| `QUOTA_STORE_REDIS_URL` env var | separate, can differ from `REDIS_URL`              | `quota/storeFactory.ts`                                                               |
-| `QUOTA_STORE_DRIVER`            | `"sqlite"` (default), `"redis"` optional           | `quota/storeFactory.ts`                                                               |
-| ioredis `maxRetriesPerRequest`  | `3`                                                | `rateLimiter.ts` client creation                                                      |
-| `enableReadyCheck`              | not set (ioredis default: `true`)                  | —                                                                                     |
-| `lazyConnect`                   | not set (ioredis default: `false`)                 | —                                                                                     |
-| `retryStrategy`                 | not set (ioredis default: 200ms base, exponential) | —                                                                                     |
-| TLS / password / DB index       | **not configured**                                 | —                                                                                     |
-| Sentinel / Cluster              | **not configured** — standalone single-node only   | —                                                                                     |
+| Setting                        | Value                                              | Where                                                           |
+| ------------------------------ | -------------------------------------------------- | --------------------------------------------------------------- |
+| `REDIS_URL` env var            | `redis://redis:6379` (compose), optional           | `rateLimiter.ts:5`, `.env.example`                              |
+| `REDIS_KEY_PREFIX` env var     | `omniroute:` (default)                             | `rateLimiter.ts`, `redisCircuitBreakerStore.ts`, `.env.example` |
+| ioredis `maxRetriesPerRequest` | `3`                                                | `rateLimiter.ts` client creation                                |
+| `enableReadyCheck`             | not set (ioredis default: `true`)                  | —                                                               |
+| `lazyConnect`                  | not set (ioredis default: `false`)                 | —                                                               |
+| `retryStrategy`                | not set (ioredis default: 200ms base, exponential) | —                                                               |
+| TLS / password / DB index      | **not configured**                                 | —                                                               |
+| Sentinel / Cluster             | **not configured** — standalone single-node only   | —                                                               |
 
 ---
 
@@ -50,14 +47,13 @@ using the same Redis (this instance runs Redis on `127.0.0.1:6379` alongside oth
 Set `REDIS_KEY_PREFIX` to a non-empty string to prefix **every** OmniRoute key:
 
 ```bash
-# .env — all OmniRoute keys become omniroute:rl:*, omniroute:auth:*, omniroute:quota:*, omniroute:warmup:cb:*
+# .env — all OmniRoute keys become omniroute:rl:*, omniroute:auth:*, omniroute:warmup:cb:*
 REDIS_KEY_PREFIX=omniroute:
 ```
 
 - **Default:** `omniroute:` (applied when `REDIS_KEY_PREFIX` is unset or blank).
 - **Applied to:** rate limiter + auth cache (shared `ioredis` client via `keyPrefix`) and the
-  quota store (`KEY_PREFIX = "${REDIS_KEY_PREFIX}quota"`) and the warmup circuit breaker
-  (`KEY_PREFIX = "${REDIS_KEY_PREFIX}warmup:cb:"`).
+  warmup circuit breaker (`KEY_PREFIX = "${REDIS_KEY_PREFIX}warmup:cb:"`).
 - **Changing the prefix** when keys already exist in Redis orphans the old keys (they expire
   via TTL / LRU). Safe to change; no migration needed. The one exception is a warmup
   circuit-breaker key for a connection marked forbidden: it is persisted without a TTL, so
@@ -159,9 +155,11 @@ authoritative key space. Multiple Redis instances behind replicas would lose ato
 and double the budget. Use a single Redis (or Redis Sentinel cluster with failover) for
 all application replicas.
 
-**Connection count:** Each application replica opens **2 TCP connections** to Redis
-(rate limiter client + quota store client). At 10 replicas → 20 connections, well
-within a default Redis instance's 10k connection ceiling.
+**Connection count:** Each application replica opens one shared client (rate limiter and
+auth cache), plus one each for the warmup circuit breaker
+(`circuitBreakerFactory.ts`) and the semantic-cache vector store (`redisVectorStore.ts`)
+when those use Redis. At 10 replicas that is at most 30 connections, well within a
+default Redis instance's 10k connection ceiling.
 
 ### 5. Monitoring
 
@@ -198,10 +196,9 @@ The rate limiter (including a second process sharing the counters), auth cache, 
 warmup circuit breaker, semantic cache store, and a `/v1/chat/completions` request through
 the chat handler passed 18 of the 19 checks that pass on Redis 8.10.3. The one that differs:
 `INCRBYFLOAT` stores `0.1 + 0.2` as `0.30000000000000004` where Redis stores `0.3`
-([kividbio/kividb#387](https://github.com/kividbio/kividb/issues/387)). The quota store parses
-both with `parseFloat`, but the two numbers differ in the last digits, so a comparison that
-falls exactly on a quota boundary can come out differently. The session-affinity store was
-not part of that run.
+([kividbio/kividb#387](https://github.com/kividbio/kividb/issues/387)). Only the quota
+store used `INCRBYFLOAT`, and the fork has since removed it with Quota share, so the
+difference no longer affects OmniRoute. The session-affinity store was not part of that run.
 ([setup](https://github.com/kividbio/kividb/blob/master/docs/integrations/omniroute.md),
 [results](https://github.com/kividbio/kividb/tree/master/benchmarks/omniroute-compat))
 
@@ -214,25 +211,20 @@ flowchart LR
     subgraph App["App Replica"]
         RL[rateLimiter.ts]
         AK[apiKeys.ts]
-        QS[redisQuotaStore.ts]
     end
     RL -- "REDIS_URL" --> R1[(Redis\nshared)]
     AK -- "reuses RL's client" --> R1
-    QS -- "QUOTA_STORE_REDIS_URL" --> R2[(Redis\nquota store)]
-    R1 --> R2 -- "can be same instance" --> R1
 ```
 
 ---
 
 ## References
 
-| File                               | Purpose                                                         |
-| ---------------------------------- | --------------------------------------------------------------- |
-| `src/shared/utils/rateLimiter.ts`  | Primary Redis client, Lua rate-limit script, in-memory fallback |
-| `src/lib/db/apiKeys.ts`            | Auth cache — Redis→SQLite fallback                              |
-| `src/lib/quota/redisQuotaStore.ts` | Separate Redis client for optional quota store                  |
-| `src/lib/quota/storeFactory.ts`    | Switches between `sqlite` and `redis` quota drivers             |
-| `docker-compose.prod.yml`          | Prod Redis container (image `redis:8.6.2-alpine`)               |
-| `.env.example`                     | Redis env vars documentation                                    |
-| `src/app/api/local/redis/`         | API routes for dev container orchestration                      |
-| `bin/cli/commands/redis.mjs`       | CLI commands for dev container orchestration                    |
+| File                              | Purpose                                                         |
+| --------------------------------- | --------------------------------------------------------------- |
+| `src/shared/utils/rateLimiter.ts` | Primary Redis client, Lua rate-limit script, in-memory fallback |
+| `src/lib/db/apiKeys.ts`           | Auth cache — Redis→SQLite fallback                              |
+| `docker-compose.prod.yml`         | Prod Redis container (image `redis:8.6.2-alpine`)               |
+| `.env.example`                    | Redis env vars documentation                                    |
+| `src/app/api/local/redis/`        | API routes for dev container orchestration                      |
+| `bin/cli/commands/redis.mjs`      | CLI commands for dev container orchestration                    |

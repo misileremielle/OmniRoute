@@ -35,8 +35,8 @@ export default function KeyPolicyLimitsTab() {
       {/* Related: Scoped Token Limits */}
       <TokenLimits />
 
-      {/* Allowed Quota Pools */}
-      <QuotaPoolRestrictions />
+      {/* Binding to the removed quota pools (blocks until removed) */}
+      <RemovedQuotaPoolBinding />
     </div>
   );
 }
@@ -311,71 +311,30 @@ function RateLimitWindows() {
   );
 }
 
-function QuotaPoolChoices() {
-  const { formState, updateState, allQuotaPools } = useKeyPolicyEditor();
+/**
+ * Quota share was removed. A policy that still lists pool ids would create a key
+ * that is refused on every request, so it blocks saving until the ids are removed.
+ */
+function RemovedQuotaPoolBinding() {
+  const { t, formState, updateState } = useKeyPolicyEditor();
+  if (formState.allowedQuotas.length === 0) return null;
   return (
-    <div className="flex flex-wrap gap-1.5 pt-1">
-      {allQuotaPools.map((pool) => {
-        const selected = formState.allowedQuotas.includes(pool.id);
-        return (
-          <Button
-            key={pool.id}
-            type="button"
-            size="sm"
-            variant={selected ? "primary" : "outline"}
-            aria-pressed={selected}
-            onClick={() =>
-              updateState((p) => ({
-                ...p,
-                allowedQuotas: selected
-                  ? p.allowedQuotas.filter((id) => id !== pool.id)
-                  : [...p.allowedQuotas, pool.id],
-              }))
-            }
-            className="text-xs font-mono"
-          >
-            {pool.name || pool.id}
-          </Button>
-        );
-      })}
-    </div>
-  );
-}
-
-function QuotaPoolRestrictions() {
-  const { t, formState, updateState, allQuotaPools } = useKeyPolicyEditor();
-  return (
-    <div className="flex flex-col gap-2 p-3.5 rounded-lg border border-border bg-surface/40">
-      <p className="text-sm font-medium text-text-main">{t("templateAllowedQuotaPools")}</p>
-      <p className="text-xs text-text-muted">{t("templateAllowedQuotaPoolsDesc")}</p>
-      {allQuotaPools.length > 0 && <QuotaPoolChoices />}
-      {formState.allowedQuotas.length > 0 && (
-        <div className="flex flex-wrap gap-1 pt-1">
-          {formState.allowedQuotas.map((poolId) => (
-            <span
-              key={poolId}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface border border-border text-xs font-mono"
-            >
-              {poolId}
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="h-4 w-4 p-0 text-text-muted hover:text-error"
-                onClick={() =>
-                  updateState((p) => ({
-                    ...p,
-                    allowedQuotas: p.allowedQuotas.filter((id) => id !== poolId),
-                  }))
-                }
-                aria-label={t("removeSelection", { name: poolId })}
-              >
-                <Icon name="close" size={12} />
-              </Button>
-            </span>
-          ))}
-        </div>
-      )}
+    <div className="flex flex-col gap-2 p-3.5 rounded-lg border border-error/30 bg-error/10">
+      <p className="flex items-center gap-1.5 text-sm font-medium text-text-main">
+        <Icon name="block" size={16} className="text-error" />
+        {t("poolBindingBlocked")}
+      </p>
+      <p className="text-xs text-text-muted">{t("templatePoolBindingDesc")}</p>
+      <div>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => updateState((p) => ({ ...p, allowedQuotas: [] }))}
+        >
+          {t("poolBindingClear")}
+        </Button>
+      </div>
     </div>
   );
 }

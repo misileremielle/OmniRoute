@@ -6,7 +6,7 @@
  * (see docs/reference/PROVIDER_REFERENCE.md `nvidia` note), so most 429 storms
  * come from parallel bursts against one connection rather than sustained total
  * volume. This reuses the generic `rateLimitSemaphore` FIFO queue (already used
- * by combo round-robin/quota-share dispatch) to serialize concurrent requests
+ * by combo round-robin dispatch) to serialize concurrent requests
  * per `nvidia:<connectionId>` — excess requests wait in the queue instead of
  * firing doomed parallel calls.
  *

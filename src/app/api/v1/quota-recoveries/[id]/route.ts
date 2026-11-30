@@ -1,4 +1,4 @@
-import { getApiKeyMetadata } from "@/lib/db/apiKeys";
+import { getApiKeyMetadata, isRemovedQuotaPoolBoundKey } from "@/lib/db/apiKeys";
 import {
   cancelQuotaRecoveryTicket,
   getQuotaRecoveryTicket,
@@ -6,16 +6,34 @@ import {
 } from "@/lib/db/quotaRecoveryTickets";
 import { extractApiKey, isValidApiKey } from "@/sse/services/auth";
 import { CORS_HEADERS } from "@/shared/utils/cors";
+import { POOL_BOUND_KEY_MESSAGE } from "@/shared/utils/apiKeyPoolBinding";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
-async function principal(request: Request): Promise<string | null> {
+type Principal = { apiKeyId: string } | { rejection: Response };
+
+async function principal(request: Request): Promise<Principal> {
+  const unauthorized = { rejection: json({ error: "Unauthorized" }, 401) };
   const apiKey = extractApiKey(request);
-  if (!apiKey || !(await isValidApiKey(apiKey))) return null;
+  if (!apiKey) return unauthorized;
+  if (!(await isValidApiKey(apiKey))) {
+    // A key bound to the removed quota pools gets the actionable refusal.
+    if (await isRemovedQuotaPoolBoundKey(apiKey)) {
+      return {
+        rejection: json(
+          { error: { message: POOL_BOUND_KEY_MESSAGE, code: "QUOTA_POOL_REMOVED" } },
+          403
+        ),
+      };
+    }
+    return unauthorized;
+  }
   const metadata = await getApiKeyMetadata(apiKey);
-  if (!metadata?.id || metadata.isActive === false || metadata.isBanned === true) return null;
-  if (metadata.expiresAt && Date.now() > Date.parse(metadata.expiresAt)) return null;
-  return metadata.id;
+  if (!metadata?.id || metadata.isActive === false || metadata.isBanned === true) {
+    return unauthorized;
+  }
+  if (metadata.expiresAt && Date.now() > Date.parse(metadata.expiresAt)) return unauthorized;
+  return { apiKeyId: metadata.id };
 }
 
 function json(data: unknown, status: number): Response {
@@ -30,8 +48,9 @@ export async function OPTIONS(): Promise<Response> {
 }
 
 export async function GET(request: Request, context: RouteContext): Promise<Response> {
-  const apiKeyId = await principal(request);
-  if (!apiKeyId) return json({ error: "Unauthorized" }, 401);
+  const caller = await principal(request);
+  if ("rejection" in caller) return caller.rejection;
+  const { apiKeyId } = caller;
   const { id } = await context.params;
   const ticket = getQuotaRecoveryTicket(id, apiKeyId);
   if (!ticket) return json({ error: "Recovery ticket not found" }, 404);
@@ -54,8 +73,9 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
 }
 
 export async function DELETE(request: Request, context: RouteContext): Promise<Response> {
-  const apiKeyId = await principal(request);
-  if (!apiKeyId) return json({ error: "Unauthorized" }, 401);
+  const caller = await principal(request);
+  if ("rejection" in caller) return caller.rejection;
+  const { apiKeyId } = caller;
   const { id } = await context.params;
   if (!getQuotaRecoveryTicket(id, apiKeyId))
     return json({ error: "Recovery ticket not found" }, 404);

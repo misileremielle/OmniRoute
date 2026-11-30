@@ -368,12 +368,6 @@ const REQUEST_SCOPED_UPSTREAM_ERROR_CODES: Record<string, true> = {
   // connection health signal and must never feed lockout/cooldown/disable.
   resource_pressure: true,
   heap_pressure: true,
-  // #17132: Quota Share absolute-cap block — OUR OWN per-API-key policy decision,
-  // emitted by the chatCore quota-share pre-hook. The shared connection is healthy
-  // and keeps serving the other pool keys, so this code must never feed
-  // markAccountUnavailable, the provider breaker, or the #1731/#1731v2 combo
-  // skip-marking — in a combo it only skips this one target.
-  quota_share_blocked: true,
   // #18019: missing/unsafe local executor config (see LOCAL_CONFIGURATION_ERROR_CODES).
   ...Object.fromEntries([...LOCAL_CONFIGURATION_ERROR_CODES].map((code) => [code, true])),
 };

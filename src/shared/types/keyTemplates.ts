@@ -196,7 +196,6 @@ export type TemplateWarningCode =
   | "EXPIRY_NOT_DERIVABLE"
   | "EXPIRY_CONVERTED_TO_RELATIVE"
   | "SSO_IDENTITY_EXCLUDED"
-  | "WEIGHTED_ALLOCATION_EXCLUDED"
   | "GROUP_POLICY_SHARED";
 
 export interface TemplateWarning {
@@ -209,7 +208,8 @@ export interface TemplateWarning {
 export type TemplateReferenceIssueCode =
   | "CONNECTION_NOT_FOUND"
   | "COMBO_NOT_FOUND"
-  | "QUOTA_POOL_NOT_FOUND"
+  /** Quota share was removed; a pool binding blocks until it is removed. */
+  | "QUOTA_POOL_REMOVED"
   | "PROXY_NOT_FOUND"
   | "GROUP_NOT_FOUND"
   | "GROUP_INACTIVE"

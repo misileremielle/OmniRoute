@@ -161,6 +161,11 @@ export const updateKeyPermissionsSchema = z
     allowedCombos: z.array(z.string().trim().min(1).max(200)).max(500).optional(),
     allowedConnections: z.array(z.string().uuid()).max(100).optional(),
     preferredConnections: z.array(z.string().uuid()).max(100).optional(),
+    // Quota share was removed: the only allowed write clears a stale pool binding.
+    allowedQuotas: z
+      .array(z.string())
+      .max(0, "Quota pools were removed; allowedQuotas can only be cleared ([])")
+      .optional(),
     noLog: z.boolean().optional(),
     autoResolve: z.boolean().optional(),
     isActive: z.boolean().optional(),
@@ -237,6 +242,7 @@ export const updateKeyPermissionsSchema = z
       value.allowedCombos === undefined &&
       value.allowedConnections === undefined &&
       value.preferredConnections === undefined &&
+      value.allowedQuotas === undefined &&
       value.noLog === undefined &&
       value.autoResolve === undefined &&
       value.isActive === undefined &&

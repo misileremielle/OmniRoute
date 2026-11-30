@@ -19,7 +19,7 @@
  *   Rationale for 0.15: empirically a connection at >85 % utilisation is within
  *   one burst of hitting rate limits, so the cache benefit no longer outweighs
  *   the cost of sticking to a degraded connection. The value matches the soft-
- *   penalty zone used elsewhere in the quota-share engine.
+ *   penalty zone of the since-removed Quota share engine.
  * • Fail-open: any error (no body, no messages, hash failure, saturation fetch
  *   failure) falls back to the normal target ordering without throwing.
  * • Storage: in-memory Map with a TTL (15 min, aligned with sessionManager.ts).
@@ -61,7 +61,7 @@ import type { ResolvedComboTarget } from "./types.ts";
  * Minimum headroom for a sticky connection to be reused.
  * A connection at >85 % utilisation is within one burst of rate-limiting;
  * the cache benefit no longer justifies staying on a degraded connection.
- * Matches the soft-penalty zone used in the broader quota-share engine.
+ * Matches the soft-penalty zone of the since-removed Quota share engine.
  */
 export const STICKINESS_HEADROOM_THRESHOLD = 0.15;
 

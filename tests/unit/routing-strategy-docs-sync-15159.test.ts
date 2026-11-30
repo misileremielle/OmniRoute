@@ -26,8 +26,8 @@
 //   as the prose), never with the live constant. The snapshot itself must equal the code right
 //   after a refresh; that is the release-mode check (`release:refresh-derived --check`).
 //
-// `quota-share` is deliberately NOT public (`INTERNAL_ROUTING_STRATEGY_VALUES`),
-// so it must never appear in these lists.
+// The fork removed the internal `quota-share` strategy, so `INTERNAL_ROUTING_STRATEGY_VALUES`
+// is empty and `quota-share` must never appear in these lists.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -82,8 +82,8 @@ test("DOC-01: the code exposes a non-trivial public strategy set", () => {
   // between releases, by design).
   assert.ok(COUNT >= 20, `expected >= 20 strategies in derived-facts.json, got ${COUNT}`);
   assert.ok(PUBLIC.includes("quota-weighted"), "quota-weighted must be public");
-  assert.ok(!PUBLIC.includes("quota-share"), "quota-share must stay internal");
-  assert.deepEqual(INTERNAL, ["quota-share"]);
+  assert.ok(!PUBLIC.includes("quota-share"), "the removed quota-share strategy is not public");
+  assert.deepEqual(INTERNAL, []);
 });
 
 // Phase 2 of plan 2026-11-13: the agent-instruction files (AGENTS.md, its bs fork, the services

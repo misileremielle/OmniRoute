@@ -227,7 +227,7 @@ test("search-only key still reaches /v1/search through the canonical path", asyn
   assert.equal(result.rejection, null);
 });
 
-test("policy checks endpoint authorization before quota and model access", async () => {
+test("policy checks endpoint authorization before model access", async () => {
   const policy = await loadPolicy("observed-validator-order");
   const key = await createKeyWithEndpoints([]);
   const calls: string[] = [];
@@ -239,7 +239,7 @@ test("policy checks endpoint authorization before quota and model access", async
   );
 
   assert.equal(result.rejection, null);
-  assert.deepEqual(calls, ["validateEndpointAccess", "validateQuotaAccess", "validateModelAccess"]);
+  assert.deepEqual(calls, ["validateEndpointAccess", "validateModelAccess"]);
 });
 
 test("endpoint rejection short-circuits the later access checks", async () => {

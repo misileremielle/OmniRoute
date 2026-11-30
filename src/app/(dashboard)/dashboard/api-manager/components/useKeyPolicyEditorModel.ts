@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { useTranslations } from "next-intl";
 import { getProviderDisplayName } from "@/lib/display/names";
 import { compareTr, matchesSearch } from "@/shared/utils/turkishText";
@@ -27,7 +27,7 @@ import {
 import { useKeyPolicyCatalog } from "./useKeyPolicyCatalog";
 import type { KeyPolicySixTabEditorProps } from "./keyPolicyEditorTypes";
 import { useConfirmDialog } from "@/shared/hooks/useConfirmDialog";
-import { anchorReferenceIssues, removesLastQuotaRestriction } from "../keyTemplateReferenceIssues";
+import { anchorReferenceIssues } from "../keyTemplateReferenceIssues";
 
 const EMPTY_ISSUES: readonly TemplateReferenceIssue[] = [];
 
@@ -43,7 +43,6 @@ export function useKeyPolicyEditorModel(props: KeyPolicySixTabEditorProps) {
     modelsLoaded,
     allCombos,
     allConnections,
-    allQuotaPools,
     allKeyGroups,
     allProxies,
     catalogSets,
@@ -84,7 +83,6 @@ export function useKeyPolicyEditorModel(props: KeyPolicySixTabEditorProps) {
     updateState,
     allCombos,
     allConnections,
-    allQuotaPools,
     allKeyGroups,
     allProxies,
     modelsLoaded,
@@ -159,28 +157,13 @@ function useConfirmedPolicyUpdate(
   commitState: (state: PolicyEditorFormState) => void,
   disabled: boolean
 ) {
-  const t = useTranslations("apiManager");
-  const tc = useTranslations("common");
-  const { requestConfirm, confirmDialog } = useConfirmDialog();
-  const currentForm = useRef(formState);
-  useEffect(() => {
-    currentForm.current = formState;
-  }, [formState]);
+  const { confirmDialog } = useConfirmDialog();
   const updateState = useCallback(
     async (updater: (prev: PolicyEditorFormState) => PolicyEditorFormState) => {
       if (disabled) return;
-      const next = updater(formState);
-      if (removesLastQuotaRestriction(formState, next)) {
-        const confirmed = await requestConfirm({
-          message: t("templateRemoveLastQuotaConfirm"),
-          confirmText: tc("confirm"),
-          variant: "warning",
-        });
-        if (!confirmed || currentForm.current !== formState) return;
-      }
-      commitState(next);
+      commitState(updater(formState));
     },
-    [formState, commitState, disabled, requestConfirm, t, tc]
+    [formState, commitState, disabled]
   );
 
   return { updateState, confirmDialog };

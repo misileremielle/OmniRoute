@@ -22,7 +22,9 @@ const NEGATIVE_TTL_MS = 30_000;
 type Stmt = { get: (...args: unknown[]) => unknown };
 type PrepareDb = { prepare: (sql: string) => Stmt };
 
-// Count reads of the auth statement (`... FROM api_keys WHERE key_hash = ?`).
+// Count reads of the auth statement (`SELECT id, expires_at, revoked_at, ... FROM api_keys
+// WHERE key_hash = ?`). Match its shape, not its full column list, which grows over time.
+const AUTH_LOOKUP_SQL = /^SELECT id, expires_at, revoked_at,.* FROM api_keys WHERE key_hash = \?$/;
 let lookups = 0;
 function countAuthLookups() {
   apiKeysDb.resetApiKeyState();
@@ -30,7 +32,7 @@ function countAuthLookups() {
   const prepare = db.prepare.bind(db);
   db.prepare = (sql: string) => {
     const stmt = prepare(sql);
-    if (sql.includes("is_banned FROM api_keys WHERE key_hash = ?")) {
+    if (AUTH_LOOKUP_SQL.test(sql)) {
       const get = stmt.get.bind(stmt);
       stmt.get = (...args: unknown[]) => {
         lookups++;

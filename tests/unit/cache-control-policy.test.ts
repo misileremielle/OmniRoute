@@ -221,7 +221,7 @@ describe("Cache Control Policy", () => {
     // never beats preserving them: on a stable target the client's breakpoints
     // advance deterministically turn-over-turn (the proxy heuristic recomputes
     // positions and thrashes the provider prompt cache — observed in production
-    // as ~200k cache_write per turn on qtSd/ quota-share combos), and on a
+    // as ~200k cache_write per turn on the since-removed quota-share combos), and on a
     // target switch both approaches miss equally.
     for (const strategy of [
       "weighted",
@@ -231,7 +231,7 @@ describe("Cache Control Policy", () => {
       "p2c",
       "least-used",
       "strict-random",
-      "quota-share",
+      "quota-weighted",
     ]) {
       test(`preserves for combo with ${strategy} strategy (markers win over routing strategy)`, () => {
         assert.equal(
@@ -265,7 +265,7 @@ describe("Cache Control Policy", () => {
         shouldPreserveCacheControl({
           userAgent: "claude-code/0.1.0",
           isCombo: true,
-          comboStrategy: "quota-share",
+          comboStrategy: "quota-weighted",
           targetProvider: "gemini",
         }),
         false
@@ -277,7 +277,7 @@ describe("Cache Control Policy", () => {
         shouldPreserveCacheControl({
           userAgent: "curl/7.68.0",
           isCombo: true,
-          comboStrategy: "quota-share",
+          comboStrategy: "quota-weighted",
           targetProvider: "claude",
         }),
         false

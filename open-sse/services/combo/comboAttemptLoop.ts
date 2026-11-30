@@ -860,8 +860,8 @@ export async function dispatchWithCooldownRetry(opts: {
           attempt: extra.comboCooldownAttempt.current,
           budgetLeftMs: resolveCooldownWaitBudgetMs(extra),
           settings: deps.resilienceSettings.comboCooldownWait,
-          // Key each lookup on the TARGET's own model: quota-share combos are
-          // single-model/multi-account (so this is identical to the previous
+          // Key each lookup on the TARGET's own model: single-model/multi-account
+          // combos (so this is identical to the previous
           // state.orderedTargets[0] behavior), but heterogeneous combos carry a
           // different model per target.
           lookupLock: (provider, connectionId, target) => {

@@ -33,7 +33,6 @@ import {
   type DeleteByPeriodTarget,
 } from "./cleanup/usagePurge";
 import { ensureCompressionRunTelemetryTable } from "./compressionRunTelemetry";
-import { WINDOW_MS } from "@/lib/quota/dimensions";
 import {
   pruneDbBackupsOutsideMigrationWindow,
   resolveReusedPreMigrationSha,
@@ -379,32 +378,6 @@ export async function cleanupCompressionRunTelemetry(): Promise<CleanupResult> {
 }
 
 /**
- * Delete closed quota-share buckets. The sliding window reads only the current and the
- * previous bucket, so a row not updated for two of the longest windows (monthly) is dead
- * for every window. No retention setting: the cutoff follows the window table.
- */
-export async function cleanupQuotaConsumption(): Promise<CleanupResult> {
-  const result: CleanupResult = { deleted: 0, errors: 0 };
-
-  try {
-    await deleteFromTableBeforeInBatches(
-      { table: "quota_consumption", column: "updated_at", cutoff: "epochMs" },
-      new Date(Date.now() - 2 * WINDOW_MS.monthly).toISOString(),
-      { progress: result }
-    );
-    console.log(`[Cleanup] Deleted ${result.deleted} closed quota_consumption buckets`);
-  } catch (err: unknown) {
-    console.error(
-      `[Cleanup] Error cleaning quota_consumption (${result.deleted} rows deleted):`,
-      err
-    );
-    result.errors++;
-  }
-
-  return result;
-}
-
-/**
  * Run all cleanup functions if auto-cleanup is enabled.
  */
 export async function runAutoCleanup(): Promise<{
@@ -434,7 +407,6 @@ export async function runAutoCleanup(): Promise<{
     compressionRunTelemetry: await cleanupCompressionRunTelemetry(),
     proxyLogs: await cleanupProxyLogs(),
     ...(await cleanupLeaseAndResetHistory()),
-    quotaConsumption: await cleanupQuotaConsumption(),
   };
 
   const totalDeleted = Object.values(results).reduce((sum, r) => sum + r.deleted, 0);
@@ -570,7 +542,6 @@ export interface ResetUsageHistoryResult extends CleanupResult {
   deletedCompressionEngineBreakdown: number;
   deletedCompressionRunTelemetry: number;
   deletedRoutingDecisions: number;
-  deletedQuotaConsumption: number;
 }
 
 function isResetUsageHistoryPeriod(period: string): period is ResetUsageHistoryPeriod {
@@ -643,12 +614,6 @@ const RESET_TARGETS: Array<DeleteByPeriodTarget & { resultKey: keyof ResetUsageH
     cutoff: "iso",
     resultKey: "deletedRoutingDecisions",
   },
-  {
-    table: "quota_consumption",
-    column: "updated_at",
-    cutoff: "epochMs",
-    resultKey: "deletedQuotaConsumption",
-  },
 ];
 
 export async function resetUsageHistory(period: string): Promise<ResetUsageHistoryResult> {
@@ -674,7 +639,6 @@ export async function resetUsageHistory(period: string): Promise<ResetUsageHisto
     deletedCompressionEngineBreakdown: 0,
     deletedCompressionRunTelemetry: 0,
     deletedRoutingDecisions: 0,
-    deletedQuotaConsumption: 0,
     deletedArtifacts: 0,
     errors: 0,
   };

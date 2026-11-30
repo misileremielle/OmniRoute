@@ -140,8 +140,7 @@ afterEach(() => {
 });
 
 afterAll(async () => {
-  // Drain queued catalog notifications before closing and deleting the fixture database.
-  await import("@/lib/db/quotaPools");
+  // Drain queued I/O before closing and deleting the fixture database.
   await yieldIo();
   core.resetDbInstance();
   for (const [key, value] of Object.entries(originalEnv)) {

@@ -13,8 +13,6 @@
   "combos-flow.spec.ts": 629,
   "compression-studio.spec.ts": 55,
   "error-pages.spec.ts": 101,
-  "group-b-quota-plans-config.spec.ts": 154,
-  "group-b-quota-share-pools.spec.ts": 98,
   "memory-engine.spec.ts": 607,
   "memory-qdrant-routes.spec.ts": 360,
   "memory-settings.spec.ts": 193,

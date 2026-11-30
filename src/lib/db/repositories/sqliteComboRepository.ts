@@ -423,8 +423,8 @@ export interface ComboImportBatchResult {
 /**
  * Write a batch of already-validated combos in ONE transaction: any failure
  * (UNIQUE name race, combo invariant) rolls back every insert and, with
- * `replaceVisible`, every deletion. Hidden system-managed combos (quota pools)
- * are never removed.
+ * `replaceVisible`, every deletion. Hidden combos (`isHidden`; formerly the
+ * removed Quota share pool combos) are never removed.
  */
 export function importComboBatch(
   entries: JsonRecord[],

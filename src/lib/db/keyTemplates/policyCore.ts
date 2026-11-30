@@ -12,8 +12,9 @@
  *   policy    — API_KEY_POLICY_FIELDS in fieldParsing.ts
  *   related configuration — key_group_members, api_key_quota_limits,
  *               api_key_token_limits, auto_candidate_overrides, reasoning_routing_rules
- *   excluded (never copied, disclosed when present) — sso_identities,
- *               quota_allocations / quota_allocation_model_caps (weighted pool shares)
+ *   excluded (never copied, disclosed when present) — sso_identities
+ *   removed-feature bindings (block the template until cleared) — allowed_quotas
+ *               (Quota share pools; the pool tables were dropped)
  *   runtime state / counters (never copied) — usage/cost history, token/quota counters,
  *               leases, recovery tickets, call logs.
  * Any other api_keys or related-table column holding a non-default value fails closed.
@@ -225,7 +226,6 @@ export interface KeyPolicyRows {
   reasoningRules: Row[];
   excluded: {
     ssoIdentity: boolean;
-    weightedAllocations: number;
   };
   unclassified: UnclassifiedField[];
 }
@@ -306,9 +306,6 @@ export function readKeyPolicyRows(db: PolicyDb, keyId: string): KeyPolicyRows | 
     excluded: {
       ssoIdentity:
         source !== "manual" || countRows(db, "sso_identities", "api_key_id = ?", keyId) > 0,
-      weightedAllocations:
-        countRows(db, "quota_allocations", "api_key_id = ?", keyId) +
-        countRows(db, "quota_allocation_model_caps", "api_key_id = ?", keyId),
     },
     unclassified,
   };
@@ -521,15 +518,6 @@ function captureExcludedWarnings(rows: KeyPolicyRows, warnings: TemplateWarning[
       warn(
         "SSO_IDENTITY_EXCLUDED",
         "The source key is bound to an SSO identity. The identity is never captured; group memberships the identity provider maintains are captured as static memberships.",
-        true
-      )
-    );
-  }
-  if (rows.excluded.weightedAllocations > 0) {
-    warnings.push(
-      warn(
-        "WEIGHTED_ALLOCATION_EXCLUDED",
-        `The source key holds ${rows.excluded.weightedAllocations} weighted quota pool allocation or cap row(s). They are shared pool settings and are not captured; pool weights stay unchanged.`,
         true
       )
     );
@@ -893,19 +881,18 @@ function collectQuotaAndProxyIssues(
   key: KeyTemplateKeyPolicy,
   issues: TemplateReferenceIssue[]
 ): void {
-  const pools = existingIds(db, "quota_pools", "id", key.allowedQuotas);
+  // Quota share was removed: every pool binding blocks, since a key bound to a
+  // pool is refused on every request until the binding is cleared.
   key.allowedQuotas.forEach((id, index) => {
-    if (!pools.has(id)) {
-      issues.push(
-        issue(
-          `key.allowedQuotas.${index}`,
-          "QUOTA_POOL_NOT_FOUND",
-          `Quota pool ${id} no longer exists; it stays in the restriction until removed.`,
-          false,
-          id
-        )
-      );
-    }
+    issues.push(
+      issue(
+        `key.allowedQuotas.${index}`,
+        "QUOTA_POOL_REMOVED",
+        `Quota pools were removed; remove quota pool ${id} from this policy.`,
+        true,
+        id
+      )
+    );
   });
 
   if (key.proxyId && existingIds(db, "proxy_registry", "id", [key.proxyId]).size === 0) {

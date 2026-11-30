@@ -14,6 +14,7 @@
 import { getApiKeyMetadata, isModelAllowedForKey } from "@/lib/db/apiKeys";
 import { intersectAllowedConnectionIds } from "@/sse/handlers/chat/connectionConstraints.ts";
 import { checkApiKeyAuthorization, resolvePolicyApiKey } from "./apiKeyPolicy";
+import { hasRemovedQuotaPoolBinding } from "./apiKeyPoolBinding";
 import { checkResolvedModelPermission } from "./resolvedModelAccess";
 
 export type ApiKeyUpstreamScope =
@@ -60,12 +61,9 @@ export async function resolveApiKeyUpstreamScope(
   );
   if (resolvedPermission !== "allowed") return DENIED;
 
-  // Quota-exclusive keys are bound to their pool's connections and
-  // quotaShared-* models; a side path has no pool-aware selection, so it
-  // never borrows an upstream for them.
-  if (Array.isArray(apiKeyInfo.allowedQuotas) && apiKeyInfo.allowedQuotas.length > 0) {
-    return DENIED;
-  }
+  // A key still bound to the removed quota pools never borrows an upstream
+  // (checkApiKeyAuthorization already refuses it; kept as a second guard).
+  if (hasRemovedQuotaPoolBinding(apiKeyInfo)) return DENIED;
 
   return {
     permitted: true,
