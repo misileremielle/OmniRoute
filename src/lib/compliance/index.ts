@@ -140,8 +140,7 @@ export async function cleanupExpiredLogs() {
     const { tableExists, deleteWholeDaysBefore } = await import("../db/cleanup/usagePurge");
     if (tableExists("usage_history")) {
       // This pass runs at boot, before the periodic retention job, and the rows it
-      // removes are the only source daily_usage_summary and daily_team_usage_summary
-      // are built from. Roll them up first, or that usage leaves the summaries with
+      // removes are the only source daily_usage_summary is built from. Roll them up first, or that usage leaves the summaries with
       // the rows. A rollup that fails or reports errors leaves the rows alone instead
       // of dropping them uncounted; the next pass collects them once it can roll up.
       // Rollup and delete share cleanupUsageHistory()'s whole-day boundary: a rollup

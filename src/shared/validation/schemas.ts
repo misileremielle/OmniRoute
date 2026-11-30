@@ -13,6 +13,5 @@ export * from "./schemas/cli";
 export * from "./schemas/evals";
 export * from "./schemas/cloud";
 export * from "./schemas/misc";
-export * from "./schemas/teams";
 export { validateBody, isValidationFailure } from "./helpers";
 export type { ValidationResult } from "./helpers";

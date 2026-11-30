@@ -197,7 +197,6 @@ export type TemplateWarningCode =
   | "EXPIRY_CONVERTED_TO_RELATIVE"
   | "SSO_IDENTITY_EXCLUDED"
   | "WEIGHTED_ALLOCATION_EXCLUDED"
-  | "BILLING_TEAM_EXCLUDED"
   | "GROUP_POLICY_SHARED";
 
 export interface TemplateWarning {

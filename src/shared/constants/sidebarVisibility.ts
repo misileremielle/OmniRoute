@@ -173,7 +173,6 @@ const ADMIN_SHOWN: ReadonlySet<HideableSidebarItemId> = new Set([
   "costs",
   "costs-pricing",
   "costs-quota-share",
-  "costs-teams",
   "cache",
   "logs",
   "health",

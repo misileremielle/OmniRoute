@@ -369,13 +369,6 @@ const COSTS_ITEMS: readonly SidebarItemDefinition[] = [
     subtitleKey: "costsPricingSubtitle",
     icon: "price_change",
   },
-  {
-    id: "costs-teams",
-    href: "/dashboard/costs/teams",
-    i18nKey: "costsTeams",
-    subtitleKey: "costsTeamsSubtitle",
-    icon: "groups",
-  },
 ];
 
 const DEVTOOLS_ITEMS: readonly SidebarItemDefinition[] = [

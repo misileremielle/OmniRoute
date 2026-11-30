@@ -102,11 +102,13 @@ const HISTORICAL_BUILDS = [
     sessions: "214",
     usage: "215",
     upstream: ["call_logs_client_session_id", "team_cost_centers"],
-    // The boot drops idx_cl_client_session_id (step-11 fix 3), so it may already be gone.
+    // The boot drops idx_cl_client_session_id (step-11 fix 3), and the drop_teams migration
+    // drops idx_usage_history_billing_team_time, so either may already be gone; 215 re-running
+    // recreates the second one.
     undo: `
       DROP INDEX IF EXISTS idx_cl_client_session_id;
       ALTER TABLE call_logs DROP COLUMN client_session_id;
-      DROP INDEX idx_usage_history_billing_team_time;
+      DROP INDEX IF EXISTS idx_usage_history_billing_team_time;
     `,
     restored: (db: Db) =>
       columns(db, "call_logs").includes("client_session_id") &&
