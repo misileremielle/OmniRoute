@@ -130,20 +130,20 @@ src/
 
 ### `src/app/` — App Router (Next.js 16)
 
-| Path                                                                         | Purpose                                                                                                                                                                   |
-| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `app/api/v1/`                                                                | Public OpenAI-compat API (~25 sub-routes: chat, embeddings, audio, images, videos, music, rerank, search, ws, agents, accounts, providers, etc.)                          |
-| `app/api/v1beta/`                                                            | Gemini-style API endpoints                                                                                                                                                |
-| `app/api/` (non-v1)                                                          | Management/admin routes (providers, combos, settings, evals, memory, skills, webhooks, compliance, resilience, monitoring, logs, etc.)                                    |
-| `app/.well-known/agent.json/`                                                | A2A Agent Card (discovery)                                                                                                                                                |
-| `app/(dashboard)/dashboard/`                                                 | Dashboard UI pages (50+ sections, ~118 page.tsx files: providers, combos, settings, memory, skills, webhooks, evals, audit, cache, costs, health, system, activity, etc.) |
-| `app/(dashboard)/dashboard/search-tools/`                                    | Search Tools Studio UI (3 tabs: Search/Scrape/Compare + SearchConceptCard + ProviderCatalog) — see `docs/frameworks/SEARCH_TOOLS_STUDIO.md`                               |
-| `app/landing/`                                                               | Marketing landing page                                                                                                                                                    |
-| `app/login/`, `forgot-password/`, `forbidden/`                               | Auth-related pages                                                                                                                                                        |
-| `app/{400,401,403,408,429,500,502,503}/`                                     | HTTP error pages                                                                                                                                                          |
-| `app/maintenance/`, `offline/`, `status/`, `privacy/`, `terms/`, `callback/` | Static/status pages                                                                                                                                                       |
-| `app/layout.tsx`, `page.tsx`, `manifest.ts`, `globals.css`                   | Root layout, home, PWA manifest, global CSS                                                                                                                               |
-| `app/error.tsx`, `global-error.tsx`, `not-found.tsx`, `loading.tsx`          | Error boundaries                                                                                                                                                          |
+| Path                                                                         | Purpose                                                                                                                                                            |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `app/api/v1/`                                                                | Public OpenAI-compat API (~25 sub-routes: chat, embeddings, audio, images, videos, music, rerank, search, ws, agents, accounts, providers, etc.)                   |
+| `app/api/v1beta/`                                                            | Gemini-style API endpoints                                                                                                                                         |
+| `app/api/` (non-v1)                                                          | Management/admin routes (providers, combos, settings, memory, skills, webhooks, compliance, resilience, monitoring, logs, etc.)                                    |
+| `app/.well-known/agent.json/`                                                | A2A Agent Card (discovery)                                                                                                                                         |
+| `app/(dashboard)/dashboard/`                                                 | Dashboard UI pages (50+ sections, ~118 page.tsx files: providers, combos, settings, memory, skills, webhooks, audit, cache, costs, health, system, activity, etc.) |
+| `app/(dashboard)/dashboard/search-tools/`                                    | Search Tools Studio UI (3 tabs: Search/Scrape/Compare + SearchConceptCard + ProviderCatalog) — see `docs/frameworks/SEARCH_TOOLS_STUDIO.md`                        |
+| `app/landing/`                                                               | Marketing landing page                                                                                                                                             |
+| `app/login/`, `forgot-password/`, `forbidden/`                               | Auth-related pages                                                                                                                                                 |
+| `app/{400,401,403,408,429,500,502,503}/`                                     | HTTP error pages                                                                                                                                                   |
+| `app/maintenance/`, `offline/`, `status/`, `privacy/`, `terms/`, `callback/` | Static/status pages                                                                                                                                                |
+| `app/layout.tsx`, `page.tsx`, `manifest.ts`, `globals.css`                   | Root layout, home, PWA manifest, global CSS                                                                                                                        |
+| `app/error.tsx`, `global-error.tsx`, `not-found.tsx`, `loading.tsx`          | Error boundaries                                                                                                                                                   |
 
 ### `src/lib/` — Core libraries (~50 modules)
 
@@ -161,7 +161,6 @@ src/
 | `display/`                             | UI formatting helpers (cost, latency, etc.)                                                                                                                                                                                                                                                      |
 | `embeddings/`                          | Embeddings service helpers                                                                                                                                                                                                                                                                       |
 | `env/`                                 | Env variable parsing + validation                                                                                                                                                                                                                                                                |
-| `evals/`                               | Eval framework (suites, runner, runtime) — see `docs/frameworks/EVALS.md`                                                                                                                                                                                                                        |
 | `guardrails/`                          | Credential masker, vision bridge — see `docs/security/GUARDRAILS.md`                                                                                                                                                                                                                             |
 | `jobs/`                                | Background jobs (cron-like)                                                                                                                                                                                                                                                                      |
 | `monitoring/`                          | Health checks, metrics emission                                                                                                                                                                                                                                                                  |
@@ -175,12 +174,12 @@ src/
 
 ### `src/lib/db/` — Database (147 modules + 208 migrations)
 
-| Subdir            | Purpose                                                                                                                                                                    |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `db/core.ts`      | `getDbInstance()` singleton with WAL journaling                                                                                                                            |
-| `db/migrations/`  | Versioned SQL files (idempotent, transactional). `073_memory_vec.sql` adds `memory_vec_meta` + `needs_reindex` column (plan 21).                                           |
-| `db/memoryVec.ts` | CRUD for `memory_vec_meta` (active_dim, embedding_signature, last_reset_at, vec_loaded) + `markMemoryNeedsReindex`, `getMemoryReindexQueue`, etc. (plan 21)                |
-| `db/<domain>.ts`  | One module per domain: providers, combos, apiKeys, users, sessions, usage, audit*log, webhooks, skills, memory_entries, cloud_agent_tasks, evals*\*, reasoning_cache, etc. |
+| Subdir            | Purpose                                                                                                                                                          |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `db/core.ts`      | `getDbInstance()` singleton with WAL journaling                                                                                                                  |
+| `db/migrations/`  | Versioned SQL files (idempotent, transactional). `073_memory_vec.sql` adds `memory_vec_meta` + `needs_reindex` column (plan 21).                                 |
+| `db/memoryVec.ts` | CRUD for `memory_vec_meta` (active_dim, embedding_signature, last_reset_at, vec_loaded) + `markMemoryNeedsReindex`, `getMemoryReindexQueue`, etc. (plan 21)      |
+| `db/<domain>.ts`  | One module per domain: providers, combos, apiKeys, users, sessions, usage, audit*log, webhooks, skills, memory_entries, cloud_agent_tasks, reasoning_cache, etc. |
 
 ### `src/domain/`
 
@@ -344,7 +343,6 @@ open-sse/
 | `AGENT_PROTOCOLS_GUIDE.md`                  | Unified guide: A2A vs ACP vs Cloud Agents                            |
 | `SKILLS.md`                                 | Skills framework (built-in + marketplace + SkillsSH + sandbox)       |
 | `MEMORY.md`                                 | Memory system (SQLite FTS5 + Qdrant)                                 |
-| `EVALS.md`                                  | Eval framework (suites, runs, rubrics)                               |
 | `GUARDRAILS.md`                             | Credential masker, vision bridge                                     |
 | `COMPLIANCE.md`                             | Audit log, retention, noLog opt-out                                  |
 | `WEBHOOKS.md`                               | HMAC-signed webhook delivery                                         |

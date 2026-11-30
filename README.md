@@ -166,7 +166,7 @@ curl http://localhost:20128/v1/chat/completions \
 
 </div>
 
-<img src="./docs/diagrams/promise-pillars.svg" width="100%" alt="The Promise — One endpoint and 224 providers. Automatic fallback keeps routing while another healthy target is available. Six pillars: resilient fallback across 224 providers · up to 95% token savings on eligible workloads · $0 to start with 85+ free tiers and 34 recurring/keyless free-forever providers · 39 CLI/agent integrations through one config · OpenAI, Claude, Gemini and Responses API compatibility at /v1 · production controls including circuit breakers, TLS stealth, A2A, memory, guardrails, evals and 56,000+ static test declarations across 7,800+ tracked test files."/>
+<img src="./docs/diagrams/promise-pillars.svg" width="100%" alt="The Promise — One endpoint and 224 providers. Automatic fallback keeps routing while another healthy target is available. Six pillars: resilient fallback across 224 providers · up to 95% token savings on eligible workloads · $0 to start with 85+ free tiers and 34 recurring/keyless free-forever providers · 39 CLI/agent integrations through one config · OpenAI, Claude, Gemini and Responses API compatibility at /v1 · production controls including circuit breakers, TLS stealth, A2A, memory, guardrails and 56,000+ static test declarations across 7,800+ tracked test files."/>
 
 <br/>
 <br/>
