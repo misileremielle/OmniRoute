@@ -151,6 +151,7 @@ import { decideHidePaid } from "./catalogPaidFilter";
 import { isModelExposureAllowed } from "@/shared/utils/modelExposureList";
 import { collapseProviderPrefix, resolveProviderNodePrefix } from "@/shared/utils/modelIdPrefix";
 import { isCodexDiscoveryModelExcluded } from "@/shared/services/codexDiscoveryPolicy";
+import { hasRemovedQuotaPoolBinding } from "@/shared/utils/apiKeyPoolBinding";
 import { buildErrorBody } from "@omniroute/open-sse/utils/error";
 
 // Public API of this module is preserved after the catalog helper extraction:
@@ -989,24 +990,11 @@ async function buildUnifiedModelsResponseCore(
       },
     };
 
-    // #8770 follow-up: a quota-exclusive key (allowedQuotas non-empty) only ever
-    // receives the pool's `qtSd/*` combos — the key-permission step further down
-    // discards the entire catalog for it. Building that catalog first costs ~1.2s
-    // of CPU on a 1 vCPU host (measured), enough for Claude Code's 3s gateway model
-    // discovery to time out under contention, and every byte of it is thrown away.
-    // Everything the quota path needs (`combos`, `timestamp`,
-    // `buildComboCatalogMetadata`) already exists here, so return before the
+    // A key still bound to the removed quota pools is refused everywhere
+    // (apiKeyPoolBinding.ts), so it lists no models. Return before the
     // provider/auto-combo/registry loops start.
-    if (earlyKeyMeta?.allowedQuotas && earlyKeyMeta.allowedQuotas.length > 0) {
-      const { buildQuotaExclusiveModels } = await import("@/lib/quota/quotaCombos");
-      const quotaModels = await buildQuotaExclusiveModels(
-        earlyKeyMeta.allowedQuotas,
-        combos,
-        timestamp,
-        (c) => buildComboCatalogMetadata(c, getVisibleComboTargets(c))
-      );
-      const quotaFinal = await applyCatalogPostFilters(request, quotaModels, postFilterContext);
-      return finalizeCatalogResponse(request, quotaFinal, () => undefined, {
+    if (hasRemovedQuotaPoolBinding(earlyKeyMeta)) {
+      return finalizeCatalogResponse(request, [], () => undefined, {
         ...corsHeaders,
         ...diagnosticHeaders,
       });
@@ -2191,18 +2179,10 @@ async function buildUnifiedModelsResponseCore(
       const apiKeyPermissions = await import("@/lib/db/apiKeys");
       const { filterCatalogModelsForKey } = await import("./catalogKeyFilter");
 
-      // Quota-exclusive keys (allowedQuotas non-empty): list ONLY the pool's qtSd/*
-      // virtual models. #4806: build from the hidden qtSd/* combos directly — the base
-      // `models` list drops hidden combos, so filtering it returned nothing (0 models).
+      // A key still bound to the removed quota pools lists no models.
       const keyMeta = await apiKeyPermissions.getApiKeyMetadata(apiKey);
-      if (keyMeta && keyMeta.allowedQuotas && keyMeta.allowedQuotas.length > 0) {
-        const { buildQuotaExclusiveModels } = await import("@/lib/quota/quotaCombos");
-        finalModels = await buildQuotaExclusiveModels(
-          keyMeta.allowedQuotas,
-          combos,
-          timestamp,
-          (c) => buildComboCatalogMetadata(c, getVisibleComboTargets(c))
-        );
+      if (hasRemovedQuotaPoolBinding(keyMeta)) {
+        finalModels = [];
       } else if (!keyMeta) {
         // #6406: A valid apiKey without a DB metadata row is an env-var master key
         // (OMNIROUTE_API_KEY / ROUTER_API_KEY per isValidApiKey). Those keys have no

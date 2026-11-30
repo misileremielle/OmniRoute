@@ -30,9 +30,7 @@ const CONNECTION_STATE_TABLES = [
   "session_account_affinity",
   "connection_runtime_state",
   "provider_quota_state",
-  "quota_pool_connections",
   "auto_candidate_overrides",
-  "provider_plans",
 ] as const;
 
 /** Provider-keyed configuration: `[table, providerColumn]`. */

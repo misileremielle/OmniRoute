@@ -411,21 +411,6 @@
       "count": 1
     }
   },
-  "src/app/(dashboard)/dashboard/costs/quota-share/QuotaSharePageClient.tsx": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/app/(dashboard)/dashboard/costs/quota-share/components/PoolWizard.tsx": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/app/(dashboard)/dashboard/costs/quota-share/hooks/usePoolsUsageAggregate.ts": {
-    "react/set-state-in-effect": {
-      "count": 1
-    }
-  },
   "src/app/(dashboard)/dashboard/health/ProviderHealthAutopilotCard.tsx": {
     "no-unused-vars": {
       "count": 1
@@ -902,11 +887,6 @@
       "count": 1
     }
   },
-  "src/lib/db/quotaConsumption.ts": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
   "src/lib/db/quotaSnapshots.ts": {
     "no-unused-vars": {
       "count": 1
@@ -973,21 +953,6 @@
     }
   },
   "src/lib/providers/validation/searchProviders.ts": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/lib/quota/quotaAdapters.ts": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/lib/quota/redisQuotaStore.ts": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/lib/quota/sqliteQuotaStore.ts": {
     "no-unused-vars": {
       "count": 1
     }
@@ -2141,7 +2106,7 @@
   },
   "tests/unit/combos-quota-protected.test.ts": {
     "typescript/no-explicit-any": {
-      "count": 4
+      "count": 2
     }
   },
   "tests/unit/commandClassification.test.ts": {

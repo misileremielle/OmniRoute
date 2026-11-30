@@ -110,15 +110,6 @@ export const comboCooldownWaitSettingsSchema = z
   })
   .strict();
 
-// FASE 2.1: kill-switch for the per-connection quota-share concurrency limit.
-// The cap itself comes from each connection's max_concurrent, so only `enabled`
-// is configurable here.
-export const quotaShareConcurrencyLimitSettingsSchema = z
-  .object({
-    enabled: z.boolean().optional(),
-  })
-  .strict();
-
 // Whether a stream content stall cools down the account that served it (default off).
 export const streamStallCooldownSettingsSchema = z
   .object({
@@ -257,7 +248,6 @@ export const updateResilienceSchema = z
       .optional(),
     waitForCooldown: waitForCooldownSettingsSchema.optional(),
     comboCooldownWait: comboCooldownWaitSettingsSchema.optional(),
-    quotaShareConcurrencyLimit: quotaShareConcurrencyLimitSettingsSchema.optional(),
     streamStallCooldown: streamStallCooldownSettingsSchema.optional(),
     p2cLatency: p2cLatencySettingsSchema.optional(),
     streamRecovery: streamRecoverySettingsSchema.optional(),
@@ -305,7 +295,6 @@ export const updateResilienceSchema = z
       value.tokenRefreshBreaker,
       value.waitForCooldown,
       value.comboCooldownWait,
-      value.quotaShareConcurrencyLimit,
       value.streamStallCooldown,
       value.p2cLatency,
       value.streamRecovery,

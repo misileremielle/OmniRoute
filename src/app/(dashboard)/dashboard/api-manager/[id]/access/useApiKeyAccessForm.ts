@@ -107,6 +107,8 @@ export interface ApiKeyAccessData {
   // Ordered per-key connection preference (#13102). A ranking hint only — never an access
   // grant; when connections are restricted it must stay a subset of allowedConnections.
   preferredConnections?: string[] | null;
+  // Binding to the removed quota pools; non-empty means the key is refused until cleared.
+  allowedQuotas?: string[] | null;
   noLog?: boolean | null;
   autoResolve?: boolean | null;
   isActive?: boolean | null;

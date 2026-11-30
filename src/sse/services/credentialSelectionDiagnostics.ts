@@ -8,7 +8,8 @@ const DIAGNOSTIC_REFERENCE_KEY = randomBytes(32);
 
 const RESTRICTION_LABELS = {
   api_key_allowlist: "the API key's connection allowlist",
-  api_key_quota: "the API key's quota scope",
+  // A key still bound to a quota pool admits no connection (Quota share was removed).
+  api_key_quota: "the API key's removed quota-pool binding",
   combo_pin: "the combo connection pin / allowlist",
   routing_allowlist: "the routing connection allowlist",
 } as const;

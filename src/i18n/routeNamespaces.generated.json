@@ -301,8 +301,6 @@
       "proxyConfigModal",
       "proxyLog",
       "proxyLogger",
-      "quotaPlans",
-      "quotaShare",
       "requestLogger",
       "requestTimeline",
       "settings",

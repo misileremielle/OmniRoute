@@ -27,8 +27,6 @@ import { proxyConfigToUrl } from "@omniroute/open-sse/utils/proxyDispatcher.ts";
 import type { ApiKeyMetadata as PolicyApiKeyMetadata } from "@/shared/utils/apiKeyPolicy";
 import { persistResponsesWsCallHistory } from "./history";
 import { applyResponsesWsCompression } from "./compression";
-import { getComboByName } from "@/lib/db/combos";
-import { isQuotaModelName } from "@/lib/quota/quotaModelNaming";
 import {
   buildManagedLeaseErrorResponse,
   isExclusiveLeaseManagedKey,
@@ -396,23 +394,6 @@ async function prepare(body: JsonRecord) {
   const browser = newestChromeProfile();
   const context = await resolveCodexRequestContext(body);
   if ("error" in context) return context.error;
-  const combo = await getComboByName(context.requestedModel).catch(() => null);
-  if (combo) {
-    if (combo.strategy === "quota-share") {
-      return jsonError(
-        426,
-        "responses_websocket_http_fallback",
-        "Quota sharing requires the HTTP/SSE Responses transport for lease and quota coordination"
-      );
-    }
-  }
-  if (isQuotaModelName(context.requestedModel)) {
-    return jsonError(
-      426,
-      "responses_websocket_http_fallback",
-      "Quota sharing requires the HTTP/SSE Responses transport for lease and quota coordination"
-    );
-  }
   const upstream = await resolveCodexUpstreamContext(context);
   if ("error" in upstream) return upstream.error;
   const {

@@ -43,6 +43,7 @@ import type { KeyStatus, KeyType } from "./apiManagerPageUtils";
 import { readActiveOnlyPreference, writeActiveOnlyPreference } from "./apiManagerPageStorage";
 import { extractApiErrorMessage } from "@/shared/http/apiErrorMessage";
 import { hasProviderQuotaBypassScope } from "@/shared/constants/apiKeyPolicyScopes";
+import { hasRemovedQuotaPoolBinding } from "@/shared/utils/apiKeyPoolBinding";
 import { ALL_COMBOS_ACCESS_RULE } from "@/shared/constants/comboAccess";
 
 import { useCreateKeySubmission } from "./useCreateKeySubmission";
@@ -128,7 +129,6 @@ export default function ApiManagerPageClient() {
   const [activeOnly, setActiveOnly] = useState(false);
   const [statusFilter, setStatusFilter] = useState<KeyStatus | null>(null);
   const [typeFilter, setTypeFilter] = useState<KeyType | null>(null);
-  const [quotaPoolGroup, setQuotaPoolGroup] = useState<Record<string, string>>({});
 
   // Key Templates library + Save as Template + Create Key policy state
   const [saveTemplateSource, setSaveTemplateSource] = useState<ApiKey | null>(null);
@@ -205,44 +205,6 @@ export default function ApiManagerPageClient() {
   useEffect(() => {
     writeActiveOnlyPreference(activeOnly);
   }, [activeOnly]);
-
-  useEffect(() => {
-    let cancelled = false;
-    const loadQuotaGroups = async () => {
-      try {
-        const [poolsRes, groupsRes] = await Promise.all([
-          fetch("/api/quota/pools"),
-          fetch("/api/quota/groups"),
-        ]);
-        if (!poolsRes.ok || !groupsRes.ok) return;
-        const poolsData = await poolsRes.json();
-        const groupsData = await groupsRes.json();
-        const pools: Array<{ id: string; groupId: string }> = Array.isArray(poolsData.pools)
-          ? poolsData.pools
-          : [];
-        const groups: Array<{ id: string; name: string }> = Array.isArray(groupsData.groups)
-          ? groupsData.groups
-          : [];
-        const groupNameById: Record<string, string> = {};
-        for (const g of groups) {
-          groupNameById[g.id] = g.name;
-        }
-        const map: Record<string, string> = {};
-        for (const p of pools) {
-          if (groupNameById[p.groupId]) {
-            map[p.id] = groupNameById[p.groupId];
-          }
-        }
-        if (!cancelled) setQuotaPoolGroup(map);
-      } catch {
-        // fail open — quota group chips simply won't render
-      }
-    };
-    loadQuotaGroups();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   useEffect(() => {
     if (!showAddModal || !nameError) return;
@@ -415,24 +377,10 @@ export default function ApiManagerPageClient() {
   const isFiltered =
     activeOnly || statusFilter !== null || typeFilter !== null || searchQuery.trim() !== "";
 
-  const isQuotaKey = (k: ApiKey) => Array.isArray(k.allowedQuotas) && k.allowedQuotas.length > 0;
-
-  const quotaKeys = filteredKeys.filter(isQuotaKey);
-  const normalKeys = filteredKeys.filter((k) => !isQuotaKey(k));
-
-  const quotaGroupsForKey = (k: ApiKey): string[] => {
-    if (!Array.isArray(k.allowedQuotas)) return [];
-    const seen = new Set<string>();
-    const result: string[] = [];
-    for (const poolId of k.allowedQuotas) {
-      const groupName = quotaPoolGroup[poolId];
-      if (groupName && !seen.has(groupName)) {
-        seen.add(groupName);
-        result.push(groupName);
-      }
-    }
-    return result;
-  };
+  // Keys still bound to the removed quota pools are refused until the binding is
+  // cleared on the key's Limits tab; they are listed separately so they stand out.
+  const blockedKeys = filteredKeys.filter((k) => hasRemovedQuotaPoolBinding(k));
+  const normalKeys = filteredKeys.filter((k) => !hasRemovedQuotaPoolBinding(k));
 
   const handleClearFilters = () => {
     setSearchQuery("");
@@ -744,10 +692,7 @@ export default function ApiManagerPageClient() {
               const activeSessions = sessionCounts[key.id] || 0;
               const deviceCount = deviceCounts[key.id] || 0;
               const hasSchedule = key.accessSchedule?.enabled === true;
-              const keyIsQuota = isQuotaKey(key);
-              const groups = quotaGroupsForKey(key);
-              const visibleGroups = groups.slice(0, 3);
-              const extraGroupCount = groups.length - visibleGroups.length;
+              const keyIsPoolBound = hasRemovedQuotaPoolBinding(key);
               return (
                 <TableRow key={key.id} className="group">
                   <TableCell className="max-w-48">
@@ -801,25 +746,15 @@ export default function ApiManagerPageClient() {
                   </TableCell>
                   <TableCell>
                     <div className="flex flex-col items-start gap-1">
-                      {/* QUOTA differentiation chips — prepended before existing badges */}
-                      {keyIsQuota && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-chart-3/10 text-chart-3-ink text-[11px] font-medium">
-                          {t("quotaModeOnly")}
-                        </span>
-                      )}
-                      {keyIsQuota &&
-                        visibleGroups.map((groupName) => (
-                          <span
-                            key={groupName}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-info/10 text-info text-[11px] font-medium truncate max-w-full"
-                          >
-                            {groupName}
-                          </span>
-                        ))}
-                      {keyIsQuota && extraGroupCount > 0 && (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-info/10 text-info text-[11px] font-medium">
-                          +{extraGroupCount}
-                        </span>
+                      {keyIsPoolBound && (
+                        <Link
+                          href={`/dashboard/api-manager/${encodeURIComponent(key.id)}/access`}
+                          className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-error/10 text-error text-xs font-medium hover:bg-error/20 transition-colors"
+                          title={t("poolBindingBlockedHint")}
+                        >
+                          <Icon name="block" size={14} />
+                          {t("poolBindingBlocked")}
+                        </Link>
                       )}
                       {/* Existing badges */}
                       {isModelRestricted ? (
@@ -1064,27 +999,25 @@ export default function ApiManagerPageClient() {
                     </Table>
                   </div>
                 )}
-                {quotaKeys.length > 0 && (
+                {blockedKeys.length > 0 && (
                   <div>
-                    {/* Quota keys section heading */}
+                    {/* Keys refused until their removed quota-pool binding is cleared */}
                     <div className="flex items-center gap-2 mb-2">
-                      <Icon name="toll" className="text-base text-chart-3" />
+                      <Icon name="block" className="text-base text-error" />
                       <span className="text-sm font-medium text-text-main">
-                        {t("quotaKeysSection")}
+                        {t("blockedKeysSection")}
                       </span>
                       <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-surface/80 border border-border text-[11px] font-semibold text-text-muted">
-                        {quotaKeys.length}
-                      </span>
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-chart-3/10 text-chart-3-ink text-[11px] font-semibold">
-                        {t("quotaPill")}
+                        {blockedKeys.length}
                       </span>
                     </div>
+                    <p className="mb-2 text-xs text-text-muted">{t("poolBindingBlockedHint")}</p>
                     <Table
-                      scrollbarLabel={t("quotaKeysSection")}
-                      scrollLabel={t("quotaKeysSection")}
+                      scrollbarLabel={t("blockedKeysSection")}
+                      scrollLabel={t("blockedKeysSection")}
                     >
                       {tableHeader}
-                      <TableBody>{quotaKeys.map(renderKeyRow)}</TableBody>
+                      <TableBody>{blockedKeys.map(renderKeyRow)}</TableBody>
                     </Table>
                   </div>
                 )}

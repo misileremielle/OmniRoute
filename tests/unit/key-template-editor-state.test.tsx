@@ -43,7 +43,7 @@ function catalogs() {
 }
 
 describe("policy editing state", () => {
-  it("keeps the final quota restriction until explicitly confirmed, including stale-reference removal", async () => {
+  it("a removed quota-pool binding blocks saving and is cleared without a confirmation", async () => {
     catalogs();
     const initial = createDefaultClientKeyTemplatePolicy();
     initial.key.allowedQuotas = ["stale"];
@@ -53,20 +53,16 @@ describe("policy editing state", () => {
     });
     await waitFor(() =>
       expect(
-        result.current.activeIssues.some((issue) => issue.code === "QUOTA_POOL_NOT_FOUND")
+        result.current.activeIssues.some(
+          (issue) => issue.code === "QUOTA_POOL_REMOVED" && issue.blocking
+        )
       ).toBe(true)
     );
-    const issue = result.current.activeIssues.find(
-      (issue) => issue.code === "QUOTA_POOL_NOT_FOUND"
-    )!;
-    requestConfirm.mockResolvedValueOnce(false);
-    await act(() => result.current.updateState((state) => removeReferenceTarget(state, issue)));
-    expect(result.current.formState.allowedQuotas).toEqual(["stale"]);
-    requestConfirm.mockResolvedValueOnce(true);
+    const issue = result.current.activeIssues.find((issue) => issue.code === "QUOTA_POOL_REMOVED")!;
     await act(() => result.current.updateState((state) => removeReferenceTarget(state, issue)));
     expect(result.current.formState.allowedQuotas).toEqual([]);
-    expect(requestConfirm).toHaveBeenCalledTimes(2);
-    expect(requestConfirm.mock.calls[0][0].message).toBe("templateRemoveLastQuotaConfirm");
+    expect(requestConfirm).not.toHaveBeenCalled();
+    expect(result.current.activeIssues.some((i) => i.code === "QUOTA_POOL_REMOVED")).toBe(false);
   });
 
   it("recovers from server field validation on edit and retains inactive-group warnings", async () => {

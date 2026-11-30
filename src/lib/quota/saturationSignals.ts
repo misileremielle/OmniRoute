@@ -26,7 +26,9 @@
 import { createLogger } from "@/shared/utils/logger";
 import { boundedMap } from "./boundedMap";
 import { updateAccountBuckets, type ClaudeUsageResult } from "./accountBuckets";
-import type { QuotaUnit, QuotaWindow } from "./dimensions";
+/** Unit and window of a provider quota signal (formerly shared with Quota share). */
+export type QuotaUnit = "percent" | "requests" | "tokens" | "usd";
+export type QuotaWindow = "5h" | "hourly" | "daily" | "weekly" | "monthly";
 
 const log = createLogger("quota:saturation");
 

@@ -40,64 +40,10 @@ test.after(() => {
   fs.rmSync(TEST_DATA_DIR, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 });
 
-// ---- quota-protected combos ----
+// The qtSd/ (Quota share) combo guards went with Quota share; migration
+// 20261130025703 deletes those combos (tests/unit/db/drop-quota-share-migration.test.ts).
 
-test("DELETE /api/combos/[id] returns 409 for a qtSd/* combo and does NOT delete it", async () => {
-  const combo = await combosDb.createCombo({
-    name: "qtSd/groupdemo/openai/gpt-4o",
-    strategy: "priority",
-    models: [{ provider: "openai", model: "gpt-4o" }],
-    isHidden: true,
-  });
-
-  const response = await comboRoute.DELETE(makeDeleteRequest(combo.id), {
-    params: Promise.resolve({ id: combo.id }),
-  });
-
-  assert.equal(response.status, 409, "DELETE quota combo should return 409");
-
-  const body = (await response.json()) as any;
-  assert.ok(
-    body.error?.message?.includes("Quota Share"),
-    `Error message should mention Quota Share; got: ${JSON.stringify(body)}`
-  );
-
-  // Verify the combo was NOT deleted
-  const still = await combosDb.getComboById(combo.id);
-  assert.ok(still, "Quota combo must still exist after rejected DELETE");
-});
-
-test("PUT /api/combos/[id] returns 409 for a qtSd/* combo and does NOT mutate it", async () => {
-  const combo = await combosDb.createCombo({
-    name: "qtSd/groupdemo/openai/gpt-4o",
-    strategy: "priority",
-    models: [{ provider: "openai", model: "gpt-4o" }],
-    isHidden: true,
-  });
-
-  const response = await comboRoute.PUT(
-    makePutRequest(combo.id, { name: "qtSd/groupdemo/openai/gpt-4o", strategy: "random" }),
-    { params: Promise.resolve({ id: combo.id }) }
-  );
-
-  assert.equal(response.status, 409, "PUT quota combo should return 409");
-
-  const body = (await response.json()) as any;
-  assert.ok(
-    body.error?.message?.includes("Quota Share"),
-    `Error message should mention Quota Share; got: ${JSON.stringify(body)}`
-  );
-
-  // Verify the combo was NOT mutated
-  const unchanged = await combosDb.getComboById(combo.id);
-  assert.equal(
-    unchanged?.strategy,
-    "priority",
-    "Strategy must remain unchanged after rejected PUT"
-  );
-});
-
-// ---- non-quota combos still work ----
+// ---- regular combos ----
 
 test("DELETE /api/combos/[id] succeeds for a regular (non-quota) combo", async () => {
   const combo = await combosDb.createCombo({

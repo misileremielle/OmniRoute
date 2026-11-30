@@ -25,14 +25,11 @@ updates:
       # Integration in one shot (#7068).
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
-      # ioredis is a SOFT/optional dependency loaded through a dynamic import
-      # (src/lib/quota/redisQuotaStore.ts — "Redis driver requires ioredis package"),
-      # so a breaking major never fails at build or typecheck time: the only consumers
-      # are the distributed quota store (redisQuotaStore.ts, storeFactory.ts) and the
-      # `import type Redis` in src/shared/utils/rateLimiter.ts. Nothing in the unit or
+      # ioredis is a SOFT/optional dependency loaded through a dynamic import, so a
+      # breaking major never fails at build or typecheck time: the only consumer is the
+      # Redis rate limiter in src/shared/utils/rateLimiter.ts. Nothing in the unit or
       # vitest suites exercises a live Redis connection, so a v5→v6 API break would ship
-      # green and only surface at runtime for operators running distributed quota — the
-      # exact users least able to absorb it. #9310 grouped that major with 9 harmless
+      # green and only surface at runtime for operators running a Redis rate limiter. #9310 grouped that major with 9 harmless
       # bumps; majors here need their own PR and a deliberate migration review.
       - dependency-name: "ioredis"
         update-types: ["version-update:semver-major"]

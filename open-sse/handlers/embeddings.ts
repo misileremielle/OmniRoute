@@ -61,8 +61,6 @@ interface ClientRawRequest {
   headers: Record<string, string>;
 }
 
-import { recordEmbeddingConsumption } from "./embeddingUsage";
-
 interface EmbeddingCredentials {
   apiKey?: string | null;
   accessToken?: string | null;
@@ -538,24 +536,6 @@ async function prepareEmbeddingRequest(
   }
 }
 
-async function enforceEmbeddingQuota(runtime: EmbeddingRuntime): Promise<EmbeddingFailure | null> {
-  if (!runtime.apiKeyId || !runtime.connectionId) return null;
-  try {
-    const { enforceQuotaShare } = await import("@/lib/quota/enforce");
-    const decision = await enforceQuotaShare({
-      apiKeyId: runtime.apiKeyId,
-      connectionId: runtime.connectionId,
-      provider: runtime.provider,
-      model: runtime.model || undefined,
-    });
-    return decision.kind === "block"
-      ? failure(decision.httpStatus ?? 429, decision.reason || "Quota share limit reached")
-      : null;
-  } catch {
-    return null;
-  }
-}
-
 function resolveSingleTexts(runtime: EmbeddingRuntime): string[] | EmbeddingFailure | null {
   if (runtime.providerConfig.singleTextProtocol !== "clova-v2") return null;
   const input = Array.isArray(runtime.body.input) ? runtime.body.input : [runtime.body.input];
@@ -953,8 +933,7 @@ function recordEmbeddingSuccess(
 async function handleUpstreamSuccess(
   runtime: EmbeddingRuntime,
   prepared: PreparedEmbeddingRequest,
-  response: Response,
-  requestCount: number
+  response: Response
 ): Promise<EmbeddingSuccess> {
   const rawData = (await response.json()) as Record<string, unknown>;
   const { data, normalizedResponse } = normalizeEmbeddingData(
@@ -965,7 +944,6 @@ async function handleUpstreamSuccess(
   );
   recordEmbeddingSuccess(runtime, data, normalizedResponse);
   runtime.onUsage?.(data.usage ?? null);
-  await recordEmbeddingConsumption(runtime, data, requestCount);
   return {
     success: true,
     data: normalizedResponse,
@@ -1010,17 +988,13 @@ async function executeEmbedding(
   runtime: EmbeddingRuntime,
   prepared: PreparedEmbeddingRequest
 ): Promise<EmbeddingResult> {
-  const quotaFailure = await enforceEmbeddingQuota(runtime);
-  if (quotaFailure) return quotaFailure;
   const singleTextsOrFailure = resolveSingleTexts(runtime);
   if (singleTextsOrFailure && !Array.isArray(singleTextsOrFailure)) return singleTextsOrFailure;
   const singleTexts = Array.isArray(singleTextsOrFailure) ? singleTextsOrFailure : null;
   try {
     const response = await dispatchEmbeddingRequest(prepared, singleTexts, runtime.reqLogger);
-    // Fan-out providers make one upstream call per body/text; count each one.
-    const requestCount = prepared.bedrock?.bodies.length ?? singleTexts?.length ?? 1;
     return response.ok
-      ? handleUpstreamSuccess(runtime, prepared, response, requestCount)
+      ? handleUpstreamSuccess(runtime, prepared, response)
       : handleUpstreamFailure(runtime, response);
   } catch (error) {
     if (error instanceof BedrockItemRejectedError) {

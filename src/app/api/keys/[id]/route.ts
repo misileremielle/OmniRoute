@@ -83,6 +83,7 @@ export async function PATCH(request, { params }) {
       allowedCombos,
       allowedConnections,
       preferredConnections,
+      allowedQuotas,
       noLog,
       autoResolve,
       isActive,
@@ -127,6 +128,8 @@ export async function PATCH(request, { params }) {
       payload.allowedConnections = allowedConnections;
     }
     if (preferredConnections !== undefined) payload.preferredConnections = preferredConnections;
+    // The schema admits only [] here: this clears a binding to the removed quota pools.
+    if (allowedQuotas !== undefined) payload.allowedQuotas = [];
     if (noLog !== undefined) payload.noLog = noLog;
     if (autoResolve !== undefined) payload.autoResolve = autoResolve;
     if (isActive !== undefined) payload.isActive = isActive;

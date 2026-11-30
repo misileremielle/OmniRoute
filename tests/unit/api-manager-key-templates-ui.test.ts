@@ -20,7 +20,6 @@ import {
 import {
   anchorReferenceIssues,
   removeReferenceTarget,
-  removesLastQuotaRestriction,
   clearFieldValidationIssues,
 } from "../../src/app/(dashboard)/dashboard/api-manager/keyTemplateReferenceIssues.ts";
 
@@ -30,7 +29,7 @@ const API_MANAGER_DIR = join(OVERLAY_ROOT, "src/app/(dashboard)/dashboard/api-ma
 const mockT = (key: string, values?: Record<string, unknown>) =>
   values ? `${key}:${JSON.stringify(values)}` : key;
 
-test("missing narrowing references and inactive groups remain nonblocking, but missing groups block", () => {
+test("missing connections and inactive groups stay nonblocking; missing groups and removed quota pools block", () => {
   const state = createDefaultPolicyEditorFormState();
   state.allowAllConnections = false;
   state.selectedConnections = ["stale"];
@@ -38,7 +37,6 @@ test("missing narrowing references and inactive groups remain nonblocking, but m
   state.groupIds = ["inactive", "missing"];
   const issues = resolveActiveReferenceIssues(state, [], {
     connectionIds: new Set(),
-    quotaPoolIds: new Set(),
     groupIds: new Set(["inactive"]),
     inactiveGroupIds: new Set(["inactive"]),
   });
@@ -46,41 +44,51 @@ test("missing narrowing references and inactive groups remain nonblocking, but m
     issues.map(({ code, blocking }) => [code, blocking]),
     [
       ["CONNECTION_NOT_FOUND", false],
-      ["QUOTA_POOL_NOT_FOUND", false],
+      ["QUOTA_POOL_REMOVED", true],
       ["GROUP_NOT_FOUND", true],
       ["GROUP_INACTIVE", false],
     ]
   );
   assert.deepEqual(editorFormStateToPolicy(state).key.allowedQuotas, ["stale-pool"]);
-  assert.deepEqual(resolveActiveReferenceIssues(state, []), [], "failed catalogs remain unknown");
+  assert.deepEqual(
+    resolveActiveReferenceIssues(state, []).map(({ code, value, blocking }) => [
+      code,
+      value,
+      blocking,
+    ]),
+    [["QUOTA_POOL_REMOVED", "stale-pool", true]],
+    "catalog-backed checks stay unknown, but no quota pool can exist any more"
+  );
 });
 
-test("stale removal is anchored by value after earlier indices shift, with a guard on the last quota", () => {
+test("a removed quota-pool binding is removed by value after earlier indices shift", () => {
   const policy = createDefaultKeyTemplatePolicy();
-  policy.key.allowedQuotas = ["first", "stale", "valid"];
+  policy.key.allowedQuotas = ["first", "stale", "other"];
   const [issue] = anchorReferenceIssues(
     [
       {
         path: "key.allowedQuotas.1",
-        code: "QUOTA_POOL_NOT_FOUND",
+        code: "QUOTA_POOL_REMOVED",
         message: "gone",
-        blocking: false,
+        blocking: true,
       },
     ],
     policy
   );
   const state = policyToEditorFormState(policy);
-  state.allowedQuotas = ["stale", "valid"];
+  state.allowedQuotas = ["stale", "other"];
   const next = removeReferenceTarget(state, issue);
-  assert.deepEqual(next.allowedQuotas, ["valid"]);
-  assert.equal(removesLastQuotaRestriction(state, next), false);
-  assert.deepEqual(removeReferenceTarget(next, issue).allowedQuotas, ["valid"]);
+  assert.deepEqual(next.allowedQuotas, ["other"]);
+  assert.deepEqual(removeReferenceTarget(next, issue).allowedQuotas, ["other"]);
   assert.deepEqual(
     removeReferenceTarget(state, { ...issue, value: undefined }).allowedQuotas,
     state.allowedQuotas
   );
-  const last = { ...state, allowedQuotas: ["stale"] };
-  assert.equal(removesLastQuotaRestriction(last, removeReferenceTarget(last, issue)), true);
+  assert.deepEqual(
+    resolveActiveReferenceIssues(next, [issue]).map(({ value }) => value),
+    ["other"],
+    "the removed id's server issue disappears; the remaining binding still blocks"
+  );
 });
 
 test("combo patterns are preserved while literal rt-prefixed names are validated", () => {
@@ -427,11 +435,20 @@ test("ApiManagerPageClient, modals, and 6-tab editor preserve permanent row acti
   assert.ok(pageSrc.includes("newKeyAllowUsageCommand"));
   assert.ok(pageSrc.includes("allowUsageCommand: draft.newKeyAllowUsageCommand"));
   assert.ok(pageSrc.includes('fetch("/api/usage/analytics?range=all&view=apiKeys")'));
-  assert.ok(pageSrc.includes("const isQuotaKey"));
-  assert.ok(pageSrc.includes("const quotaKeys = filteredKeys.filter(isQuotaKey)"));
-  assert.ok(pageSrc.includes("const normalKeys = filteredKeys.filter((k) => !isQuotaKey(k))"));
+  // Keys bound to the removed quota pools are listed apart as blocked keys.
+  assert.ok(
+    pageSrc.includes(
+      "const blockedKeys = filteredKeys.filter((k) => hasRemovedQuotaPoolBinding(k))"
+    )
+  );
+  assert.ok(
+    pageSrc.includes(
+      "const normalKeys = filteredKeys.filter((k) => !hasRemovedQuotaPoolBinding(k))"
+    )
+  );
   assert.ok(pageSrc.includes("normalKeys.map(renderKeyRow)"));
-  assert.ok(pageSrc.includes("quotaKeys.map(renderKeyRow)"));
+  assert.ok(pageSrc.includes("blockedKeys.map(renderKeyRow)"));
+  assert.ok(!pageSrc.includes("/api/quota/pools"), "the page no longer loads quota pools");
 
   const headerIdx = pageSrc.indexOf("<PageHeader");
   const filterBarIdx = pageSrc.indexOf("{/* Filter Bar");

@@ -15,11 +15,11 @@ import { categoricalSlot, type CategoricalSlot } from "@/shared/utils/categorica
  *   chart-6 round-robin · reset-window · cache-optimized
  *   chart-7 context-relay · expiry-first · fusion
  *   chart-8 fill-first · headroom · pipeline
- *   chart-2 p2c · quota-weighted · quota-share
+ *   chart-2 p2c · quota-weighted
  *   chart-1 random · strict-random
  *   chart-5 least-used · auto
  *
- * Twenty-two palette entries (twenty-one public strategies plus the internal quota-share) share
+ * Twenty-one palette entries (the public strategies; there are no internal ones now) share
  * eight colours, so the colour is only a grouping cue: every badge and node prints the strategy
  * name. Badge text uses the token's text-safe `-ink` on the opaque `-subtle` tint (the kit's
  * chip pair). Unknown strategies get no token and neutral ink.

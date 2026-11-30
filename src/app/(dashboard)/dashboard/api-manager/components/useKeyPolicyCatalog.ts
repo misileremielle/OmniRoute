@@ -5,11 +5,6 @@ import type { ProviderPermissionModel as Model } from "./ProviderModelPermission
 import type { ProviderConnection } from "./ProviderConnectionPermissionList";
 import type { AllowedComboOption } from "./AllowedCombosSection";
 
-interface QuotaPoolItem {
-  id: string;
-  name?: string;
-  groupId?: string;
-}
 interface KeyGroupItem {
   id: string;
   name: string;
@@ -62,18 +57,16 @@ export function useKeyPolicyCatalog() {
   const [modelsLoaded, setModelsLoaded] = useState(false);
   const [combos, setCombos] = useState<AllowedComboOption[]>();
   const [connections, setConnections] = useState<ProviderConnection[]>();
-  const [pools, setPools] = useState<QuotaPoolItem[]>();
   const [groups, setGroups] = useState<KeyGroupItem[]>();
   const [proxies, setProxies] = useState<ProxyItem[]>();
 
   useEffect(() => {
     let cancelled = false;
     const load = async () => {
-      const [models, combos, connections, pools, groups, proxies] = await Promise.all([
+      const [models, combos, connections, groups, proxies] = await Promise.all([
         loadModels(),
         loadRows<AllowedComboOption>("/api/combos", ["combos"]),
         loadRows<ProviderConnection>("/api/providers", ["connections"]),
-        loadRows<QuotaPoolItem>("/api/quota/pools", ["pools"]),
         loadRows<KeyGroupItem>("/api/keys/groups", ["groups"]),
         loadRows<ProxyItem>("/api/settings/proxies", ["items", "proxies"]),
       ]);
@@ -82,7 +75,6 @@ export function useKeyPolicyCatalog() {
       setModelsLoaded(true);
       setCombos(combos);
       setConnections(connections);
-      setPools(pools);
       setGroups(groups);
       setProxies(proxies);
     };
@@ -97,7 +89,6 @@ export function useKeyPolicyCatalog() {
       connectionIds: ids(connections, (row) => row.id),
       comboNames: ids(combos, (row) => row.name),
       comboIds: ids(combos, (row) => row.id || row.name),
-      quotaPoolIds: ids(pools, (row) => row.id),
       proxyIds: ids(proxies, (row) => row.id),
       groupIds: ids(groups, (row) => row.id),
       inactiveGroupIds: ids(
@@ -105,7 +96,7 @@ export function useKeyPolicyCatalog() {
         (row) => row.id
       ),
     }),
-    [connections, combos, pools, proxies, groups]
+    [connections, combos, proxies, groups]
   );
 
   return {
@@ -113,7 +104,6 @@ export function useKeyPolicyCatalog() {
     modelsLoaded,
     allCombos: combos ?? [],
     allConnections: connections ?? [],
-    allQuotaPools: pools ?? [],
     allKeyGroups: groups ?? [],
     allProxies: proxies ?? [],
     catalogSets,

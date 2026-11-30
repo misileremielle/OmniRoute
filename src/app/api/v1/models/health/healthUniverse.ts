@@ -1,4 +1,5 @@
 import { hasEligibleConnectionForModel } from "@/domain/connectionModelRules";
+import { hasRemovedQuotaPoolBinding } from "@/shared/utils/apiKeyPoolBinding";
 
 export type HealthRow = { id: string; provider: string; rawModel: string; root: string };
 
@@ -31,19 +32,6 @@ function splitCatalogId(id: unknown): { provider: string; rawModel: string } | n
   const slash = trimmed.indexOf("/");
   if (slash <= 0 || slash === trimmed.length - 1) return null;
   return { provider: trimmed.slice(0, slash), rawModel: trimmed.slice(slash + 1) };
-}
-
-function isQuotaId(id: string): boolean {
-  return id.startsWith("qtSd/");
-}
-
-function splitQuotaId(id: string): { provider: string; rawModel: string } | null {
-  const parts = id.split("/");
-  if (parts.length < 4) return null;
-  const provider = parts[2];
-  const rawModel = parts.slice(3).join("/");
-  if (!provider || !rawModel) return null;
-  return { provider, rawModel };
 }
 
 function toActiveConnections(rows: Array<Record<string, unknown>>): HealthActiveConnection[] {
@@ -212,7 +200,7 @@ function newCollector() {
   const rows: HealthRow[] = [];
   const seen = new Set<string>();
   const pushRow = (id: string, root: string) => {
-    const split = isQuotaId(id) ? splitQuotaId(id) : splitCatalogId(id);
+    const split = splitCatalogId(id);
     if (!split || seen.has(id)) return;
     seen.add(id);
     rows.push({ id, provider: split.provider, rawModel: split.rawModel, root });
@@ -341,26 +329,6 @@ export function collectHealthRows(ctx: HealthContext): HealthRow[] {
   return rows;
 }
 
-async function collectQuotaRows(allowedQuotas: string[]): Promise<HealthRow[]> {
-  const { buildQuotaExclusiveModels } = await import("@/lib/quota/quotaCombos");
-  const { getCombos } = await import("@/lib/db/combos");
-  let combos: Array<{ name?: unknown }> = [];
-  try {
-    combos = await getCombos();
-  } catch {
-    combos = [];
-  }
-  const timestamp = Math.floor(Date.now() / 1000);
-  const quotaRows = await buildQuotaExclusiveModels(allowedQuotas, combos, timestamp, () => ({}));
-  const { rows, pushRow } = newCollector();
-  for (const row of quotaRows as Array<{ id?: unknown }>) {
-    const id = typeof row?.id === "string" ? row.id : null;
-    if (!id || !splitQuotaId(id)) continue;
-    pushRow(id, id);
-  }
-  return rows;
-}
-
 export async function applyHealthKeyScope(
   rows: HealthRow[],
   apiKey: string | null
@@ -370,10 +338,8 @@ export async function applyHealthKeyScope(
   const { isCatalogModelAllowedForKey } = await import("../catalogKeyFilter");
   const keyMeta = await getApiKeyMetadata(apiKey);
   if (!keyMeta) return { rows, keyMeta };
-  const allowedQuotas = keyMeta.allowedQuotas;
-  if (Array.isArray(allowedQuotas) && allowedQuotas.length > 0) {
-    return { rows: await collectQuotaRows(allowedQuotas), keyMeta };
-  }
+  // A key still bound to the removed quota pools is refused everywhere, so it sees no rows.
+  if (hasRemovedQuotaPoolBinding(keyMeta)) return { rows: [], keyMeta };
   const catalogScope = keyMeta.catalogScope ?? "all";
   if (catalogScope === "combos") return { rows: [], keyMeta };
   const out: HealthRow[] = [];

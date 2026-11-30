@@ -53,7 +53,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const STUB_PATH = path.join(__dirname, "__stub_apiKeys.mjs");
 fs.writeFileSync(
   STUB_PATH,
-  `export const validateApiKey = (key) => globalThis.__mockValidateApiKey(key);\n`
+  `export const validateApiKey = (key) => globalThis.__mockValidateApiKey(key);\n` +
+    `export const isRemovedQuotaPoolBoundKey = async () => false;\n`
 );
 
 // Wire the stub to our local variable
