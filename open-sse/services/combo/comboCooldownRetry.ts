@@ -1,10 +1,11 @@
 /**
- * comboCooldownRetry.ts — pure decision helper for the quota-share combo
- * cooldown-aware retry (Variante A).
+ * comboCooldownRetry.ts — pure decision helper for the combo cooldown-aware
+ * retry (Variante A). It began with the since-removed quota-share combos and now
+ * applies to every combo strategy.
  *
  * Problem it solves
  * -----------------
- * In a single-connection quota-share combo (`qtSd/…`), when the upstream
+ * In a single-connection combo, when the upstream
  * returns a SHORT transient 429 (reset in a few seconds), the combo loop
  * treats the only target as locked-by-resilience, skips it, and crystallizes a
  * 429 `model_cooldown` to the client immediately — even though waiting a couple

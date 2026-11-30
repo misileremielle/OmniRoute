@@ -122,7 +122,6 @@ const HOVER_ONLY_KEPT: Array<{ file: string; marker: string; reason: string }> =
       ["KeyPolicyConnectionsTab.tsx", "selectedConnections.filter"],
       ["KeyPolicyGeneralTab.tsx", "extraScopes.filter"],
       ["KeyPolicyGeneralTab.tsx", "ipAllowlist.filter"],
-      ["KeyPolicyLimitsTab.tsx", "allowedQuotas.filter"],
       ["KeyPolicyModelsTab.tsx", "selectedModels.filter"],
     ] as const
   ).map(([name, marker]) => ({
@@ -139,21 +138,6 @@ const HOVER_ONLY_KEPT: Array<{ file: string; marker: string; reason: string }> =
     file: "src/app/(dashboard)/dashboard/combos/page.tsx",
     marker: "handleRemoveModel(index)",
     reason: "x at the end of a step line, among move up/down and test icons (unsaved builder).",
-  },
-  {
-    file: "src/app/(dashboard)/dashboard/costs/quota-share/components/PoolSchedulesCard.tsx",
-    marker: "patchReserve(index, ruleIndex, null)",
-    reason: "24px x that drops a reserve rule next to its inputs.",
-  },
-  {
-    file: "src/app/(dashboard)/dashboard/costs/quota-share/components/PoolWizard.tsx",
-    marker: "removeDimension(i)",
-    reason: "24px x that drops a dimension line of the wizard form.",
-  },
-  {
-    file: "src/app/(dashboard)/dashboard/costs/quota-share/components/PoolWizard.tsx",
-    marker: "removeAllocation(a.apiKeyId)",
-    reason: "24px x that drops a key line of the wizard form.",
   },
   {
     file: "src/app/(dashboard)/dashboard/providers/[id]/components/ModelCompatPopover.tsx",
@@ -261,19 +245,6 @@ test("the destructive row actions from the #19620 list use destructive-ghost", (
     [
       "src/app/(dashboard)/dashboard/cache/components/CacheEntriesTab.tsx",
       "handleDelete(entry.signature)",
-    ],
-    // Decision 1 (2026-11-14): hover-only red row/card deletes, checked in the browser.
-    [
-      "src/app/(dashboard)/dashboard/costs/quota-share/QuotaSharePageClient.tsx",
-      "handleDeleteGroup()",
-    ],
-    [
-      "src/app/(dashboard)/dashboard/costs/quota-share/components/PoolCard.tsx",
-      "onClick={onRemove}",
-    ],
-    [
-      "src/app/(dashboard)/dashboard/costs/quota-share/components/PoolSchedulesCard.tsx",
-      "setRows((prev) => prev.filter((_, i) => i !== index))",
     ],
   ];
   for (const [file, marker] of expected) {

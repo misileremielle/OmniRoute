@@ -175,12 +175,6 @@ export const ERROR_CODES: Record<string, ErrorCodeDef> = {
     httpStatus: 400,
     category: "COMBO",
   },
-  COMBO_006: {
-    code: "COMBO_006",
-    message: "This combo is managed by Quota Share and cannot be modified here",
-    httpStatus: 409,
-    category: "COMBO",
-  },
   COMBO_007: {
     code: "COMBO_007",
     message: "Combo not found",

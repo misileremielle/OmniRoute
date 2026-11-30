@@ -59,11 +59,11 @@ describe("comboErrorResponse", () => {
   });
 
   it("respects an explicit status override", async () => {
-    const res = comboErrorResponse("COMBO_006", 409, { name: "qs:foo" });
+    const res = comboErrorResponse("COMBO_004", 409, { name: "dup:foo" });
     assert.equal(res.status, 409);
     const body = await res.json();
-    assert.equal(body.error.code, "COMBO_006");
-    assert.deepEqual(body.error.details, { name: "qs:foo" });
+    assert.equal(body.error.code, "COMBO_004");
+    assert.deepEqual(body.error.details, { name: "dup:foo" });
   });
 
   it("attaches x-request-id when a Request is supplied", async () => {
@@ -92,7 +92,7 @@ describe("comboErrorResponse", () => {
   });
 });
 
-describe("all five route 4xx branches have a defined COMBO_* code", () => {
+describe("the route 4xx branches have a defined COMBO_* code", () => {
   // The route uses these codes; this is a regression test against accidental
   // removal of a code from the catalog (would break clients parsing `code`).
   const expectedCodes = [
@@ -101,7 +101,6 @@ describe("all five route 4xx branches have a defined COMBO_* code", () => {
     "COMBO_003", // composite tier config (route.ts L117)
     "COMBO_004", // name collision (route.ts L124)
     "COMBO_005", // DAG validation (route.ts L139)
-    "COMBO_006", // quota-share conflict 409 (route.ts L71-78)
     "COMBO_007", // not found 404 (route.ts L31)
   ] as const;
 

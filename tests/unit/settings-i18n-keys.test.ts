@@ -93,19 +93,21 @@ const resilienceTabSettingsKeys = [
   "resilienceMaxWaitPerAttempt",
 ];
 
-const quotaShareResilienceSettingsMessages = {
+const comboCooldownResilienceSettingsMessages = {
   resilienceComboCooldownWaitTitle: "Combo cooldown wait",
   resilienceComboCooldownWaitDesc:
     "For all combo strategies: wait out a short transient cooldown and re-dispatch instead of returning a 429 immediately. Never waits on quota_exhausted.",
   resilienceComboCooldownWaitToggleDesc: "All combo strategies; never waits on quota_exhausted.",
   resilienceComboCooldownMaxWaitMs: "Maximum wait per attempt",
   resilienceComboCooldownBudgetMs: "Total wait budget",
-  resilienceQuotaShareConcurrencyTitle: "Quota-share per-connection concurrency",
-  resilienceQuotaShareConcurrencyDesc:
-    "For quota-share combos only: when a connection sets a Max Concurrent cap, serialize concurrent requests to that subscription account so it is never flooded past its ceiling. Excess requests wait in the queue instead of getting a 429. The cap comes from each connection's Max Concurrent field; this switch only enables or disables honoring it.",
-  resilienceQuotaShareConcurrencyToggleDesc:
-    "Quota-share combos only; honors each connection's Max Concurrent cap.",
 };
+
+// Quota share was removed; its concurrency labels must not come back.
+const removedQuotaShareResilienceKeys = [
+  "resilienceQuotaShareConcurrencyTitle",
+  "resilienceQuotaShareConcurrencyDesc",
+  "resilienceQuotaShareConcurrencyToggleDesc",
+];
 
 const sourceScanSkipDirs = new Set([
   ".build",
@@ -313,10 +315,13 @@ test("all locales include translated resilience tab labels", () => {
   }
 });
 
-test("English includes quota-share resilience labels", () => {
-  for (const [key, expected] of Object.entries(quotaShareResilienceSettingsMessages)) {
+test("English includes combo cooldown resilience labels", () => {
+  for (const [key, expected] of Object.entries(comboCooldownResilienceSettingsMessages)) {
     assert.equal(en.settings?.[key], expected, `en.settings.${key} should render correctly`);
     assert.ok(!en.settings[key].startsWith("__MISSING__:"), `en.settings.${key} is not a marker`);
+  }
+  for (const key of removedQuotaShareResilienceKeys) {
+    assert.equal(en.settings?.[key], undefined, `en.settings.${key} was removed with Quota share`);
   }
 });
 

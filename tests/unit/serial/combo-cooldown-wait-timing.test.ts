@@ -1,7 +1,7 @@
 /**
- * tests/unit/serial/combo-quota-share-cooldown-wait-timing.test.ts
+ * tests/unit/serial/combo-cooldown-wait-timing.test.ts
  *
- * Extracted from tests/unit/combo-quota-share-cooldown-wait.test.ts (#6803).
+ * Extracted from tests/unit/combo-cooldown-wait-strategies.test.ts (#6803).
  *
  * The quota_exhausted scenario below asserts a wall-clock ceiling
  * (`elapsed < 10000`) around a handleComboChat() call that also performs real
@@ -17,7 +17,7 @@
  * was the dominant source of contention, matching the repo's established
  * remedy pattern for this class of test.
  *
- * The non-quota-share (priority) scenario was UPDATED for the "universal
+ * The priority scenario was UPDATED for the "universal
  * cooldown-aware retry" change: comboCooldownWait is no longer gated on
  * `strategy === "quota-share"` — every combo strategy now waits out a SHORT
  * transient 429 and re-dispatches via the same resolveComboCooldownWaitDecision
@@ -80,7 +80,7 @@ function okResponse() {
 
 function comboOf(strategy: string) {
   return {
-    name: `qtSd/${strategy}-${Math.random().toString(16).slice(2, 8)}`,
+    name: `cooldown/${strategy}-${Math.random().toString(16).slice(2, 8)}`,
     strategy,
     models: ["openai/gpt-4"],
     config: { maxRetries: 0, retryDelayMs: 0, fallbackDelayMs: 0, maxSetRetries: 0 },
@@ -108,7 +108,7 @@ test.after(async () => {
   }
 });
 
-test("quota-share: 403 quota_exhausted → NO wait, error propagated immediately", async () => {
+test("fill-first: 403 quota_exhausted → NO wait, error propagated immediately", async () => {
   let calls = 0;
   const handleSingleModel = async () => {
     calls += 1;
@@ -118,7 +118,7 @@ test("quota-share: 403 quota_exhausted → NO wait, error propagated immediately
   const startedAt = Date.now();
   const res = await handleComboChat({
     body: { model: "openai/gpt-4" },
-    combo: comboOf("quota-share"),
+    combo: comboOf("fill-first"),
     handleSingleModel,
     isModelAvailable: async () => true,
     log: createLog() as never,
@@ -144,7 +144,7 @@ test("quota-share: 403 quota_exhausted → NO wait, error propagated immediately
   );
 });
 
-test("non quota-share (priority): short 429 cooldown → waits and re-dispatches (2nd pass 200)", async () => {
+test("priority: short 429 cooldown → waits and re-dispatches (2nd pass 200)", async () => {
   let calls = 0;
   const handleSingleModel = async () => {
     calls += 1;
@@ -174,7 +174,7 @@ test("non quota-share (priority): short 429 cooldown → waits and re-dispatches
   );
 });
 
-test("non quota-share (priority): a quota_exhausted lock drives the decision with a SHORT wait → NO wait (the reason allow-list is the PRIMARY barrier; the maxWaitMs ceiling does NOT cover this)", async () => {
+test("priority: a quota_exhausted lock drives the decision with a SHORT wait → NO wait (the reason allow-list is the PRIMARY barrier; the maxWaitMs ceiling does NOT cover this)", async () => {
   // THE regression guard for the two-barrier policy documented in
   // comboCooldownRetry.ts ("SECURITY — quota_exhausted must be excluded" /
   // "The small maxWaitMs ceiling is the second barrier").
@@ -241,7 +241,7 @@ test("non quota-share (priority): a quota_exhausted lock drives the decision wit
   );
 });
 
-test("non quota-share (priority) with comboCooldownWait disabled → 429 propagated, NO wait", async () => {
+test("priority with comboCooldownWait disabled → 429 propagated, NO wait", async () => {
   let calls = 0;
   const handleSingleModel = async () => {
     calls += 1;

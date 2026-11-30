@@ -1,9 +1,9 @@
 /**
- * TDD (integration) — quota-share combo cooldown-aware retry (Variante A),
+ * TDD (integration) — combo cooldown-aware retry (Variante A) across strategies,
  * exercised through handleComboChat.
  *
  * Scenarios (modelled on model-lockout-max-cooldown.test.ts):
- *  1. strategy="quota-share", single connection, model hits a 429 with a SHORT
+ *  1. strategy="fill-first", single connection, model hits a 429 with a SHORT
  *     retry-after → the combo WAITS out the cooldown and re-dispatches; the 2nd
  *     pass (lock expired) returns 200 instead of propagating the 429.
  *  2. A 403 (quota_exhausted, locked until midnight) → NO wait, the 403/429 is
@@ -17,7 +17,7 @@
  * waitForCooldownAwareRetry elapses fast and the model lock expires naturally.
  *
  * Scenarios 2 and 4 assert a wall-clock ceiling and were extracted to
- * tests/unit/serial/combo-quota-share-cooldown-wait-timing.test.ts (#6803) —
+ * tests/unit/serial/combo-cooldown-wait-timing.test.ts (#6803) —
  * see that file's header for why.
  */
 import test from "node:test";
@@ -85,7 +85,7 @@ function rateLimitResponseWithRetryAfter(status: number, retryAfterMs: number) {
 
 function comboOf(strategy: string) {
   return {
-    name: `qtSd/${strategy}-${Math.random().toString(16).slice(2, 8)}`,
+    name: `cooldown/${strategy}-${Math.random().toString(16).slice(2, 8)}`,
     strategy,
     models: ["openai/gpt-4"],
     config: { maxRetries: 0, retryDelayMs: 0, fallbackDelayMs: 0, maxSetRetries: 0 },
@@ -113,7 +113,7 @@ test.after(async () => {
   }
 });
 
-test("quota-share: short 429 cooldown → waits and re-dispatches (2nd pass 200)", async () => {
+test("fill-first: short 429 cooldown → waits and re-dispatches (2nd pass 200)", async () => {
   let calls = 0;
   const handleSingleModel = async () => {
     calls += 1;
@@ -125,7 +125,7 @@ test("quota-share: short 429 cooldown → waits and re-dispatches (2nd pass 200)
   const startedAt = Date.now();
   const res = await handleComboChat({
     body: { model: "openai/gpt-4" },
-    combo: comboOf("quota-share"),
+    combo: comboOf("fill-first"),
     handleSingleModel,
     isModelAvailable: async () => true,
     log: createLog() as never,
@@ -142,14 +142,13 @@ test("quota-share: short 429 cooldown → waits and re-dispatches (2nd pass 200)
   );
 });
 
-// NOTE: "quota-share: 403 quota_exhausted → NO wait" and "non quota-share
-// (priority): 429 propagated immediately, NO wait" were extracted to
-// tests/unit/serial/combo-quota-share-cooldown-wait-timing.test.ts (#6803) —
+// NOTE: "fill-first: 403 quota_exhausted → NO wait" and "priority: 429 propagated immediately, NO wait" were extracted to
+// tests/unit/serial/combo-cooldown-wait-timing.test.ts (#6803) —
 // both assert a wall-clock ceiling that flaked under CI-runner load; the
 // serial dir (--test-concurrency=1) removes the intra-suite contention that
 // caused it.
 
-test("quota-share: client abort during the wait → 499", async () => {
+test("fill-first: client abort during the wait → 499", async () => {
   const controller = new AbortController();
   let calls = 0;
   const handleSingleModel = async () => {
@@ -163,7 +162,7 @@ test("quota-share: client abort during the wait → 499", async () => {
 
   const res = await handleComboChat({
     body: { model: "openai/gpt-4" },
-    combo: comboOf("quota-share"),
+    combo: comboOf("fill-first"),
     handleSingleModel,
     isModelAvailable: async () => true,
     log: createLog() as never,
@@ -175,7 +174,7 @@ test("quota-share: client abort during the wait → 499", async () => {
   assert.equal(res.status, 499, "abort during the cooldown wait must return 499");
 });
 
-test("quota-share with comboCooldownWait disabled → 429 propagated, NO wait", async () => {
+test("fill-first with comboCooldownWait disabled → 429 propagated, NO wait", async () => {
   let calls = 0;
   const handleSingleModel = async () => {
     calls += 1;
@@ -184,7 +183,7 @@ test("quota-share with comboCooldownWait disabled → 429 propagated, NO wait", 
 
   const res = await handleComboChat({
     body: { model: "openai/gpt-4" },
-    combo: comboOf("quota-share"),
+    combo: comboOf("fill-first"),
     handleSingleModel,
     isModelAvailable: async () => true,
     log: createLog() as never,
@@ -202,7 +201,7 @@ test("quota-share with comboCooldownWait disabled → 429 propagated, NO wait", 
 // #7360: the "default" combo (strategy=auto, two gemma-4 models) was crystallizing
 // a 503 "all targets exhausted" ~6s after both targets hit a real Gemini TPM/RPM
 // 429 (retry-after ~58s), instead of holding the request and retrying once the
-// lower-cooldown target recovered. Mirrors the quota-share scenario above but with
+// lower-cooldown target recovered. Mirrors the fill-first scenario above but with
 // TWO distinct model targets and two DIFFERENT retry-after hints, to prove the
 // combo (a) extends the wait to the "auto" strategy and (b) picks the target with
 // the SMALLER remaining cooldown to retry, not just the first one in the list.

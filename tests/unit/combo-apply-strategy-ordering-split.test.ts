@@ -5,14 +5,14 @@ import { applyStrategyOrdering } from "@omniroute/open-sse/services/combo/applyS
 import { resetDbInstance } from "@/lib/db/core.ts";
 
 // Split guard for Block J Task 3: the non-`auto` strategy-ordering chain
-// (lkgp / strict-random / random / fill-first / p2c / ... / quota-share) was
+// (lkgp / strict-random / random / fill-first / p2c / ... / quota-weighted) was
 // extracted verbatim into applyStrategyOrdering. These tests pin the exits that
 // need no DB/deck state (random / fill-first / unknown); the DB-backed branches
-// (lkgp, reset-*, quota-share) are covered end-to-end by the 47 consumer tests
+// (lkgp, reset-*, quota-weighted) are covered end-to-end by the 47 consumer tests
 // (router-strategies / combo-strategy-fallbacks / rr-session-stickiness).
 
 after(() => {
-  // some branches (lkgp/quota-share) may touch the DB singleton; release handles.
+  // some branches (lkgp/quota-weighted) may touch the DB singleton; release handles.
   resetDbInstance();
 });
 

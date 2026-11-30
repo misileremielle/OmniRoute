@@ -1402,11 +1402,6 @@
       "count": 9
     }
   },
-  "tests/integration/quota-pools-usage.test.ts": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
   "tests/integration/resilience-http-e2e.test.ts": {
     "typescript/no-explicit-any": {
       "count": 3
@@ -2300,11 +2295,6 @@
       "count": 5
     }
   },
-  "tests/unit/db-provider-plans.test.ts": {
-    "typescript/no-explicit-any": {
-      "count": 1
-    }
-  },
   "tests/unit/db-providers-crud.test.ts": {
     "no-unused-vars": {
       "count": 1
@@ -2316,21 +2306,6 @@
   "tests/unit/db-proxies-crud.test.ts": {
     "typescript/no-explicit-any": {
       "count": 6
-    }
-  },
-  "tests/unit/db-quota-consumption.test.ts": {
-    "typescript/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "tests/unit/db-quota-migrations-idempotency.test.ts": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
-  "tests/unit/db-quota-pools.test.ts": {
-    "typescript/no-explicit-any": {
-      "count": 1
     }
   },
   "tests/unit/db-read-cache.test.ts": {
@@ -2944,73 +2919,13 @@
       "count": 6
     }
   },
-  "tests/unit/quota-email-privacy.test.ts": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
-  "tests/unit/quota-enforce.test.ts": {
-    "no-unused-vars": {
-      "count": 6
-    }
-  },
   "tests/unit/quota-fetch-throttle-scope-6911.test.ts": {
     "no-unused-vars": {
       "count": 1
     }
   },
-  "tests/unit/quota-groups-crud.test.ts": {
-    "typescript/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "tests/unit/quota-groups-migration.test.ts": {
-    "typescript/no-explicit-any": {
-      "count": 1
-    }
-  },
   "tests/unit/quota-helpers.test.ts": {
     "typescript/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "tests/unit/quota-phase2.test.ts": {
-    "no-unused-vars": {
-      "count": 2
-    }
-  },
-  "tests/unit/quota-pool-connections.test.ts": {
-    "typescript/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "tests/unit/quota-pool-delete-prune.test.ts": {
-    "typescript/no-explicit-any": {
-      "count": 2
-    }
-  },
-  "tests/unit/quota-pool-single-provider.test.ts": {
-    "typescript/no-explicit-any": {
-      "count": 9
-    }
-  },
-  "tests/unit/quota-redis-store.test.ts": {
-    "no-unused-vars": {
-      "count": 2
-    }
-  },
-  "tests/unit/quota-spend-recorder.test.ts": {
-    "no-unused-vars": {
-      "count": 3
-    }
-  },
-  "tests/unit/quota-store-factory.test.ts": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
-  "tests/unit/quota-summed-budget.test.ts": {
-    "no-unused-vars": {
       "count": 1
     }
   },
@@ -3516,11 +3431,6 @@
   "tests/unit/tryBackedChat.test.ts": {
     "no-unused-vars": {
       "count": 2
-    }
-  },
-  "tests/unit/ui/allocation-table.test.tsx": {
-    "no-unused-vars": {
-      "count": 1
     }
   },
   "tests/unit/ui/combo-defaults-fusion-5598.test.tsx": {

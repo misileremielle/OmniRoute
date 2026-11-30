@@ -16,7 +16,9 @@ function sectionItems(sectionId: string) {
 
 test("HIDEABLE_SIDEBAR_ITEM_IDS does NOT contain costs-quota-plans (retired)", () => {
   assert.ok(
-    !(sidebarVisibility.HIDEABLE_SIDEBAR_ITEM_IDS as readonly string[]).includes("costs-quota-plans"),
+    !(sidebarVisibility.HIDEABLE_SIDEBAR_ITEM_IDS as readonly string[]).includes(
+      "costs-quota-plans"
+    ),
     "costs-quota-plans must have been removed from HIDEABLE_SIDEBAR_ITEM_IDS"
   );
 });
@@ -27,8 +29,12 @@ test("costs section does not include costs-quota-plans item (retired)", () => {
   assert.ok(!ids.includes("costs-quota-plans"), "costs section must NOT include costs-quota-plans");
 });
 
-test("costs section does NOT contain costs-quota-share (removed from section, kept in HIDEABLE list)", () => {
+test("costs section does NOT contain costs-quota-share (Quota share was removed)", () => {
   const items = sectionItems("costs");
   const ids = items.map((i) => i.id);
-  assert.ok(!ids.includes("costs-quota-share"), "costs-quota-share was removed from section children");
+  assert.ok(ids.length > 0, "the costs section must still list its items");
+  assert.ok(
+    !ids.includes("costs-quota-share"),
+    "costs-quota-share must not be in the costs section"
+  );
 });

@@ -61,14 +61,13 @@ test("genuinely non-codex model stays non-codex (bridge then rejects it)", async
   assert.notEqual(info.provider, "codex");
 });
 
-test("quota-shared model id unwraps provider and model directly", async () => {
+test("a former quota-share (qtSd/) id is no longer unwrapped; the resolver decides", async () => {
   let calls = 0;
   const resolver: ModelResolver = async (m) => {
     calls += 1;
     return { provider: "qtSd", model: m };
   };
   const info = await resolveCodexWsModelInfo("qtSd/omni/codex/gpt-5.6-luna", resolver);
-  assert.equal(info.provider, "codex");
-  assert.equal(info.model, "gpt-5.6-luna");
-  assert.equal(calls, 0, "should unwrap quota model without calling resolver");
+  assert.equal(calls, 1, "Quota share was removed: the id goes through the normal resolver");
+  assert.notEqual(info.provider, "codex", "so the bridge rejects it like any non-codex model");
 });

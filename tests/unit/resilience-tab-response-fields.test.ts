@@ -15,7 +15,6 @@ const REQUIRED_RESPONSE_FIELDS = [
   "providerBreaker",
   "waitForCooldown",
   "comboCooldownWait",
-  "quotaShareConcurrencyLimit",
   "providerCooldown",
 ];
 
@@ -35,19 +34,22 @@ test("ResilienceTab maps every rendered /api/resilience field into component sta
     );
   }
 
-  for (const field of ["comboCooldownWait", "quotaShareConcurrencyLimit"]) {
+  for (const field of ["comboCooldownWait"]) {
     assert.match(
       source,
       new RegExp(`value=\\{data\\.${field}\\}`),
       `ResilienceTab should render ${field}; missing state mapping would crash the page`
     );
   }
+
+  // Quota share was removed with its per-connection concurrency card.
+  assert.doesNotMatch(source, /quotaShareConcurrencyLimit/);
 });
 
 test("/api/resilience returns rendered card fields after GET and PATCH", () => {
   const source = fs.readFileSync(RESILIENCE_ROUTE_PATH, "utf8");
 
-  for (const field of ["comboCooldownWait", "quotaShareConcurrencyLimit", "providerCooldown"]) {
+  for (const field of ["comboCooldownWait", "providerCooldown"]) {
     assert.match(
       source,
       new RegExp(`${field}:\\s*resilience\\.${field}\\b`),

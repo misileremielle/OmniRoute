@@ -13,6 +13,8 @@
  *   B7 the CLIENT_API middleware answers 403 QUOTA_POOL_REMOVED in both REQUIRE_API_KEY
  *      modes; with REQUIRE_API_KEY=false it must not degrade the key to anonymous.
  *   B8 a pool-bound key that is also disabled keeps the ordinary invalid-key refusal.
+ *   B9 a key without a binding keeps its ordinary model allowlist: an allowlisted model
+ *      passes, any other gets the neutral 403 permission_denied (not a quota code).
  */
 
 import test from "node:test";
@@ -123,6 +125,28 @@ test("B3: a key without a pool binding keeps its access", async () => {
     "openai/gpt-4o"
   );
   assert.equal(result.rejection, null);
+});
+
+test("B9: a key without a pool binding keeps its ordinary model allowlist", async () => {
+  const created = await apiKeysDb.createApiKey("plain-b9", MACHINE_ID);
+  await apiKeysDb.updateApiKeyPermissions(created.id, { allowedModels: ["openai/gpt-4.1"] });
+  apiKeysDb.resetApiKeyState();
+
+  const allowed = await policy.enforceApiKeyPolicy(
+    bearer("http://localhost/api/v1/chat/completions", created.key),
+    "openai/gpt-4.1"
+  );
+  assert.equal(allowed.rejection, null, "an allowlisted model passes");
+
+  const blocked = await policy.enforceApiKeyPolicy(
+    bearer("http://localhost/api/v1/chat/completions", created.key),
+    "anthropic/claude-3-7-sonnet"
+  );
+  assert.ok(blocked.rejection, "a model outside the allowlist is refused");
+  assert.equal(blocked.rejection.status, 403);
+  const error = await errorCode(blocked.rejection);
+  assert.match(String(error.message), /not allowed for this API key/);
+  assert.equal(error.code, "permission_denied", "the neutral 403 code, not a quota code");
 });
 
 test("B4: quota-recoveries refuses the pool-bound key before any ticket lookup", async () => {

@@ -24,8 +24,6 @@
     "tests/unit/provider-validation-specialty.test.ts",
     "tests/unit/providerlimits-quotanormalize-split.test.ts",
     "tests/unit/quota-email-privacy.test.ts",
-    "tests/unit/quota-enforce.test.ts",
-    "tests/unit/quota-spend-recorder.test.ts",
     "tests/unit/ratelimitmanager-headers-split.test.ts",
     "tests/unit/repro-13999-mid-stream-error.test.ts",
     "tests/unit/request-logger-endpoints.test.ts",

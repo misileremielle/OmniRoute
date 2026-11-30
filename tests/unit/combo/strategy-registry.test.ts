@@ -4,8 +4,8 @@
  * The combo pipeline used to branch on raw string comparisons of the strategy name
  * scattered across ~12 slices. Those decisions now live in a typed trait registry
  * (`open-sse/services/combo/strategyRegistry.ts`). This suite pins:
- *   1. coverage — every canonical strategy (21 public + internal `quota-share`) has an
- *      entry, and the known-symbols gate's HANDLED_COMBO_STRATEGIES is derived from it;
+ *   1. coverage — every canonical strategy (the 22 public ones; the fork removed the
+ *      internal `quota-share`) has an entry, and the known-symbols gate's HANDLED_COMBO_STRATEGIES is derived from it;
  *   2. the safe default — an unknown strategy resolves to the exact fall-through of the
  *      former `else` chains (prototype keys included);
  *   3. parity — for every strategy, each trait reproduces the decision the former
@@ -55,7 +55,6 @@ const LEGACY_DECISIONS: { [K in keyof StrategyTraits]: (s: string) => StrategyTr
       "cache-optimized",
       "headroom",
       "quota-weighted",
-      "quota-share",
     ];
     return (reordering.includes(s) ? s : "declared") as StrategyTraits["ordering"];
   },
@@ -96,13 +95,10 @@ const LEGACY_DECISIONS: { [K in keyof StrategyTraits]: (s: string) => StrategyTr
   // targetResolution.ts modelOrderPreservingStrategies (#8370); round-robin joined it in #20191
   // so a cross-model affinity reorder no longer pins every request to one rotation target.
   promptCacheAffinityScope: (s) =>
-    ["priority", "weighted", "fill-first", "quota-share", "jev", "round-robin"].includes(s)
-      ? "model"
-      : "global",
+    ["priority", "weighted", "fill-first", "jev", "round-robin"].includes(s) ? "model" : "global",
   // promptCacheAffinity.ts shouldProtectOriginalFirst (#8370)
   protectsFirstTargetFromAffinity: (s) =>
     s === "auto" ||
-    s === "quota-share" ||
     s === "weighted" ||
     s === "priority" ||
     s === "fill-first" ||
@@ -118,16 +114,15 @@ const LEGACY_DECISIONS: { [K in keyof StrategyTraits]: (s: string) => StrategyTr
   // executeTargetGates.ts quota-exhaustion cutoff (`!== "auto"`)
   appliesQuotaCutoffGate: (s) => s !== "auto",
   // targetResolution.ts in-flight slot transfer
-  inflightReservation: (s) =>
-    s === "quota-weighted" ? "quota-weighted" : s === "quota-share" ? "quota-share" : "none",
-  // combo.ts quotaShareConcurrencyEnabled
-  quotaShareConcurrencySlot: (s) => s === "quota-share",
+  inflightReservation: (s) => (s === "quota-weighted" ? "quota-weighted" : "none"),
   // comboSetup.ts relayConfig + executeTargetAttempt.ts handoff
   contextRelay: (s) => s === "context-relay",
 };
 
-test("registry covers every canonical strategy (22 public + quota-share) and nothing else", () => {
-  assert.equal(CANONICAL.length, 23);
+test("registry covers every canonical strategy (22 public, no internal) and nothing else", () => {
+  assert.deepEqual([...INTERNAL_ROUTING_STRATEGY_VALUES], []);
+  assert.equal(CANONICAL.length, 22);
+  assert.ok(!(CANONICAL as readonly string[]).includes("quota-share"));
   assert.deepEqual([...REGISTERED_COMBO_STRATEGIES].sort(), [...CANONICAL].sort());
   for (const strategy of CANONICAL) {
     assert.ok(Object.hasOwn(COMBO_STRATEGY_REGISTRY, strategy), `missing ${strategy}`);

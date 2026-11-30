@@ -7,7 +7,6 @@ import path from "node:path";
 // stores parse. Every client OmniRoute creates opts back into RESP2 (`protocol: 2`).
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const CLIENT_SOURCES = [
-  "src/lib/quota/redisQuotaStore.ts",
   "src/shared/utils/rateLimiter.ts",
   "open-sse/services/cache/redisVectorStore.ts",
   "src/lib/warmupScheduler/circuitBreakerFactory.ts",

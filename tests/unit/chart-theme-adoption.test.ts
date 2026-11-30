@@ -8,7 +8,6 @@ const THEMED_FILES = [
   "src/shared/components/analytics/rechartsUsageCharts.tsx",
   "src/app/(dashboard)/dashboard/analytics/components/ProviderCharts.tsx",
   "src/app/(dashboard)/dashboard/costs/components/CostCharts.tsx",
-  "src/app/(dashboard)/dashboard/costs/quota-share/components/BurnRateChartInner.tsx",
 ];
 
 for (const file of THEMED_FILES) {
@@ -30,8 +29,4 @@ test("the charts the kit LineChart covers use it; the ones it cannot draw stay o
   const provider = readFileSync(THEMED_FILES[1], "utf8");
   assert.match(provider, /domain=\{\[0, 100\]\}/);
   assert.match(provider, /connectNulls/);
-  // A projection: dashed, with no Y axis.
-  const burnRate = readFileSync(THEMED_FILES[3], "utf8");
-  assert.match(burnRate, /strokeDasharray="4 2"/);
-  assert.match(burnRate, /<YAxis hide \/>/);
 });

@@ -266,7 +266,7 @@ test("models/health: restricted keys see only their models", async () => {
   assert.ok(body.data.length > 0, "restricted key should see its glm models");
   for (const item of body.data) {
     assert.ok(
-      String(item.id).startsWith(`${GLM_ALIAS}/`) || String(item.id).startsWith("qtSd/"),
+      String(item.id).startsWith(`${GLM_ALIAS}/`),
       `restricted key leaked: ${String(item.id)}`
     );
   }
