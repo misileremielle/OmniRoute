@@ -50,7 +50,6 @@ export default function Breadcrumbs() {
   const pathname = usePathname();
   const t = useTranslations("breadcrumbs");
   const tSidebar = useTranslations("sidebar");
-  const tTeams = useTranslations("teamCosts");
   if (!pathname || pathname === "/dashboard") return null;
 
   const translators = { breadcrumbs: t, sidebar: tSidebar };
@@ -58,10 +57,7 @@ export default function Breadcrumbs() {
   const crumbs = segments.map((seg, idx) => {
     const href = "/" + segments.slice(0, idx + 1).join("/");
     return {
-      label:
-        seg === "teams" && segments[idx - 1] === "costs"
-          ? tTeams("selectTeam")
-          : getLabel(seg, href, translators),
+      label: getLabel(seg, href, translators),
       href,
       isLast: idx === segments.length - 1,
       // A prefix that only groups sub-routes has no page: its URL is a 404.

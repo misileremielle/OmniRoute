@@ -1,4 +1,4 @@
-// Step-11 fix 3: every reader that must see all usage (limits, quotas, team budgets, rollups,
+// Step-11 fix 3: every reader that must see all usage (limits, quotas, rollups,
 // resets, identity repair) writes the queued log rows before it reads. Batching is on here.
 //
 // Method: wrap the handle's prepare() and record the queue length at the first statement that
@@ -23,9 +23,6 @@ const apiKeySpend = await import("../../src/lib/db/apiKeySpend.ts");
 const tokenLimitCounter = await import("../../open-sse/services/tokenLimitCounter.ts");
 const tokenLimits = await import("../../src/lib/db/tokenLimits.ts");
 const selfService = await import("../../src/lib/usage/apiKeySelfService.ts");
-const teamLimits = await import("../../src/lib/usage/teamUsageLimits.ts");
-const teams = await import("../../src/lib/db/teams.ts");
-const keys = await import("../../src/lib/db/apiKeys.ts");
 const usageStats = await import("../../src/lib/usage/usageStats.ts");
 const antigravity = await import("../../open-sse/services/usage/antigravity.ts");
 const aggregate = await import("../../src/lib/usage/aggregateHistory.ts");
@@ -150,24 +147,6 @@ test("the self-service status reads after a flush", async () => {
       {},
       { adminPreview: true }
     )
-  );
-});
-
-test("the team budget counts a queued row", async () => {
-  const team = teams.createTeam({ name: "Readers", maxBudgetUsd: 1000, budgetDuration: "7d" });
-  const key = await keys.createApiKey("readers", "log-batch-readers");
-  teams.assignApiKeyBillingTeam(key.id, team.id, iso(NOW - 86_400_000));
-  core
-    .getDbInstance()
-    .prepare("UPDATE teams SET budget_reset_at = ? WHERE id = ?")
-    .run(iso(NOW + 86_400_000), team.id);
-  await queueUsage({ apiKeyId: key.id });
-  await assertFlushesFirst("getTeamUsageLimitStatusForTeam", () =>
-    teamLimits.getTeamUsageLimitStatusForTeam(team.id, NOW)
-  );
-  await queueUsage({ apiKeyId: key.id });
-  await assertFlushesFirst("getTeamUsageLimitStatusForApiKey", () =>
-    teamLimits.getTeamUsageLimitStatusForApiKey(key.id, NOW)
   );
 });
 

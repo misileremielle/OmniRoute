@@ -75,7 +75,6 @@ const HEADER_DESCRIPTIONS: Partial<Record<HideableSidebarItemId | "proxy", strin
   providers: "providerDescription",
   combos: "comboDescription",
   costs: "costsDescription",
-  "costs-teams": "teamsDescription",
   analytics: "analyticsDescription",
   cache: "cacheDescription",
   quota: "limitsDescription",

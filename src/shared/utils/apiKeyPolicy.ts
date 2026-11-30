@@ -37,7 +37,6 @@ import {
 import { resolveQuotaKeyScope } from "@/lib/quota/quotaKey";
 import { isQuotaModelName, parseQuotaModelName } from "@/lib/quota/quotaModelNaming";
 import { buildApiKeyUsageLimitPolicyRejection } from "@/lib/usage/apiKeyUsageLimits";
-import { buildTeamUsageLimitPolicyRejection } from "@/lib/usage/teamUsageLimits";
 import { ALL_COMBOS_ACCESS_RULE } from "@/shared/constants/comboAccess";
 import { hasApiKeyModelRestrictions } from "./resolvedModelAccess";
 import { resolveSelfLoopBearer } from "@/shared/middleware/chatAdmissionIdentity";
@@ -441,7 +440,7 @@ export interface ApiKeyPolicyResult {
 }
 
 type PolicyValidationStage =
-  "validateEndpointAccess" | "validateTeamUsage" | "validateQuotaAccess" | "validateModelAccess";
+  "validateEndpointAccess" | "validateQuotaAccess" | "validateModelAccess";
 
 export interface EnforceApiKeyPolicyOptions {
   /** Test/diagnostic observer; it cannot alter policy outcomes. */
@@ -536,15 +535,6 @@ async function validateKeyScheduleAndUsage(context: PolicyContext): Promise<Resp
   } catch (error) {
     log.error("API_POLICY", "API key USD usage limit check failed. Request blocked.", { error });
     return errorResponse(HTTP_STATUS.SERVICE_UNAVAILABLE, "API key usage limit unavailable");
-  }
-}
-
-async function validateTeamUsage(context: PolicyContext): Promise<Response | null> {
-  try {
-    return await buildTeamUsageLimitPolicyRejection(context.request, context.apiKeyInfo.id);
-  } catch (error) {
-    log.error("API_POLICY", "Team shared usage limit check failed. Request blocked.", { error });
-    return errorResponse(HTTP_STATUS.SERVICE_UNAVAILABLE, "Team usage limit unavailable");
   }
 }
 
@@ -1011,8 +1001,7 @@ function unresolvedScopedKeyRejection(selfLoopScope: SelfLoopScope): Response | 
 }
 
 /**
- * Endpoint, Team usage, quota and model access checks, in this fixed order (endpoint
- * authorization must precede any Team budget lookup). The first rejection wins.
+ * Endpoint, quota and model access checks, in this fixed order. The first rejection wins.
  */
 async function runAccessValidators(
   context: PolicyContext,
@@ -1020,7 +1009,6 @@ async function runAccessValidators(
 ): Promise<Response | null> {
   const stages: Array<[PolicyValidationStage, () => Response | null | Promise<Response | null>]> = [
     ["validateEndpointAccess", () => validateEndpointAccess(context)],
-    ["validateTeamUsage", () => validateTeamUsage(context)],
     ["validateQuotaAccess", () => validateQuotaAccess(context)],
     ["validateModelAccess", () => validateModelAccess(context)],
   ];
