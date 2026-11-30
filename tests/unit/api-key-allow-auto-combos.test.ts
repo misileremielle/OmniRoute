@@ -106,7 +106,7 @@ test("R3: the deny predicate classifies bare auto and auto/* for an opted-out ke
   // Never touches anything that is not an auto/* id, even when opted out.
   assert.equal(isAutoComboDeniedForKey(optedOut, "claude-haiku"), false);
   assert.equal(isAutoComboDeniedForKey(optedOut, "codex/gpt-5.6-sol-xhigh"), false);
-  assert.equal(isAutoComboDeniedForKey(optedOut, "qtSd/pool-1"), false);
+  assert.equal(isAutoComboDeniedForKey(optedOut, "team-combo/pool-1"), false);
   // Explicit combo syntax remains ordinary combo syntax, even when the stored
   // combo itself is named "auto".
   assert.equal(isAutoComboDeniedForKey(optedOut, "combo/auto"), false);

@@ -99,7 +99,7 @@ export const waitForCooldownSettingsSchema = z
   })
   .strict();
 
-// Quota-share combo cooldown-aware retry (Variante A). Bounds mirror
+// Combo cooldown-aware retry (Variante A). Bounds mirror
 // normalizeComboCooldownWaitSettings: a single wait <= 30s, <= 10 attempts.
 export const comboCooldownWaitSettingsSchema = z
   .object({

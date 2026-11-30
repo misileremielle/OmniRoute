@@ -8,7 +8,7 @@
  * can honor it:
  *
  *   - resolveMaxConcurrentByConnection: batch-resolves a Map<connectionId, cap>
- *     for a set of targets (used by the quota-share strategy gating).
+ *     for a set of targets.
  *   - makeConnectionConcurrencyResolver: a cached per-target resolver returning
  *     the effective semaphore maxConcurrency (used by the round-robin loop).
  *

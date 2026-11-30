@@ -198,8 +198,7 @@ export type AutoProviderCandidate = ProviderCandidate & {
   /**
    * When true, this candidate's auto-combo score is multiplied by
    * QUOTA_SOFT_DEPRIORITIZE_FACTOR (B17 soft-policy penalty).
-   * Set externally when enforceQuotaShare returns deprioritize=true
-   * for the key routed through this target's connectionId.
+   * Formerly set by the removed Quota share pre-check; nothing sets it now.
    */
   quotaSoftPenalty?: boolean;
   /** True when provider-account quota preflight cutoff says this candidate must not be routed. */

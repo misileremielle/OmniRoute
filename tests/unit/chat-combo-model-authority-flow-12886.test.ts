@@ -21,8 +21,6 @@ process.env.DASHBOARD_PASSWORD = "";
 process.env.INITIAL_PASSWORD = "";
 process.env.API_KEY_SECRET = process.env.API_KEY_SECRET || "combo-authority-flow-12886";
 delete process.env.JWT_SECRET;
-delete process.env.QUOTA_STORE_DRIVER;
-delete process.env.QUOTA_STORE_REDIS_URL;
 
 const core = await import("../../src/lib/db/core.ts");
 const apiKeysDb = await import("../../src/lib/db/apiKeys.ts");

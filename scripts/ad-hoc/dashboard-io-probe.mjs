@@ -184,8 +184,6 @@ const PAGES = {
     "/api/models?all=true",
     "/v1/models",
     "/api/sessions",
-    "/api/quota/pools",
-    "/api/quota/groups",
     "/api/usage/analytics?range=all&view=apiKeys",
     "/api/usage/analytics?range=30d&view=apiKeys",
   ],

@@ -1,9 +1,10 @@
-# OmniRoute Allocation Handoff
+# OmniRoute Status Handoff
 
-Allocation is not provider quota.
+Provider quota is external capacity reported by a provider or an explicitly configured source.
+Ghostlight internal budgets are governance limits defined by the administrator. The fork removed
+Quota share, so OmniRoute no longer allocates provider quota to API keys through pools.
 
-Quota pools define which API keys may consume a provider pool and how hard, soft, or burst policies apply. Provider quota is external capacity reported by a provider or an explicitly configured source. Ghostlight internal budgets are governance limits defined by the administrator.
-
-The `ensurePool` operation is idempotent: an identical pool is unchanged, a changed allocation is updated, and a missing pool is created. This is intended for automation and bounded API callers.
-
-The read-only status endpoint is `GET /api/omniroute/status`. The verification command is `npm run omniroute:verify`; it makes no live model request.
+The read-only status endpoint is `GET /api/omniroute/status`. It reports gateway health,
+provider connections, quota monitoring and circuit state. The verification command is
+`pnpm run omniroute:verify`; it checks the gateway, the model catalog and the status API, and
+makes no live model request.

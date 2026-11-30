@@ -18,6 +18,9 @@
  * The migration is applied in isolation against an in-memory DB seeded with a mix
  * of combos, so the assertions pin the exact WHERE scope (name LIKE 'qtSd/%' AND
  * strategy = 'fill-first') and prove the other JSON fields are preserved.
+ *
+ * History: the fork later removed Quota share. Migration 107 still runs in the chain,
+ * and migration 20261130025703 deletes every qtSd/ combo afterwards.
  */
 
 import test from "node:test";

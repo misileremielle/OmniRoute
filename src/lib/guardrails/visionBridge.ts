@@ -453,8 +453,8 @@ export class VisionBridgeGuardrail extends BaseGuardrail {
       return { block: false };
     }
 
-    // 8b. Caller API-key scope. A key restricted by connections, quota pools or
-    // model lists may only have its image described/rerouted by a vision model
+    // 8b. Caller API-key scope. A key restricted by connections or model lists
+    // (or still bound to a removed Quota share pool, which admits none) may only have its image described/rerouted by a vision model
     // it is allowed to use, on a connection it is allowed to use. `null` (no
     // key, or a key without such restrictions) keeps the unscoped behavior.
     const checkCreds = this.deps.hasUsableCredentials ?? hasUsableCredentialsForModel;

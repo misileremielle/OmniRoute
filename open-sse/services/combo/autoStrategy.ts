@@ -73,7 +73,8 @@ import {
   permittedActiveConnections,
 } from "./autoConnectionScope.ts";
 
-// Quota Share soft-policy deprioritization factor (B17).
+// Soft-policy deprioritization factor (B17). Quota share, which set the flag, was
+// removed; nothing marks candidates now. The Auto-Combo removal deletes this path.
 // When a candidate has quotaSoftPenalty === true, its auto-combo score is
 // multiplied by this factor so over-quota-soft keys are de-prioritized
 // without being fully blocked (that is done by "hard" policy).
@@ -109,7 +110,7 @@ const _activeExecutionCandidates = new Map<string, Map<string, { quotaSoftPenalt
 
 /**
  * Mark a specific candidate (by comboExecutionKey + stepId) with soft quota penalty.
- * Called from chatCore.ts when enforceQuotaShare returns a "soft deprioritize" decision.
+ * Formerly called from chatCore.ts by the removed Quota share pre-check; no caller remains.
  * The flag is read on subsequent auto-combo scoring iterations (fallback chain)
  * within the same combo execution via scoreAutoTargets → QUOTA_SOFT_DEPRIORITIZE_FACTOR.
  *
@@ -420,7 +421,7 @@ export function scoreAutoTargets(
         poolMaxima
       );
       let score = calculateScore(factors, weights);
-      // B17: Quota Share soft-policy deprioritization
+      // B17: soft-policy deprioritization (inert since Quota share was removed)
       if ("quotaSoftPenalty" in candidate && candidate.quotaSoftPenalty === true) {
         score *= QUOTA_SOFT_DEPRIORITIZE_FACTOR;
       }

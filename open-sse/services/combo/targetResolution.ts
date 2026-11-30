@@ -855,7 +855,7 @@ async function applyPromptCacheStage(
   // strategies. Per #8370, lkgp/auto/cache-optimized explicitly support promoting
   // a previously-successful model ahead of the declared order, so they must stay
   // cross-model ("global") rather than be locked into a single model step.
-  // The model-order-preserving set (priority / weighted / fill-first / quota-share + jev)
+  // The model-order-preserving set (priority / weighted / fill-first + jev)
   // is the `promptCacheAffinityScope: "model"` trait in the strategy registry; jev was
   // added on feat/jev-combo alongside its registry entry.
   const promptCacheAffinity = applyPromptCacheAffinity(

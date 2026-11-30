@@ -466,9 +466,7 @@ helm install omniroute-2 deploy/helm/omniroute -n omniroute \
 Each release gets its own PVC, its own SQLite file, and its own dashboard. Front
 them with any load balancer; sticky-by-API-key is enough. Provider credentials
 must be duplicated into each instance, and call logs stay partitioned per
-instance. Optionally share quota counters with
-`QUOTA_STORE_DRIVER=redis` + `QUOTA_STORE_REDIS_URL` — Redis is a shared counter
-store, not shared SQLite.
+instance.
 
 ---
 

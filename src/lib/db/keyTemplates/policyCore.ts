@@ -12,8 +12,9 @@
  *   policy    — API_KEY_POLICY_FIELDS in fieldParsing.ts
  *   related configuration — key_group_members, api_key_quota_limits,
  *               api_key_token_limits, auto_candidate_overrides, reasoning_routing_rules
- *   excluded (never copied, disclosed when present) — sso_identities,
- *               quota_allocations / quota_allocation_model_caps (weighted pool shares)
+ *   excluded (never copied, disclosed when present) — sso_identities
+ *   removed-feature bindings (block the template until cleared) — allowed_quotas
+ *               (Quota share pools; the pool tables were dropped)
  *   runtime state / counters (never copied) — usage/cost history, token/quota counters,
  *               leases, recovery tickets, call logs.
  * Any other api_keys or related-table column holding a non-default value fails closed.

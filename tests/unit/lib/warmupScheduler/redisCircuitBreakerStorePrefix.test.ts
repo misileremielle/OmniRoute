@@ -1,6 +1,6 @@
 /**
  * REDIS_KEY_PREFIX is documented as the namespace for ALL OmniRoute Redis keys, and the rate
- * limiter, auth cache and quota store honor it. The warmup circuit breaker hardcoded
+ * limiter and auth cache honor it. The warmup circuit breaker hardcoded
  * `omniroute:warmup:cb:`, so on a shared Redis with a custom prefix its keys still landed in
  * the default namespace (outside a `~tenantA:*` key ACL, and colliding between instances).
  * Raised as MANDATORY in the #11042 review.

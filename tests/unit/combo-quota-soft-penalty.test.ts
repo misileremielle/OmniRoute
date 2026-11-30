@@ -16,10 +16,8 @@
  * roundtrip: register → call public API → assert mutation visible via candidate ref.
  * The approach relies on the candidate object being stored by reference (not cloned).
  *
- * TODO (integration): Add a test verifying that when chatCore calls
- * setCandidateQuotaSoftPenalty after enforceQuotaShare returns deprioritize=true,
- * a subsequent scoreAutoTargets run returns a lower score for the affected candidate.
- * This requires a full combo execution context; deferred to integration tests.
+ * The production caller (chatCore's Quota share pre-check) was removed with Quota
+ * share, so these cases cover the inert helper until the Auto-Combo removal deletes it.
  */
 
 import test from "node:test";
@@ -146,10 +144,13 @@ test("setCandidateQuotaSoftPenalty — marks candidate via internal registry (wh
         setCandidateQuotaSoftPenalty(target.executionKey, target.stepId, true);
       }
     }
-    return new Response(JSON.stringify({ choices: [{ message: { role: "assistant", content: "ok" } }] }), {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
-    });
+    return new Response(
+      JSON.stringify({ choices: [{ message: { role: "assistant", content: "ok" } }] }),
+      {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }
+    );
   };
 
   const combo = {

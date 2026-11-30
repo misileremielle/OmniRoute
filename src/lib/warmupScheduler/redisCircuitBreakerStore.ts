@@ -18,7 +18,7 @@ type RedisLike = {
   persist: (key: string) => Promise<unknown>;
 };
 
-// Same namespace as the rate limiter and quota store (REDIS_KEY_PREFIX, #11042).
+// Same namespace as the rate limiter (REDIS_KEY_PREFIX, #11042).
 const KEY_PREFIX = `${process.env.REDIS_KEY_PREFIX?.trim() || "omniroute:"}warmup:cb:`;
 
 export class RedisCircuitBreakerStore implements CircuitBreakerStore {

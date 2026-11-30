@@ -34,9 +34,10 @@ Execution permissions and the `/v1/models` listing are separate:
 
 - `modelAccessMode: restricted` with an empty model list denies every raw model.
 - An empty combo list denies every combo; `combo/*` explicitly allows all combos.
-- Empty connection, quota-pool, endpoint and IP restrictions retain their existing
+- Empty connection, endpoint and IP restrictions retain their existing
   unrestricted meaning. Missing references are never silently pruned to empty.
-  Clearing the final quota-pool restriction in the editor requires confirmation.
+  A quota-pool binding left over from the removed Quota share feature blocks the
+  template (`QUOTA_POOL_REMOVED`) until it is cleared in the editor.
   Removing a stale rule affects only that rule, including when another rule
   refers to the same missing connection.
 - `catalogScope` lists all authorized entries, combos only, or provider models
@@ -56,8 +57,7 @@ normalization is disclosed when capturing an existing key.
 
 Group membership references the existing group. Group-level changes and shared
 limits still affect members normally; template edits do not alter membership of
-existing keys. Weighted pool allocations, billing identity and context-source
-credentials are not copied. Capture reports these limitations explicitly.
+existing keys. Billing identity and context-source credentials are not copied. Capture reports these limitations explicitly.
 
 Reasoning rules in a key template are bound to the new key. They cannot install
 global rules or change routing for other keys. Invalid or unsupported stored

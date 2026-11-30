@@ -499,7 +499,8 @@ export async function resolveAutoStrategyOrder(
     healthyCandidates.length > 0 ? healthyCandidates : routableCandidates,
     accountPreferences
   );
-  // G2: Register candidates so chatCore can mark quotaSoftPenalty via setCandidateQuotaSoftPenalty.
+  // G2: Register candidates so setCandidateQuotaSoftPenalty can mark them. Its only caller,
+  // the Quota share pre-check, was removed; the Auto-Combo removal deletes this path.
   _registerExecutionCandidates(routableCandidates);
   if (routableCandidates.length > 0) {
     let selectedProvider: string | null = null;

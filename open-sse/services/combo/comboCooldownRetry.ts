@@ -113,7 +113,7 @@ export function isTransientComboCooldownReason(reason: unknown): boolean {
 }
 
 /**
- * Decide whether a quota-share combo should wait for a short cooldown and
+ * Decide whether a combo should wait for a short cooldown and
  * re-dispatch. Pure — no I/O, no clock. All inputs are explicit.
  *
  * Returns wait=true only when ALL hold:
@@ -197,7 +197,7 @@ export const COMBO_COOLDOWN_WAIT_MARGIN_MS = 50;
 
 /**
  * Resolve, from the combo targets and the crystallized retry-after, whether the
- * quota-share combo should wait and re-dispatch. Picks the locked target with
+ * combo should wait and re-dispatch. Picks the locked target with
  * the SMALLEST positive remaining cooldown (the soonest to recover) and uses its
  * reason. The wait must last long enough to actually clear that lock, so it is
  * `max(lock remainingMs, upstream retry-after hint) + margin` — the lock's own
