@@ -18,7 +18,7 @@ export default defineConfig({
   // decision P1: /dashboard/settings stays a redirect to its sub-routes).
   testIgnore: [
     // Expects five in-page tabs on /dashboard/analytics; analytics is now split into the
-    // sub-routes /dashboard/analytics/{evals,search,utilization,combo-health,…}.
+    // sub-routes /dashboard/analytics/{search,combo-health,…}.
     "**/analytics-tabs.spec.ts",
     // Expects MCP/A2A tabs inside /dashboard/endpoint's segmented control, which the Nav
     // Restructure removed.

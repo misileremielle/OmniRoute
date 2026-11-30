@@ -35,7 +35,6 @@ test("RESOURCES inclui todos os recursos principais", async () => {
     "logs",
     "memory",
     "skills",
-    "evals",
     "audit",
     "cost",
     "resilience",

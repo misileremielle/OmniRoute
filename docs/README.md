@@ -90,7 +90,6 @@ Lookup material — API surface, environment variables, CLI flags, provider cata
 
 Pluggable subsystems exposed to clients, agents, and operators.
 
-- [EVALS.md](frameworks/EVALS.md) — eval suites.
 - [EMBEDDED-SERVICES.md](frameworks/EMBEDDED-SERVICES.md) — embedded sidecar services (9Router, CLIProxyAPI).
 - [OPENCODE.md](frameworks/OPENCODE.md) — OpenCode integration.
 - [OPEN_SSE_ARCHITECTURE.md](frameworks/OPEN_SSE_ARCHITECTURE.md) — open-sse streaming engine internals.

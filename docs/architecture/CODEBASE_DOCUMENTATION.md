@@ -138,7 +138,6 @@ src/app/api/
 ├── compression/
 ├── context/
 ├── db/, db-backups/
-├── evals/
 ├── fallback/
 ├── files/
 ├── health/
@@ -274,7 +273,6 @@ table groups the actual directories and notable top-level files.
 | `display/`        | UI/display helpers used by API responses                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `embeddings/`     | Embedding service registry                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `env/`            | Env loading + introspection                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `evals/`          | Eval runtime                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `guardrails/`     | `credentialMasker.ts`, `visionBridge.ts`, `visionBridgeHelpers.ts`, `registry.ts`, `base.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `jobs/`           | Background jobs (`autoUpdate.ts`, …)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `monitoring/`     | `observability.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -321,7 +319,7 @@ Domain modules (each owns one or more tables): `apiKeys.ts`, `backup.ts`,
 `commandCodeAuth.ts`, `compression.ts`, `compressionAnalytics.ts`,
 `compressionCacheStats.ts`, `compressionCombos.ts`, `compressionScheduler.ts`,
 `contextHandoffs.ts`, `core.ts`, `creditBalance.ts`, `databaseSettings.ts`,
-`detailedLogs.ts`, `domainState.ts`, `encryption.ts`, `evals.ts`,
+`detailedLogs.ts`, `domainState.ts`, `encryption.ts`,
 `healthCheck.ts`, `jsonMigration.ts`, `migrationRunner.ts`,
 `modelComboMappings.ts`, `models.ts`, `oneproxy.ts`, `prompts.ts`,
 `providers.ts`, `providerLimits.ts`, `proxies.ts`, `quotaSnapshots.ts`,
@@ -341,7 +339,7 @@ Tables created across the migrations (123 total):
 `compression_combo_assignments`, `compression_combos`, `context_handoffs`,
 `daily_usage_summary`, `db_meta`, `domain_circuit_breakers`,
 `domain_cost_history`, `domain_fallback_chains`, `domain_lockout_state`,
-`eval_cases`, `eval_runs`, `eval_suites`, `hourly_usage_summary`,
+`hourly_usage_summary`,
 `key_value`, `mcp_tool_audit`, `memories`, `model_combo_mappings`,
 `provider_connections`, `provider_key_limits`, `provider_nodes`,
 `proxy_assignments`, `proxy_logs`, `proxy_registry`, `quota_snapshots`,

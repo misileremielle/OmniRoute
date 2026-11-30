@@ -43,8 +43,7 @@ test("getDefaultComboConfig returns a fresh copy of the defaults", () => {
   assert.equal(first.fallbackCompressionMode, "lite");
   assert.equal(first.fallbackCompressionThreshold, 1000);
   assert.equal(first.predictiveTtftMs, 0);
-  assert.equal(first.evalRouting.enabled, false);
-  assert.equal(first.evalRouting.maxAgeHours, 720);
+  assert.equal("evalRouting" in first, false, "Evals were removed; no evalRouting default");
   assert.equal(first.quotaWeightedFloorPercent, 1);
 
   first.strategy = "weighted";
@@ -123,13 +122,11 @@ test("resolveComboConfig preserves nested routing defaults for partial overrides
     {
       config: {
         shadowRouting: { enabled: true },
-        evalRouting: { enabled: true, suiteIds: ["coding-proficiency"] },
       },
     },
     {
       comboDefaults: {
         shadowRouting: { sampleRate: 0.5 },
-        evalRouting: { maxAgeHours: 168 },
       },
     }
   );
@@ -138,11 +135,6 @@ test("resolveComboConfig preserves nested routing defaults for partial overrides
   assert.equal(result.shadowRouting.sampleRate, 0.5);
   assert.equal(result.shadowRouting.maxTargets, 2);
   assert.equal(result.shadowRouting.timeoutMs, 30000);
-  assert.equal(result.evalRouting.enabled, true);
-  assert.deepEqual(result.evalRouting.suiteIds, ["coding-proficiency"]);
-  assert.equal(result.evalRouting.maxAgeHours, 168);
-  assert.equal(result.evalRouting.minCases, 1);
-  assert.equal(result.evalRouting.cacheTtlMs, 60000);
 });
 
 test("resolveComboConfig ignores null, undefined, and legacy resilience overrides", () => {
@@ -587,28 +579,6 @@ test("createComboSchema accepts context-relay strategy with handoff config", () 
   assert.equal(parsed.strategy, "context-relay");
   assert.equal(parsed.config.handoffThreshold, 0.85);
   assert.equal(parsed.config.maxMessagesForSummary, 24);
-});
-
-test("createComboSchema accepts eval-driven routing config", () => {
-  const parsed = createComboSchema.parse({
-    name: "eval-ranked",
-    models: ["openai/gpt-4o-mini", "anthropic/claude-3-haiku"],
-    strategy: "priority",
-    config: {
-      evalRouting: {
-        enabled: true,
-        suiteIds: ["golden-set", "coding-proficiency"],
-        maxAgeHours: 168,
-        minCases: 5,
-        qualityWeight: 0.9,
-        latencyWeight: 0.1,
-        cacheTtlMs: 30000,
-      },
-    },
-  });
-
-  assert.equal(parsed.config.evalRouting.enabled, true);
-  assert.deepEqual(parsed.config.evalRouting.suiteIds, ["golden-set", "coding-proficiency"]);
 });
 
 test("createComboSchema accepts SLA-aware auto routing config", () => {

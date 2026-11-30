@@ -1130,11 +1130,6 @@
       "count": 8
     }
   },
-  "src/shared/validation/schemas/evals.ts": {
-    "no-unused-vars": {
-      "count": 10
-    }
-  },
   "src/shared/validation/schemas/gemini.ts": {
     "no-unused-vars": {
       "count": 10
@@ -1603,11 +1598,6 @@
       "count": 6
     }
   },
-  "tests/unit/batch-b-final.test.ts": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
   "tests/unit/body-timeout-integration.test.ts": {
     "no-unused-vars": {
       "count": 2
@@ -1796,11 +1786,6 @@
   "tests/unit/cli-cost.test.ts": {
     "typescript/no-explicit-any": {
       "count": 16
-    }
-  },
-  "tests/unit/cli-eval-commands.test.ts": {
-    "typescript/no-explicit-any": {
-      "count": 22
     }
   },
   "tests/unit/cli-expanded-commands.test.ts": {
@@ -2061,7 +2046,7 @@
   },
   "tests/unit/combo-routing-engine.test.ts": {
     "typescript/no-explicit-any": {
-      "count": 267
+      "count": 253
     }
   },
   "tests/unit/combo-same-provider-cascade.test.ts": {

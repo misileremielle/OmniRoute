@@ -48,23 +48,27 @@ test.after(() => {
   fs.rmSync(TEST_DATA_DIR, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 });
 
-test("POST strips the 3 dead keys and keeps a live witness", async () => {
+test("POST strips the 4 dead keys and keeps a live witness", async () => {
   const response = await createRoute.POST(
     makeCreateRequest(
       comboInput("dead-post", {
         pipelineConcurrency: 4,
         resetAwareEnabled: true,
         resetAwareWindow: 7,
+        // Evals was removed from the fork, so eval-score routing has no data source.
+        evalRouting: { enabled: true, suiteIds: ["suite-1"] },
         maxComboDepth: 3,
       })
     )
   );
   assert.equal(response.status, 201);
-  const stored = (await combosDb.getComboByName("dead-post")) as { config?: Record<string, unknown> } | null;
+  const stored = (await combosDb.getComboByName("dead-post")) as {
+    config?: Record<string, unknown>;
+  } | null;
   assert.deepEqual(stored?.config, { maxComboDepth: 3 });
 });
 
-test("PUT strips the 3 dead keys and keeps the 9 live ones", async () => {
+test("PUT strips the 4 dead keys and keeps the 8 live ones", async () => {
   const combo = await combosDb.createCombo({
     name: "dead-put",
     models: [{ provider: "claude", model: "claude-sonnet-4-6" }],
@@ -96,6 +100,7 @@ test("PUT strips the 3 dead keys and keeps the 9 live ones", async () => {
   assert.equal(stored?.config?.pipelineConcurrency, undefined);
   assert.equal(stored?.config?.resetAwareEnabled, undefined);
   assert.equal(stored?.config?.resetAwareWindow, undefined);
+  assert.equal(stored?.config?.evalRouting, undefined);
   assert.equal(stored?.config?.maxComboDepth, 5);
   assert.equal(stored?.config?.queueDepth, 10);
   assert.equal(stored?.config?.fallbackDelayMs, 100);
@@ -104,7 +109,6 @@ test("PUT strips the 3 dead keys and keeps the 9 live ones", async () => {
   assert.equal(stored?.config?.complexityAwareRouting, true);
   assert.equal(stored?.config?.pipeline_enabled, true);
   assert.deepEqual(stored?.config?.shadowRouting, { enabled: false });
-  assert.deepEqual(stored?.config?.evalRouting, { enabled: false });
   assert.equal(stored?.config?.queueTimeoutMs, 5000);
 });
 

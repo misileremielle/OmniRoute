@@ -29,7 +29,6 @@ Objective feature comparison vs popular open-source AI routers.
 | **Cloud agent integrations**                      |         Codex, Cursor, Devin, Jules         |       ❌       |        ❌         |     ❌      |
 | **Circuit breaker per provider**                  |          ✅ 3-state, lazy recovery          |     basic      |        ❌         |     ✅      |
 | **TLS fingerprint stealth (JA3/JA4)**             |                 ✅ wreq-js                  |       ❌       |        ❌         |     ❌      |
-| **Eval framework**                                |                 ✅ built-in                 |       ❌       |        ❌         |   ⚠ paid    |
 | **CLI with system tray (no Electron)**            |                     ✅                      |       ❌       |        n/a        |     n/a     |
 | **CLI machine-ID auto-auth**                      |                     ✅                      |       ❌       |        n/a        |     n/a     |
 | **Dashboard**                                     |                 Next.js 16                  |     basic      |    proprietary    | proprietary |
@@ -43,7 +42,7 @@ Objective feature comparison vs popular open-source AI routers.
 - You need a **built-in MCP server** (LLM tools, memory, skills exposed as tools)
 - You need **A2A protocol** for agent-to-agent workflows
 - You want **fingerprint stealth** (JA3/JA4) to avoid detection by upstream CAPTCHAs
-- You need **enterprise features** (guardrails, evals, audit trail) without a SaaS bill
+- You need **enterprise features** (guardrails, audit trail) without a SaaS bill
 
 ## When to choose LiteLLM
 

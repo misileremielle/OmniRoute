@@ -48,7 +48,7 @@ export const PROMISE_PILLARS_COPY = {
     "translation. Point any tool at /v1 —",
     "it just works.",
     "Circuit breakers, TLS stealth, A2A,",
-    "memory, guardrails, evals —",
+    "memory, guardrails —",
     "60,000+ static test declarations.",
   ],
   footer: [
@@ -149,7 +149,7 @@ export async function renderReadmePromisePillars() {
   return outlineSvg(
     svgOpen({
       viewBox: `0 0 ${W} ${H}`,
-      title: `The OmniRoute promise: one endpoint and ${RF.providers} providers. Six pillars. Resilient fallback: automatic routing continues while another healthy target is available. Save up to 95 percent of eligible tokens: RTK plus Caveman stacked compression averages about 89 percent on tool-heavy sessions. Zero dollars to start: 85+ providers with a free tier and 34 recurring or keyless free-forever providers. Every tool works: 39 CLI and agent integration records, including Claude Code, Codex, Cursor, Cline, Copilot and Antigravity, through one config. One endpoint: OpenAI, Claude, Gemini and Responses API translation at /v1. Production controls: circuit breakers, TLS stealth, A2A, memory, guardrails, evals, and 60,000+ static test declarations across 8,400+ tracked test files.`,
+      title: `The OmniRoute promise: one endpoint and ${RF.providers} providers. Six pillars. Resilient fallback: automatic routing continues while another healthy target is available. Save up to 95 percent of eligible tokens: RTK plus Caveman stacked compression averages about 89 percent on tool-heavy sessions. Zero dollars to start: 85+ providers with a free tier and 34 recurring or keyless free-forever providers. Every tool works: 39 CLI and agent integration records, including Claude Code, Codex, Cursor, Cline, Copilot and Antigravity, through one config. One endpoint: OpenAI, Claude, Gemini and Responses API translation at /v1. Production controls: circuit breakers, TLS stealth, A2A, memory, guardrails and 60,000+ static test declarations across 8,400+ tracked test files.`,
       desc: "Animated promise card: six pillar tiles in reading order, with a soft highlight sweeping from tile to tile in a continuous cycle.",
     }) +
       gridDefs("pp-grid") +

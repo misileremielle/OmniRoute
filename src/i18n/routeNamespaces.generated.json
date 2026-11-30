@@ -64,7 +64,6 @@
       "common",
       "costs",
       "cursorAuthModal",
-      "formValidation",
       "header",
       "kiroAuthModal",
       "kiroSocialOAuthModal",
@@ -80,8 +79,7 @@
       "sidebar",
       "stats",
       "traeAuthModal",
-      "trafficInspector",
-      "usage"
+      "trafficInspector"
     ],
     "api-endpoints": [
       "agentSkills",
@@ -752,7 +750,6 @@
       "connectionTest",
       "costs",
       "cursorAuthModal",
-      "formValidation",
       "header",
       "kiroAuthModal",
       "kiroSocialOAuthModal",

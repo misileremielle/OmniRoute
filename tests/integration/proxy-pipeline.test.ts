@@ -281,17 +281,6 @@ describe("Prompt Template Versioning — prompts.ts module existence", () => {
 });
 
 // ═══════════════════════════════════════════════════
-// 5. Eval cleanup (Task 28)
-// ═══════════════════════════════════════════════════
-
-describe("Eval cleanup — orphaned scheduler module", () => {
-  it("scheduler.ts should remain deleted", () => {
-    const full = join(ROOT, "src", "lib", "evals", "scheduler.ts");
-    assert.equal(existsSync(full), false, "scheduler.ts should stay removed");
-  });
-});
-
-// ═══════════════════════════════════════════════════
 // 6. Migration Runner (E-5)
 // ═══════════════════════════════════════════════════
 

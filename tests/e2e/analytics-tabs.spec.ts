@@ -107,7 +107,7 @@ test.describe("Analytics Tabs UI", () => {
     const count = await tabButtons.count();
     expect(count).toBeGreaterThanOrEqual(4);
 
-    const tabLabels = ["overview", "evals", "search", "combo health"];
+    const tabLabels = ["overview", "search", "combo health"];
     for (const label of tabLabels) {
       const tabButton = page
         .locator("button")

@@ -18,7 +18,8 @@ delete process.env.ROUTER_API_KEY;
 
 const core = await import("../../src/lib/db/core.ts");
 const { enforceClientApiRouteAuth } = await import("../../src/shared/utils/clientApiRouteAuth.ts");
-const { buildEvalCaseRequest } = await import("../../src/lib/evals/runtime.ts");
+const { resolveSelfLoopBearer } =
+  await import("../../src/shared/middleware/chatAdmissionIdentity.ts");
 
 test.after(() => {
   mock.restoreAll();
@@ -42,23 +43,6 @@ test("public chat authentication rejects anonymous and forged internal callers",
   }
 });
 
-test("eval without a selected key passes required authentication and opts out of memory", async () => {
-  const request = buildEvalCaseRequest({ input: {} }, { type: "suite-default" }, null);
-  const denial = await enforceClientApiRouteAuth(request);
-  assert.equal(denial?.status ?? 200, 200);
-  assert.equal(request.headers.get("x-omniroute-compression"), "off");
-});
-
-test("an explicit invalid eval key remains invalid instead of gaining internal identity", async () => {
-  const request = buildEvalCaseRequest(
-    { input: {} },
-    { type: "suite-default" },
-    "explicit-invalid-key"
-  );
-  assert.equal(request.headers.get("Authorization"), "Bearer explicit-invalid-key");
-  assert.equal((await enforceClientApiRouteAuth(request))?.status, 401);
-});
-
 test("recorded triage authenticates its internal chat call without importing memory", async () => {
   const { createRecordedTriageRun } = await import("../../src/lib/issueAgent/recordedTriage.ts");
   const { executeRecordedTriageChatCompletion } =
@@ -75,8 +59,9 @@ test("recorded triage authenticates its internal chat call without importing mem
 
 test("generated internal identity remains restricted to chat and audio", async () => {
   const { getApiKeyMetadata } = await import("../../src/lib/db/apiKeys.ts");
-  const request = buildEvalCaseRequest({ input: {} }, { type: "suite-default" }, null);
-  const bearer = request.headers.get("Authorization")?.replace(/^Bearer /, "");
+  // With no OMNIROUTE_API_KEY / ROUTER_API_KEY this is the generated per-process secret
+  // that internal self-loop callers (vision bridge, model tests, issue agent) send.
+  const bearer = resolveSelfLoopBearer();
   assert.ok(bearer);
   const metadata = await getApiKeyMetadata(bearer);
   assert.deepEqual(metadata?.allowedEndpoints, ["chat", "audio"]);
