@@ -14,7 +14,6 @@ test("analytics page exposes the restored analytics tab shell", () => {
   assert.ok(source.includes('<TabsList aria-label={t("sectionsAria")}'));
   for (const [labelKey, label] of [
     ["overview", "Overview"],
-    ["evals", "Evals"],
     ["search", "Search"],
     ["comboHealth", "Combo Health"],
     ["routeTrace", "Route Trace"],
@@ -22,7 +21,7 @@ test("analytics page exposes the restored analytics tab shell", () => {
     assert.ok(source.includes('labelKey: "' + labelKey + '"'));
     assert.ok(source.includes('label: "' + label + '"'));
   }
-  for (const tabId of ["overview", "evals", "search", "combo-health", "route-trace"]) {
+  for (const tabId of ["overview", "search", "combo-health", "route-trace"]) {
     assert.ok(source.includes('id: "' + tabId + '"'));
   }
 });

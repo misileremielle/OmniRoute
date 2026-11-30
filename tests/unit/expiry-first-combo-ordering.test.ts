@@ -37,8 +37,6 @@ const { createComboSchema } = await import("../../src/shared/validation/schemas.
 const { runComboCreateCommand } = await import("../../bin/cli/commands/combo.mjs");
 const { handleComboChat } = await import("../../open-sse/services/combo.ts");
 const { saveModelsDevCapabilities } = await import("../../src/lib/modelsDevSync.ts");
-const evalsDb = await import("../../src/lib/db/evals.ts");
-const { resetEvalRoutingCache } = await import("../../open-sse/services/evalRouting.ts");
 const { clearAllStickyBindings } =
   await import("../../open-sse/services/combo/sessionStickiness.ts");
 const { getCircuitBreaker, resetAllCircuitBreakers } =
@@ -750,62 +748,6 @@ test("dispatch: contextRequirements configuration outranks the expiry-first pick
   };
   const { calls } = await runDispatch(combo, { model: combo.name, messages: DISPATCH_MESSAGES });
   assert.equal(calls[0], bId, "context requirement must remove the small-window account");
-});
-
-// case 20: evalRouting, when configured, wins over the expiry-first pick.
-test("dispatch: evalRouting overrides the expiry-first pick when configured", async () => {
-  resetEvalRoutingCache();
-  const aId = await createConnection("codex", "c20-a");
-  const bId = await createConnection("codex", "c20-b");
-  seedWeekly(aId, "codex", 90, URGENT_IN_MS);
-  seedWeekly(bId, "codex", 20, IDLE_IN_MS);
-  evalsDb.saveEvalRun({
-    suiteId: "expiry-routing-20",
-    suiteName: "Expiry Routing 20",
-    target: { type: "model", id: "codex/gpt-5-evala-20", label: "Model: codex/gpt-5-evala-20" },
-    summary: { total: 10, passed: 4, failed: 6, passRate: 40 },
-    avgLatencyMs: 100,
-    results: [],
-    createdAt: new Date().toISOString(),
-  });
-  evalsDb.saveEvalRun({
-    suiteId: "expiry-routing-20",
-    suiteName: "Expiry Routing 20",
-    target: { type: "model", id: "codex/gpt-5-evalb-20", label: "Model: codex/gpt-5-evalb-20" },
-    summary: { total: 10, passed: 9, failed: 1, passRate: 90 },
-    avgLatencyMs: 120,
-    results: [],
-    createdAt: new Date().toISOString(),
-  });
-  const combo = {
-    name: "expiry-first-eval-20",
-    strategy: "expiry-first",
-    models: [mkModelEntry(aId, "gpt-5-evala-20"), mkModelEntry(bId, "gpt-5-evalb-20")],
-    config: {
-      maxRetries: 0,
-      evalRouting: {
-        enabled: true,
-        suiteIds: ["expiry-routing-20"],
-        qualityWeight: 1,
-        latencyWeight: 0,
-        minCases: 1,
-      },
-    },
-  };
-  const { calls } = await runDispatch(combo, { model: combo.name, messages: DISPATCH_MESSAGES });
-  assert.equal(calls[0], bId, "eval routing must promote the higher-scoring model");
-  // control: without evalRouting the expiry-first winner stands
-  const comboPlain = {
-    name: "expiry-first-eval-20-plain",
-    strategy: "expiry-first",
-    models: combo.models,
-    config: { maxRetries: 0 },
-  };
-  const plain = await runDispatch(comboPlain, {
-    model: comboPlain.name,
-    messages: DISPATCH_MESSAGES,
-  });
-  assert.equal(plain.calls[0], aId);
 });
 
 // case 23: a live native Codex turn pin outranks the expiry-first pick.
