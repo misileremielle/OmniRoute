@@ -121,14 +121,24 @@ test("Azure definition selects MAI-Transcribe-2 in clean style with the timestam
   assert.deepEqual(diarized.diarization, { enabled: true });
 });
 
-test("MAI-Transcribe-1.5 gets no modelOptions, which only MAI-Transcribe-2 documents", () => {
-  const { model } = resolve("azure-speech/mai-transcribe-1.5");
-  assert.deepEqual(
-    handler.buildAzureDefinition(sttRequest({ responseFormat: "verbose_json" }), model),
-    {
-      enhancedMode: { enabled: true, model: "MAI-Transcribe-1.5" },
-    }
-  );
+// learn.microsoft.com/azure/ai-services/speech-service/mai-transcribe: `locales` takes one bare
+// language code ("en", "ko", "fil", "yue"), unlike the standard model's BCP-47 locales.
+test("Azure MAI locales get the bare language code (ko-KR becomes ko)", () => {
+  const { model } = resolve("azure-speech/mai-transcribe-2");
+  for (const [language, expected] of [
+    ["ko-KR", "ko"],
+    ["zh-Hant-TW", "zh"],
+    ["KO", "ko"],
+    ["ko", "ko"],
+    ["fil", "fil"],
+    ["yue", "yue"],
+  ] as const) {
+    assert.deepEqual(
+      handler.buildAzureDefinition(sttRequest({ language }), model).locales,
+      [expected],
+      language
+    );
+  }
 });
 
 test("OpenRouter body follows its STT contract per model", () => {
@@ -170,7 +180,7 @@ test("OpenRouter body follows its STT contract per model", () => {
   );
   // OpenRouter rejects verbose_json for these models, so they are asked for plain json.
   for (const id of [
-    "openrouter/microsoft/mai-transcribe-1.5",
+    "openrouter/openai/gpt-4o-mini-transcribe",
     "openrouter/openai/gpt-4o-transcribe",
   ]) {
     const body = handler.buildOpenRouterBody(
@@ -319,6 +329,93 @@ test("Azure call: endpoint, key header, no redirects, JSON definition part, tran
   assert.equal(response.headers.get("X-OmniRoute-Response-Cost"), null, "no guessed cost");
 });
 
+// Microsoft's MAI-Transcribe sample labels each part audio/wav, audio/mpeg or audio/flac.
+test("the Azure audio part carries the real audio MIME type", async () => {
+  const { provider, model } = resolve("azure-speech/mai-transcribe-2");
+  const cases = [
+    [WAV, "audio/wav"],
+    [new TextEncoder().encode("ID3\x04\0\0\0\0\0\0"), "audio/mpeg"],
+    [new TextEncoder().encode("fLaC\0\0\0\x22"), "audio/flac"],
+    [OGG, "audio/flac"],
+  ] as const;
+  for (const [bytes, type] of cases) {
+    const { calls, fetchImpl } = recordingFetch(() => Response.json(AZURE_RESULT));
+    const response = await handler.handleAudioTranscription({
+      request: sttRequest({ file: new File([bytes], "upload.bin") }),
+      provider,
+      model,
+      credentials: azureCredentials,
+      fetchImpl,
+      transcodeImpl: (async () => new Uint8Array([0x66, 0x4c, 0x61, 0x43])) as never,
+      allowTranscode: true,
+    });
+    assert.equal(response.status, 200, type);
+    const audio = (calls[0].init.body as FormData).get("audio") as File;
+    assert.equal(audio.type, type, audio.name);
+  }
+});
+
+// Azure's texts when a Speech resource cannot run MAI-Transcribe (Microsoft Foundry forgebook;
+// nextgentech.fr, tested on France Central and Sweden Central resources).
+const MAI_REGIONS = [
+  "centralindia",
+  "centralus",
+  "eastus",
+  "northeurope",
+  "southeastasia",
+  "swedencentral",
+  "westeurope",
+  "westus",
+  "westus2",
+];
+
+test("Azure refusing MAI for the resource's region is a 400 that names the MAI regions", async () => {
+  const { provider, model } = resolve("azure-speech/mai-transcribe-2");
+  for (const message of [
+    "Enhanced mode is currently not supported yet.",
+    "Enhanced mode with model is currently not supported yet.",
+    "The specified model is not supported.",
+  ]) {
+    const { fetchImpl } = recordingFetch(
+      () => new Response(JSON.stringify({ code: "InvalidArgument", message }), { status: 400 })
+    );
+    const response = await handler.handleAudioTranscription({
+      request: sttRequest(),
+      provider,
+      model,
+      credentials: azureCredentials,
+      fetchImpl,
+    });
+    assert.equal(response.status, 400, message);
+    const text = await response.text();
+    assert.match(text, /MAI-Transcribe/, message);
+    for (const region of MAI_REGIONS) assert.ok(text.includes(region), `${message}: ${region}`);
+  }
+});
+
+test("other Azure 400s keep Azure's own error body", async () => {
+  const { provider, model } = resolve("azure-speech/mai-transcribe-2");
+  const azureError = {
+    code: "InvalidArgument",
+    message: "Invalid locale.",
+    innerError: { code: "InvalidLocale", message: "Invalid locale." },
+  };
+  const { fetchImpl } = recordingFetch(
+    () => new Response(JSON.stringify(azureError), { status: 400 })
+  );
+  const response = await handler.handleAudioTranscription({
+    request: sttRequest({ language: "xx" }),
+    provider,
+    model,
+    credentials: azureCredentials,
+    fetchImpl,
+  });
+  assert.equal(response.status, 400);
+  const body = await response.json();
+  assert.equal(body.innerError.code, "InvalidLocale");
+  assert.doesNotMatch(JSON.stringify(body), /centralindia/);
+});
+
 test("bytes that are no known container are a 400 and never reach ffmpeg or the upstream", async () => {
   const { provider, model } = resolve("azure-speech/mai-transcribe-2");
   const response = await handler.handleAudioTranscription({
@@ -414,13 +511,10 @@ test("OpenRouter call: bearer key, base64 JSON, Ogg sent without conversion, rep
   assert.deepEqual(await response.json(), { text: "hi", usage: { type: "duration", seconds: 3 } });
 });
 
-// OpenRouter's model pages list Azure as the only provider of both MAI-Transcribe models, and
+// OpenRouter's model page lists Azure as the only provider of MAI-Transcribe 2, and
 // Azure documents WAV, MP3 and FLAC input for MAI. OpenRouter does not document converting other
 // containers, so Nomily's Ogg and M4A uploads are converted here.
-for (const id of [
-  "openrouter/microsoft/mai-transcribe-2",
-  "openrouter/microsoft/mai-transcribe-1.5",
-]) {
+for (const id of ["openrouter/microsoft/mai-transcribe-2"]) {
   test(`${id}: Ogg is converted to FLAC before it is sent`, async () => {
     const { provider, model } = resolve(id);
     const { calls, fetchImpl } = recordingFetch(() => Response.json({ text: "hi" }));
@@ -508,12 +602,12 @@ test("the default upstream fetch applies the outbound URL policy", async () => {
 });
 
 test("diarized_json on a model without speaker labels is a 400", async () => {
-  const { provider, model } = resolve("azure-speech/mai-transcribe-1.5");
+  const { provider, model } = resolve("openrouter/openai/whisper-1");
   const response = await handler.handleAudioTranscription({
     request: sttRequest({ responseFormat: "diarized_json" }),
     provider,
     model,
-    credentials: azureCredentials,
+    credentials: { apiKey: "or-key" },
     fetchImpl: (async () => assert.fail("no upstream call")) as never,
   });
   assert.equal(response.status, 400);

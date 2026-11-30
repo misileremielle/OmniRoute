@@ -87,11 +87,8 @@ export const TRANSCRIPTION_PROVIDERS: Record<string, TranscriptionProvider> = {
         supportsDiarization: true,
         supportsModelOptions: true,
       },
-      {
-        id: "mai-transcribe-1.5",
-        name: "Microsoft MAI-Transcribe 1.5",
-        wireModel: "MAI-Transcribe-1.5",
-      },
+      // MAI-Transcribe-1.5 left both providers on 2026-11-30, ahead of Microsoft's 2026-12-19
+      // deprecation; MAI-Transcribe-1 was deprecated earlier.
     ],
   },
 
@@ -110,12 +107,6 @@ export const TRANSCRIPTION_PROVIDERS: Record<string, TranscriptionProvider> = {
         supportsDiarization: true,
         openRouterDiarization: "azure-option",
         // OpenRouter lists Azure as the only provider and does not document converting audio.
-        acceptedFormats: MAI_FORMATS,
-      },
-      {
-        id: "microsoft/mai-transcribe-1.5",
-        name: "Microsoft MAI-Transcribe 1.5",
-        plainJsonOnly: true,
         acceptedFormats: MAI_FORMATS,
       },
       {
