@@ -10,7 +10,7 @@
  *   3. request-tag routing
  *   4. smart/pipeline-enabled dispatch (auto strategy)
  *   5. auto-strategy candidate build / scoring / ordering, or per-strategy ordering
- *   6. prompt-cache strategy affinity, session stickiness, eval scores,
+ *   6. prompt-cache strategy affinity, session stickiness,
  *      request compatibility, context requirements
  *   7. task-aware reordering
  *   8. prompt-cache affinity application
@@ -28,7 +28,6 @@ import { getModelLockoutInfo, isModelLocked } from "../accountFallback.ts";
 import { parseAutoPrefix } from "../autoCombo/autoPrefix.ts";
 import { handlePipelineCombo, buildPipelineResponse } from "../autoCombo/pipelineRouter.ts";
 import type { resolveComboSetupConfig } from "../comboConfig.ts";
-import { orderTargetsByEvalScores } from "../evalRouting.ts";
 import { parseModel } from "../model.ts";
 import { getRemainingCooldownMs, isProviderInCooldown } from "../providerCooldownTracker.ts";
 import { orderAccountPreferences } from "./accountPreferences.ts";
@@ -648,7 +647,7 @@ async function resolveContinuitySticky(
 
 /**
  * Continuity + eligibility filters: cache-strategy affinity, session stickiness,
- * eval-score ordering, request compatibility and per-combo context requirements.
+ * request compatibility and per-combo context requirements.
  *
  * May return `{ earlyResponse }` when hard capability filters (#8488 / #8494) empty
  * the pool — tools / vision / structured_output fail closed as 400 capability_mismatch
@@ -704,9 +703,6 @@ async function applyContinuityFilters(
     stickyOverride
   );
   let orderedTargets = jevOwnsOrder ? initialOrderedTargets : sticky.targets;
-  if (!cacheStrategyAffinityApplied && !jevOwnsOrder) {
-    orderedTargets = orderTargetsByEvalScores(orderedTargets, config.evalRouting, log);
-  }
   // #8488 / #8494: fail closed when hard capability filters empty the pool.
   // Opt-in escape hatch: combo.config.compatFilterFailOpen OR settings.compatFilterFailOpen.
   const preCompatTargets = orderedTargets;

@@ -1,7 +1,6 @@
 import { registerAudit } from "./audit.mjs";
 import { registerOAuth } from "./oauth.mjs";
 import { registerLogin } from "./login.mjs";
-import { registerEval } from "./eval.mjs";
 import { registerPolicy } from "./policy.mjs";
 import { registerCompression } from "./compression.mjs";
 import { registerPricing } from "./pricing.mjs";
@@ -65,7 +64,6 @@ export function registerCommands(program) {
   registerAudit(program);
   registerOAuth(program);
   registerLogin(program);
-  registerEval(program);
   registerPolicy(program);
   registerCompression(program);
   registerPricing(program);

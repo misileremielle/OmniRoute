@@ -83,7 +83,6 @@ const BREADCRUMB_LABEL_KEYS: Readonly<Record<string, string>> = {
   activity: "activity",
   "agent-skills": "agentSkills",
   "combo-health": "comboHealth",
-  evals: "evals",
   search: "search",
   utilization: "utilization",
   "api-endpoints": "apiEndpoints",

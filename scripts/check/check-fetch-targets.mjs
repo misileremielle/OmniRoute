@@ -33,11 +33,7 @@ const IGNORE = [
 //
 // Format for stale-enforcement: entries must match the string produced by
 // the checkers below (i.e. the raw apiPath or prefix string, not the file+arrow).
-const KNOWN_MISSING = new Set([
-  // src/lib/evals/evalRunner.ts → /api/data  (server-side eval runner calling a
-  // local data endpoint that is not a Next.js route; needs a real route or fix)
-  "/api/data",
-]);
+const KNOWN_MISSING = new Set([]);
 
 // ─── filesystem helpers ───────────────────────────────────────────────────────
 
@@ -152,17 +148,18 @@ export function resolveApiPrefixToRoute(prefix, routeFiles) {
  */
 export function routeExportsMethod(routeSource, method) {
   // Direct export: `export [async] function METHOD` or `export const METHOD`
-  const directRe = new RegExp(
-    `export\\s+(?:async\\s+)?(?:function|const)\\s+${method}\\b`
-  );
+  const directRe = new RegExp(`export\\s+(?:async\\s+)?(?:function|const)\\s+${method}\\b`);
   if (directRe.test(routeSource)) return true;
   // Re-export: `export { GET, PUT } from "…"`
   const reExportRe = /export\s*\{([^}]+)\}\s*from/g;
   let m;
   while ((m = reExportRe.exec(routeSource))) {
-    const names = m[1]
-      .split(",")
-      .map((s) => s.trim().split(/\s+as\s+/)[0].trim());
+    const names = m[1].split(",").map((s) =>
+      s
+        .trim()
+        .split(/\s+as\s+/)[0]
+        .trim()
+    );
     if (names.includes(method)) return true;
   }
   return false;

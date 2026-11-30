@@ -1,14 +1,16 @@
 /**
  * Combo config keys that are dead at runtime: no reader in open-sse or
  * src/lib, no default in comboConfig.ts, rejected history via migration 103.
- * The 9 other v3.8.31-era keys (queueDepth, fallbackDelayMs, handoffProviders,
- * maxComboDepth, manifestRouting, complexityAwareRouting, pipeline_enabled,
- * shadowRouting, evalRouting) are still consumed at runtime — never add them here.
+ * `evalRouting` joined them when the fork removed Evals (no eval runs exist to
+ * score targets). The 8 other v3.8.31-era keys (queueDepth, fallbackDelayMs,
+ * handoffProviders, maxComboDepth, manifestRouting, complexityAwareRouting,
+ * pipeline_enabled, shadowRouting) are still consumed at runtime — never add them here.
  */
 export const DEAD_COMBO_CONFIG_KEYS: ReadonlyArray<string> = Object.freeze([
   "pipelineConcurrency",
   "resetAwareEnabled",
   "resetAwareWindow",
+  "evalRouting",
 ]);
 
 export function stripDeadComboConfigKeys<T>(rawConfig: T): T {
