@@ -78,3 +78,9 @@ test("the default header set carries no Version header (the real client sends no
   assert.equal(headers.Version, undefined);
   assert.ok(!("Version" in headers));
 });
+
+test("the default (HTTP) header set carries no OpenAI-Beta header", () => {
+  // codex-rs 0.172.0 sends OpenAI-Beta on the Responses WebSocket handshake only.
+  const names = Object.keys(getCodexDefaultHeaders()).map((name) => name.toLowerCase());
+  assert.ok(!names.includes("openai-beta"));
+});

@@ -71,6 +71,13 @@ function sanitize(headers: Record<string, unknown>): Record<string, unknown> {
     let s = v
       .replace(/Bearer .+/, "Bearer <TOK>")
       .replace(/sk-test-APIKEY|tok-test-ACCESS/g, "<CRED>")
+      // Codex's UA is `codex_cli_rs/<ver> (<os type> <os release>; <arch>) <terminal>`
+      // (buildCodexUserAgent). Every part after the version comes from the host: the
+      // release keeps any printable character, the arch can be aarch64, powerpc64, s390x
+      // and more, and the terminal is TERM_PROGRAM, then TERM, then `unknown`, so it
+      // differs between a shell, tmux and CI. None of them contains whitespace, so mask
+      // from the last two spaces instead of listing known values.
+      .replace(/^(codex_cli_rs\/[\d.]+) \(.+; [^\s;]+\) \S+$/, "$1 (<OS>; <ARCH>) <TERM>")
       .replace(/\(([A-Za-z0-9_. -]+); (?:arm64|x64|x86_64|amd64|ia32)\)/g, "(<OS>; <ARCH>)")
       // Antigravity's User-Agent embeds an os.platform()-derived platform string
       // (getAntigravityPlatformInfo) that the (OS; arch) rule above does not cover,

@@ -431,12 +431,19 @@ export function getCodexUserAgent(versionOverride?: string | null): string {
 }
 
 /**
- * No `Version` header: 0.172.0 sends none (the version lives in the User-Agent
- * only). `Openai-Beta` stays for the websocket transport, which does send it.
+ * `OpenAI-Beta` value the real client sends on the Responses WebSocket handshake
+ * only (codex-rs 0.172.0 core/src/client.rs build_websocket_headers). Its HTTP
+ * `/responses` requests carry no `OpenAI-Beta` header.
+ */
+export const CODEX_RESPONSES_WEBSOCKETS_BETA = "responses_websockets=2026-02-06";
+
+/**
+ * Headers shared by every Codex HTTP request. No `Version` header: 0.172.0 sends
+ * none (the version lives in the User-Agent only). No `OpenAI-Beta` either: the
+ * WebSocket transport adds it to its handshake (CODEX_RESPONSES_WEBSOCKETS_BETA).
  */
 export function getCodexDefaultHeaders(): Record<string, string> {
   return {
-    "Openai-Beta": "responses_websockets=2026-02-06",
     "User-Agent": getCodexUserAgent(),
   };
 }
