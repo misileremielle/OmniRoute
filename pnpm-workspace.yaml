@@ -92,3 +92,7 @@ overrides:
   "engine.io": "^6.6.10"
   "node-forge": "^1.4.3"
   "jimp": "^1.7.0"
+  # 2026-12-02: cross-spawn GHSA-ghv9-86vm-4v8m (critical, Windows batch-file command
+  # injection; fixed in 7.1.0) reaches the tree through @modelcontextprotocol/sdk, c8, execa
+  # and 12 more paths, all on 7.0.6.
+  "cross-spawn": "^7.1.0"
