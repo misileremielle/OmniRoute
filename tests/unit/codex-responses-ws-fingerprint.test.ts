@@ -57,3 +57,38 @@ test("Codex internal websocket bridge prepare preserves original OAuth identity 
   assert.equal(body.headers["session-id"], "client-session");
   assert.equal(body.headers["thread-id"], "client-thread");
 });
+
+test("Codex internal websocket bridge prepare sends OpenAI-Beta once on the handshake", async () => {
+  await createProviderConnection({
+    provider: "codex",
+    authType: "oauth",
+    name: "Codex WS beta",
+    accessToken: "oauth-token",
+    isActive: true,
+    testStatus: "active",
+  });
+
+  const response = await POST(
+    new Request("http://omniroute.local/api/internal/codex-responses-ws", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-omniroute-ws-bridge-secret": "bridge-secret",
+      },
+      body: JSON.stringify({
+        action: "prepare",
+        requestUrl: "http://omniroute.local/v1/responses",
+        headers: {},
+        response: { model: "codex/gpt-5.5", input: "hello" },
+      }),
+    })
+  );
+  const body = await response.json();
+
+  assert.equal(response.status, 200, JSON.stringify(body));
+  // codex-rs 0.172.0 core/src/client.rs build_websocket_headers: one OpenAI-Beta header.
+  assert.deepEqual(
+    Object.entries(body.headers).filter(([name]) => name.toLowerCase() === "openai-beta"),
+    [["OpenAI-Beta", "responses_websockets=2026-02-06"]]
+  );
+});

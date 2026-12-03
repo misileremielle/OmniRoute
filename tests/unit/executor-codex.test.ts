@@ -186,7 +186,11 @@ test("CodexExecutor.buildHeaders binds workspace ids and disables SSE accept for
   assert.equal(standardHeaders.Accept, "text/event-stream");
   assert.equal(standardHeaders["chatgpt-account-id"], "workspace-1");
   assert.equal(standardHeaders.Version, undefined);
-  assert.equal(standardHeaders["Openai-Beta"], "responses_websockets=2026-02-06");
+  // codex-rs 0.172.0 sends OpenAI-Beta on the WebSocket handshake only, not over HTTP.
+  assert.deepEqual(
+    Object.keys(standardHeaders).filter((name) => name.toLowerCase() === "openai-beta"),
+    []
+  );
   assert.equal(standardHeaders["X-Codex-Beta-Features"], undefined);
   assert.ok(
     standardHeaders["User-Agent"].startsWith(`codex_cli_rs/${DEFAULT_CODEX_CLIENT_VERSION} (`)
@@ -975,6 +979,51 @@ test("CodexExecutor.execute falls back to HTTP when websocket transport is unava
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test("CodexExecutor.execute sends OpenAI-Beta on the websocket handshake only", async () => {
+  const executor = new CodexExecutor();
+  let handshakeHeaders: Record<string, string> | null = null;
+  const ws: MockCodexWebSocket = {
+    send() {
+      queueMicrotask(() => {
+        ws.onmessage?.({
+          data: JSON.stringify({ type: "response.completed", response: { status: "completed" } }),
+        });
+      });
+    },
+    close() {},
+    onmessage: null,
+    onerror: null,
+    onclose: null,
+  };
+  __setCodexWebSocketTransportForTesting(async (_url: string, opts?: Record<string, unknown>) => {
+    handshakeHeaders = (opts?.headers as Record<string, string>) ?? null;
+    return ws;
+  });
+
+  try {
+    const result = await executor.execute({
+      model: "gpt-5.5",
+      body: { model: "gpt-5.5", input: [{ role: "user", content: "hello" }] },
+      stream: true,
+      credentials: {
+        accessToken: "codex-token",
+        providerSpecificData: { codexTransport: "websocket" },
+      },
+    });
+    await result.response.text();
+  } finally {
+    __setCodexWebSocketTransportForTesting(undefined);
+  }
+
+  assert.ok(handshakeHeaders);
+  // codex-rs 0.172.0 core/src/client.rs build_websocket_headers: one OpenAI-Beta header.
+  assert.deepEqual(
+    Object.entries(handshakeHeaders).filter(([name]) => name.toLowerCase() === "openai-beta"),
+    [["OpenAI-Beta", "responses_websockets=2026-02-06"]]
+  );
+  assert.equal(handshakeHeaders.Origin, "https://chatgpt.com");
 });
 
 test("CodexExecutor.execute captures the exact websocket request body before send", async () => {

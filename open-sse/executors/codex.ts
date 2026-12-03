@@ -27,6 +27,7 @@ import { stripCodexPassthroughRejectedParams } from "./codex/stripPassthroughRej
 import {
   CODEX_CLI_RS_ORIGINATOR,
   getCodexUserAgent,
+  setCodexWebSocketBetaHeader,
   normalizeCodexSessionId,
   resolveCodexAdvertisedVersion,
 } from "../config/codexClient.ts";
@@ -821,7 +822,9 @@ function normalizeCodexWsHeaders(headers: Record<string, string>): Record<string
     result[key] = value;
   }
   result.Origin = "https://chatgpt.com";
-  return result;
+  // Only the WebSocket handshake carries this beta header; the HTTP path sends none
+  // (codex-rs 0.172.0 core/src/client.rs build_websocket_headers).
+  return setCodexWebSocketBetaHeader(result);
 }
 
 /**

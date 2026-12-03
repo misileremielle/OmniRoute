@@ -23,6 +23,7 @@ import { sanitizeErrorMessage } from "@omniroute/open-sse/utils/error.ts";
 import { logger } from "@omniroute/open-sse/utils/logger.ts";
 import { resolveProxyForConnection } from "@/lib/db/settings";
 import { withCodexFingerprintCredentials } from "@omniroute/open-sse/config/codexIdentity.ts";
+import { setCodexWebSocketBetaHeader } from "@omniroute/open-sse/config/codexClient.ts";
 import { proxyConfigToUrl } from "@omniroute/open-sse/utils/proxyDispatcher.ts";
 import type { ApiKeyMetadata as PolicyApiKeyMetadata } from "@/shared/utils/apiKeyPolicy";
 import { persistResponsesWsCallHistory } from "./history";
@@ -473,12 +474,17 @@ async function prepare(body: JsonRecord) {
     // The HTTP/SSE path merges per-model upstreamHeaders and connection custom headers after the
     // executor's own headers; without the same merge here a per-model `Version` override that
     // unlocks a model over HTTP never reaches the WS upgrade (ChatGPT answers model_not_found).
+    // OpenAI-Beta goes on the WS handshake only (codex-rs 0.172.0 build_websocket_headers);
+    // it is set before that merge so a configured OpenAI-Beta still wins.
     headers = normalizeUpstreamHeaders(
-      applyResponsesWsUpstreamHeaders(executor.buildHeaders(credentialsWithFingerprint, true), {
-        provider,
-        model,
-        providerSpecificData: refreshedCredentials.providerSpecificData,
-      })
+      applyResponsesWsUpstreamHeaders(
+        setCodexWebSocketBetaHeader(executor.buildHeaders(credentialsWithFingerprint, true)),
+        {
+          provider,
+          model,
+          providerSpecificData: refreshedCredentials.providerSpecificData,
+        }
+      )
     );
 
     // #5611: apply the configured proxy to the upstream Codex Responses

@@ -24,7 +24,8 @@ const { clearInflight } = await import("../../open-sse/services/requestDedup.ts"
 const { setCliCompatProviders, CLI_FINGERPRINTS } =
   await import("../../open-sse/config/cliFingerprints.ts");
 const { BaseExecutor } = await import("../../open-sse/executors/base.ts");
-const { getCodexClientVersion } = await import("../../open-sse/config/codexClient.ts");
+const { getCodexClientVersion, getCodexUserAgent } =
+  await import("../../open-sse/config/codexClient.ts");
 const { getCircuitBreaker, resetAllCircuitBreakers } =
   await import("../../src/shared/utils/circuitBreaker.ts");
 const { clearProviderFailure } = await import("../../open-sse/services/accountFallback.ts");
@@ -684,15 +685,25 @@ test("chat pipeline applies Codex CLI fingerprint to OAuth responses requests", 
   assert.match(call.url, /chatgpt\.com\/backend-api\/codex\/responses$/);
   assert.equal(call.headers.Authorization, "Bearer codex-oauth-token");
   assert.equal(call.headers.Accept, "text/event-stream");
-  assert.equal(call.headers.Version, getCodexClientVersion());
-  assert.equal(call.headers["Openai-Beta"], "responses_websockets=2026-02-06");
+  // codex-rs 0.172.0 (login/src/auth/default_client.rs default_headers) sends `originator`
+  // and `User-Agent` (plus an optional residency header) and carries the version in the
+  // User-Agent only; a `Version` header in any casing is a fingerprint the real client
+  // never produces. `OpenAI-Beta` goes on its WebSocket handshake only
+  // (core/src/client.rs build_websocket_headers), never on this HTTP request.
+  assert.equal(call.headers.originator, "codex_cli_rs");
+  assert.deepEqual(
+    Object.keys(call.headers).filter((name) =>
+      ["version", "openai-beta"].includes(name.toLowerCase())
+    ),
+    []
+  );
   assert.equal(call.headers["X-Codex-Beta-Features"], undefined);
-  // Derive from the same source the code reads (see getCodexClientVersion() two
-  // lines above) instead of pinning the literal — #9323's version bump to 0.146.0
-  // broke this assertion while the rest of the test kept passing.
-  assert.equal(
+  // Derive from the same builder the executor uses instead of pinning a literal: the UA
+  // carries the host OS and terminal token, which differ between machines.
+  assert.equal(call.headers["User-Agent"], getCodexUserAgent());
+  assert.match(
     call.headers["User-Agent"],
-    `codex-cli/${getCodexClientVersion()} (Windows 10.0.26200; x64)`
+    new RegExp(`^codex_cli_rs/${getCodexClientVersion()} \\(`)
   );
   // Session convergence derives a fresh session/thread id instead of passing the
   // client's raw conversation_id straight through, so the window id must be derived
@@ -708,15 +719,15 @@ test("chat pipeline applies Codex CLI fingerprint to OAuth responses requests", 
   assert.ok(headerOrder.indexOf("Accept") < headerOrder.indexOf("User-Agent"));
 
   const bodyOrder = Object.keys(JSON.parse(call.bodyString));
-  // Order must match the canonical Codex fingerprint bodyFieldOrder (cliFingerprints.ts):
-  // …reasoning, prompt_cache_key, …, include — i.e. prompt_cache_key precedes include.
-  // (#4584 inadvertently flipped these two; fast-gates skip integration tests so it only
-  // surfaced on the release PR full CI.)
+  // Order must match the canonical Codex fingerprint bodyFieldOrder (cliFingerprints.ts),
+  // which follows the field order of `ResponsesApiRequest` in openai/codex rust-v0.172.0
+  // (codex-rs/codex-api/src/common.rs): …reasoning, store, …, include, prompt_cache_key, …,
+  // client_metadata. That struct has no `instructions`; the fingerprint keeps it before input.
   // Explicit native fields are preserved; the combo case above checks omitted fields.
   const canonical = CLI_FINGERPRINTS.codex.bodyFieldOrder.filter((field) => field in call.body);
   assert.deepEqual(
     canonical,
-    "model stream input instructions store reasoning prompt_cache_key include client_metadata".split(
+    "model stream instructions input reasoning store include prompt_cache_key client_metadata".split(
       " "
     )
   );
