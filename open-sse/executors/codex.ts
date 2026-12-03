@@ -26,8 +26,8 @@ import { readCodexPeekChunk, buildCodexTimeoutSafePassthroughBody } from "./code
 import { stripCodexPassthroughRejectedParams } from "./codex/stripPassthroughRejectedParams.ts";
 import {
   CODEX_CLI_RS_ORIGINATOR,
-  CODEX_RESPONSES_WEBSOCKETS_BETA,
   getCodexUserAgent,
+  setCodexWebSocketBetaHeader,
   normalizeCodexSessionId,
   resolveCodexAdvertisedVersion,
 } from "../config/codexClient.ts";
@@ -815,8 +815,7 @@ function normalizeCodexWsHeaders(headers: Record<string, string>): Record<string
       lower === "upgrade" ||
       lower === "sec-websocket-key" ||
       lower === "sec-websocket-version" ||
-      lower === "sec-websocket-extensions" ||
-      lower === "openai-beta"
+      lower === "sec-websocket-extensions"
     ) {
       continue;
     }
@@ -825,8 +824,7 @@ function normalizeCodexWsHeaders(headers: Record<string, string>): Record<string
   result.Origin = "https://chatgpt.com";
   // Only the WebSocket handshake carries this beta header; the HTTP path sends none
   // (codex-rs 0.172.0 core/src/client.rs build_websocket_headers).
-  result["OpenAI-Beta"] = CODEX_RESPONSES_WEBSOCKETS_BETA;
-  return result;
+  return setCodexWebSocketBetaHeader(result);
 }
 
 /**

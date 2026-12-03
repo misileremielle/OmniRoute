@@ -438,6 +438,23 @@ export function getCodexUserAgent(versionOverride?: string | null): string {
 export const CODEX_RESPONSES_WEBSOCKETS_BETA = "responses_websockets=2026-02-06";
 
 /**
+ * Sets the WebSocket handshake's `OpenAI-Beta` header once, replacing any other casing.
+ * Both Codex WebSocket paths (the executor and the internal Responses-WebSocket bridge)
+ * call this before merging configured upstream headers, so an explicit configured
+ * `OpenAI-Beta` still wins, as configured headers do for User-Agent and Version.
+ * Mutates and returns `headers`.
+ */
+export function setCodexWebSocketBetaHeader(
+  headers: Record<string, string>
+): Record<string, string> {
+  for (const key of Object.keys(headers)) {
+    if (key.toLowerCase() === "openai-beta") delete headers[key];
+  }
+  headers["OpenAI-Beta"] = CODEX_RESPONSES_WEBSOCKETS_BETA;
+  return headers;
+}
+
+/**
  * Headers shared by every Codex HTTP request. No `Version` header: 0.172.0 sends
  * none (the version lives in the User-Agent only). No `OpenAI-Beta` either: the
  * WebSocket transport adds it to its handshake (CODEX_RESPONSES_WEBSOCKETS_BETA).
