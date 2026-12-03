@@ -57,7 +57,6 @@ const LOGS_DATA = {
     },
   ],
 };
-const UTILIZATION_DATA = [{ apiKey: "sk-test-key", requests: 150, cost: 0.5, avgLatency: 450 }];
 const HISTORY_DATA = { items: [{ id: "a", model: "gpt-4o", provider: "openai", cost: 0.01 }] };
 const PROXY_LOGS_DATA = {
   logs: [{ id: "p1", path: "/v1/chat/completions", method: "POST", status: 200 }],
@@ -87,8 +86,6 @@ function mockFetch(overrides: Record<string, unknown> = {}) {
       return Promise.resolve(makeResp(overrides.quota ?? QUOTA_DATA));
     if (url.includes("/api/usage/call-logs"))
       return Promise.resolve(makeResp(overrides.logs ?? LOGS_DATA));
-    if (url.includes("/api/usage/utilization"))
-      return Promise.resolve(makeResp(overrides.utilization ?? UTILIZATION_DATA));
     if (url.includes("/api/usage/history"))
       return Promise.resolve(makeResp(overrides.history ?? HISTORY_DATA));
     if (url.includes("/api/usage/proxy-logs"))

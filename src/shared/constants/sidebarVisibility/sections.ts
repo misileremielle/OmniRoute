@@ -204,22 +204,6 @@ export const COMPRESSION_CONTEXT_GROUP: SidebarItemGroup = {
   ],
 };
 
-const TOOLS_GROUP: SidebarItemGroup = {
-  type: "group",
-  id: "tools",
-  titleKey: "toolsGroup",
-  titleFallback: "Tools",
-  items: [
-    {
-      id: "discovery",
-      href: "/dashboard/discovery",
-      i18nKey: "discovery",
-      subtitleKey: "discoverySubtitle",
-      icon: "travel_explore",
-    },
-  ],
-};
-
 const INTEGRATIONS_GROUP: SidebarItemGroup = {
   type: "group",
   id: "integrations",
@@ -260,13 +244,6 @@ const ANALYTICS_ITEMS: readonly SidebarItemDefinition[] = [
     icon: "monitor_heart",
   },
   {
-    id: "analytics-utilization",
-    href: "/dashboard/analytics/utilization",
-    i18nKey: "analyticsUtilization",
-    subtitleKey: "analyticsUtilizationSubtitle",
-    icon: "bar_chart",
-  },
-  {
     id: "cache",
     href: "/dashboard/cache",
     i18nKey: "cache",
@@ -303,16 +280,6 @@ const ANALYTICS_ITEMS: readonly SidebarItemDefinition[] = [
   },
 ];
 
-const MONITORING_ITEMS: readonly SidebarItemDefinition[] = [
-  {
-    id: "activity",
-    href: "/dashboard/activity",
-    i18nKey: "activity",
-    subtitleKey: "activitySubtitle",
-    icon: "timeline",
-  },
-];
-
 const LOGS_GROUP: SidebarItemGroup = {
   type: "group",
   id: "logs",
@@ -346,13 +313,6 @@ const LOGS_GROUP: SidebarItemGroup = {
       i18nKey: "logsTimeline",
       subtitleKey: "logsTimelineSubtitle",
       icon: "view_timeline",
-    },
-    {
-      id: "conversations",
-      href: "/dashboard/conversations",
-      i18nKey: "conversations",
-      subtitleKey: "conversationsSubtitle",
-      icon: "forum",
     },
   ],
 };
@@ -560,13 +520,7 @@ export const SIDEBAR_SECTIONS: readonly SidebarSectionDefinition[] = [
     id: "omni-proxy",
     titleKey: "omniProxySection",
     titleFallback: "OmniProxy",
-    children: [
-      ...OMNI_PROXY_ITEMS,
-      COMPRESSION_CONTEXT_GROUP,
-      TOOLS_GROUP,
-      INTEGRATIONS_GROUP,
-      PROXY_ITEM,
-    ],
+    children: [...OMNI_PROXY_ITEMS, COMPRESSION_CONTEXT_GROUP, INTEGRATIONS_GROUP, PROXY_ITEM],
   },
   {
     id: "analytics",
@@ -584,7 +538,7 @@ export const SIDEBAR_SECTIONS: readonly SidebarSectionDefinition[] = [
     id: "monitoring",
     titleKey: "monitoringSection",
     titleFallback: "Monitoring",
-    children: [...MONITORING_ITEMS, LOGS_GROUP, AUDIT_GROUP, SYSTEM_GROUP],
+    children: [LOGS_GROUP, AUDIT_GROUP, SYSTEM_GROUP],
   },
   {
     id: "devtools",

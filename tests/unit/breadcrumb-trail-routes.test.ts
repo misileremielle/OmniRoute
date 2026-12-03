@@ -180,8 +180,8 @@ test("every static route segment has a label that exists in en.json", () => {
 });
 
 test("a route with a sidebar entry and no breadcrumb key shows the sidebar label", () => {
-  assert.deepEqual(breadcrumbLabelRefs("conversations", "/dashboard/conversations"), [
-    { namespace: "sidebar", key: "conversations" },
+  assert.deepEqual(breadcrumbLabelRefs("timeline", "/dashboard/logs/timeline"), [
+    { namespace: "sidebar", key: "logsTimeline" },
   ]);
   // The same segment under two parents takes the label of its own route.
   assert.deepEqual(breadcrumbLabelRefs("proxy", "/dashboard/system/proxy"), [

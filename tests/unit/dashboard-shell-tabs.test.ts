@@ -16,23 +16,18 @@ test("analytics page exposes the restored analytics tab shell", () => {
     ["overview", "Overview"],
     ["evals", "Evals"],
     ["search", "Search"],
-    ["utilization", "Utilization"],
     ["comboHealth", "Combo Health"],
     ["routeTrace", "Route Trace"],
   ]) {
     assert.ok(source.includes('labelKey: "' + labelKey + '"'));
     assert.ok(source.includes('label: "' + label + '"'));
   }
-  for (const tabId of [
-    "overview",
-    "evals",
-    "search",
-    "utilization",
-    "combo-health",
-    "route-trace",
-  ]) {
+  for (const tabId of ["overview", "evals", "search", "combo-health", "route-trace"]) {
     assert.ok(source.includes('id: "' + tabId + '"'));
   }
+  // The Utilization tab was removed with its page and /api/usage/utilization.
+  assert.ok(!source.includes('id: "utilization"'));
+  assert.ok(!source.includes("ProviderUtilizationTab"));
 });
 
 test("settings root redirects to section pages instead of rendering a tab shell", () => {

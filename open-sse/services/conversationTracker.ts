@@ -77,9 +77,7 @@ export interface ResolveConversationIdInput {
    * call_logs.correlation_id for this request (109_call_logs_correlation_id)
    * — generated earlier in the request lifecycle, well before this request's
    * own call_logs row/id exists, so it's the only stable identifier
-   * available here to tag new turn nodes with. The tree API route
-   * (src/app/api/conversations/[id]/tree/route.ts) joins through it to
-   * resolve a navigable call_logs.id.
+   * available here to tag new turn nodes with.
    */
   correlationId: string | null;
 }
@@ -107,9 +105,7 @@ function normalizeRole(raw: unknown): CanonicalTurn["role"] {
  * array to its text (rather than `JSON.stringify`-ing the whole thing) is
  * what feeds both the turn-hash-chain (so the same underlying text chains
  * identically regardless of which block-array shape a client used to send
- * it) and `text_preview`, which the /dashboard/conversations tree view
- * renders directly as markdown — a raw JSON blob there was a real bug, not a
- * cosmetic one.
+ * it).
  */
 function stringifyContent(content: unknown): string {
   if (typeof content === "string") return content;
@@ -276,11 +272,7 @@ export function computeFingerprintHash(input: {
 // primary key, not scoped per conversation_id.
 //
 // Nodes store identity only (id/parent/content_hash), never the turn's
-// actual text/tool-call shape — the dashboard resolves that on demand from
-// the call-log pipeline artifact each node's correlation id points at (see
-// conversationTurnContent.ts), re-running extractCanonicalTurns over that
-// artifact's full, untruncated request body and matching by contentHash.
-// Exported so that resolver can compute the same hash for a lookup key.
+// actual text/tool-call shape.
 export function hashTurnContent(turn: CanonicalTurn): string {
   return hashHex(`${turn.role} ${turn.text}`);
 }

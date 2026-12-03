@@ -220,10 +220,6 @@ const RGB_HSL_ALLOWED: Allow = {
 };
 
 const STYLE_LITERAL_ALLOWED: Allow = {
-  "src/app/(dashboard)/dashboard/conversations/page.tsx": {
-    max: 1,
-    reason: `"#fff" fallback of the log status badge (block 1) — ${TRACKED}`,
-  },
   "src/app/(dashboard)/dashboard/providers/[id]/components/ConnectionQuotaPanel.tsx": {
     max: 2,
     reason: `grey rgba() track behind the quota bars (bg-bg-subtle) — ${TRACKED}`,

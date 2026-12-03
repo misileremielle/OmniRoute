@@ -11,28 +11,6 @@ export interface QuotaSnapshotRow {
   created_at: string;
 }
 
-export interface ProviderUtilizationPoint {
-  timestamp: string;
-  provider: string;
-  remainingPct: number;
-  isExhausted: boolean;
-  windowKey: string;
-}
-
-export interface ConnectionMetaEntry {
-  email: string | null;
-  name: string | null;
-  displayName: string | null;
-}
-
-export interface ProviderUtilizationResponse {
-  timeRange: "1h" | "24h" | "7d" | "30d";
-  bucketSizeMinutes: number;
-  providers: string[];
-  data: ProviderUtilizationPoint[];
-  connectionMeta?: Record<string, ConnectionMetaEntry>;
-}
-
 export interface ComboHealthMetrics {
   comboId: string;
   comboName: string;
@@ -418,10 +396,3 @@ export interface ComboHealthDashboardResponse {
   scoring: ComboScoringInspectorResponse | null;
   errors: Partial<Record<"forecast" | "autopilot" | "scoring", string>>;
 }
-
-export const BUCKET_SIZES: Record<UtilizationTimeRange, number> = {
-  "1h": 1,
-  "24h": 10,
-  "7d": 60,
-  "30d": 360,
-};

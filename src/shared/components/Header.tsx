@@ -93,7 +93,6 @@ const HEADER_DESCRIPTIONS: Partial<Record<HideableSidebarItemId | "proxy", strin
   // Agents & AI sub-pages
   "analytics-evals": "analyticsEvalsDescription",
   "analytics-search": "analyticsSearchDescription",
-  "analytics-utilization": "analyticsUtilizationDescription",
   "analytics-combo-health": "analyticsComboHealthDescription",
   "analytics-compression": "analyticsCompressionDescription",
   // Costs sub-pages
@@ -102,7 +101,6 @@ const HEADER_DESCRIPTIONS: Partial<Record<HideableSidebarItemId | "proxy", strin
   // Logs sub-pages
   "logs-proxy": "logsProxyDescription",
   "logs-console": "logsConsoleDescription",
-  "logs-activity": "logsActivityDescription",
   // Settings sub-pages
   "settings-general": "settingsGeneralDescription",
   "settings-appearance": "settingsAppearanceDescription",

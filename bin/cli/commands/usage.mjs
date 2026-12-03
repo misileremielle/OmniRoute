@@ -92,13 +92,6 @@ export function registerUsage(program) {
     .option("--api-key <k>", t("usage.logs.api_key"))
     .action(runUsageLogs);
 
-  // utilization
-  usage
-    .command("utilization")
-    .description(t("usage.utilization.description"))
-    .option("--api-key <k>", t("usage.utilization.api_key"))
-    .action(runUsageUtilization);
-
   // history
   usage
     .command("history")
@@ -227,16 +220,6 @@ export async function runUsageLogs(opts, cmd) {
   const data = await res.json();
   const rows = toLogRows(toArray(data.logs ?? data.items ?? data));
   emit(rows, globalOpts, logsSchema);
-}
-
-export async function runUsageUtilization(opts, cmd) {
-  const globalOpts = cmd.optsWithGlobals();
-  const p = new URLSearchParams();
-  if (opts.apiKey) p.set("apiKey", opts.apiKey);
-  const res = await fetchOrExit(`/api/usage/utilization?${p}`, globalOpts);
-  const data = await res.json();
-  const rows = Array.isArray(data) ? data : toArray(data.data ?? data.items ?? [data]);
-  emit(rows, globalOpts, null);
 }
 
 export async function runUsageHistory(opts, cmd) {
