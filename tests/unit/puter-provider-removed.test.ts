@@ -64,6 +64,14 @@ test("migration 152 deletes stored puter configuration and is idempotent", () =>
     path.join(process.cwd(), "src/lib/db/migrations/152_remove_puter_provider.sql"),
     "utf8"
   );
+  // Replaying a provider-removal migration on a fully migrated DB needs discovery_results, which
+  // 20261203054258_drop_discovery_results.sql dropped; recreate it as migration 074 made it.
+  db.exec(
+    fs.readFileSync(
+      path.join(process.cwd(), "src/lib/db/migrations/074_discovery_results.sql"),
+      "utf8"
+    )
+  );
   db.exec(sql);
   db.exec(sql); // idempotent — a second run must not throw
 

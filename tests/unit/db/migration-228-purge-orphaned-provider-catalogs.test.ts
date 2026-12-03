@@ -68,6 +68,9 @@ test.before(() => {
   insertConnection.run("live-connection", LIVE_PROVIDER, "live");
   insertCatalog.run(`${LIVE_PROVIDER}:live-connection`);
 
+  // The removal migrations write to discovery_results, which
+  // 20261203054258_drop_discovery_results.sql dropped; recreate it as migration 074 made it.
+  db.exec(readMigration("074_discovery_results.sql"));
   for (const file of REMOVAL_MIGRATIONS) {
     db.exec(readMigration(file));
   }
