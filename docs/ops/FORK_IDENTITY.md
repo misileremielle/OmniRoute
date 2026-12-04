@@ -59,8 +59,8 @@ they are dropped again.
   `open-sse/config/transcriptionRegistry.ts`, `open-sse/handlers/audioTranscription.ts`,
   `open-sse/utils/audioTranscode.ts` and `src/app/api/v1/audio/transcriptions/route.ts`. In a
   merge, upstream's `audioRegistry.ts`, `audioTranscription.ts`, `openrouterTranscription.ts`
-  and its version of the route are deleted or resolved to the fork's side. MAI-Transcribe is
-  sent only WAV/MP3/FLAC (the fork's choice; Microsoft's page also lists Ogg-Opus since at
+  and its version of the route are deleted or resolved to the fork's side. Azure MAI-Transcribe
+  and `openrouter/microsoft/mai-transcribe-2` are sent only WAV/MP3/FLAC (the fork's choice; Microsoft's page also lists Ogg-Opus since at
   least 2026-12-04), so other uploads are converted to FLAC with ffmpeg in the OmniRoute process.
   This is an operator-approved waiver of Hard Rule #15: the route spawns ffmpeg but serves
   remote clients, so it is not loopback-only. It is frozen in
