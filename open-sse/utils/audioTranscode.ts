@@ -6,8 +6,8 @@ import { join } from "node:path";
 /**
  * Audio format detection and FLAC conversion for /v1/audio/transcriptions.
  *
- * Some upstreams accept only a few containers (Azure MAI-Transcribe: WAV, MP3, FLAC) while
- * clients upload Ogg/Opus, WebM or M4A. Those uploads are converted to 16 kHz mono FLAC with
+ * Some upstreams are sent only a few containers (OmniRoute sends Azure MAI-Transcribe WAV, MP3
+ * or FLAC) while clients upload Ogg/Opus, WebM or M4A. Those uploads are converted to 16 kHz mono FLAC with
  * ffmpeg (installed in the Docker runtime image; see the Dockerfile `runtime-os` stage).
  *
  * The conversion goes through temp files, not pipes: an MP4/M4A whose `moov` atom sits at the
