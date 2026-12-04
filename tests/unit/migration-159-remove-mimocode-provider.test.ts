@@ -91,6 +91,13 @@ test("migration 159 removes stale MiMoCode provider state and is idempotent", ()
       "utf8"
     )
   );
+  for (const provider of ["mimocode", "mcode", "openai"]) {
+    db.prepare(
+      "INSERT INTO discovery_results " +
+        "(provider_id, method, endpoint, auth_type) " +
+        "VALUES (?, 'public_api', ?, 'api_key')"
+    ).run(provider, `https://${provider}.example.invalid/v1`);
+  }
   db.exec(sql);
   db.exec(sql);
 
@@ -111,6 +118,12 @@ test("migration 159 removes stale MiMoCode provider state and is idempotent", ()
       db.prepare("SELECT provider FROM provider_key_limits WHERE provider = ?").get(provider),
       undefined,
       `${provider} provider_key_limits rows must be deleted`
+    );
+
+    assert.equal(
+      db.prepare("SELECT id FROM discovery_results WHERE provider_id = ?").get(provider),
+      undefined,
+      `${provider} discovery_results rows must be deleted`
     );
 
     assert.equal(
@@ -137,6 +150,8 @@ test("migration 159 removes stale MiMoCode provider state and is idempotent", ()
   assert.ok(db.prepare("SELECT id FROM registered_keys WHERE provider = 'openai'").get());
 
   assert.ok(db.prepare("SELECT provider FROM provider_key_limits WHERE provider = 'openai'").get());
+
+  assert.ok(db.prepare("SELECT id FROM discovery_results WHERE provider_id = 'openai'").get());
 
   assert.ok(
     db

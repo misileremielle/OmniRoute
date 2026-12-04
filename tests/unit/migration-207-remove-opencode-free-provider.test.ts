@@ -157,6 +157,13 @@ test("migration 207 removes stale OpenCode Free provider state, keeps opencode-z
       "utf8"
     )
   );
+  for (const provider of ["opencode", "oc", "opencode-zen"]) {
+    db.prepare(
+      "INSERT INTO discovery_results " +
+        "(provider_id, method, endpoint, auth_type) " +
+        "VALUES (?, 'public_api', ?, 'api_key')"
+    ).run(provider, `https://${provider}.example.invalid/v1`);
+  }
   db.exec(sql);
   db.exec(sql);
   for (const original of originalCredentialRows) {
@@ -192,6 +199,12 @@ test("migration 207 removes stale OpenCode Free provider state, keeps opencode-z
       db.prepare("SELECT provider FROM provider_key_limits WHERE provider = ?").get(provider),
       undefined,
       `${provider} provider_key_limits rows must be deleted`
+    );
+
+    assert.equal(
+      db.prepare("SELECT id FROM discovery_results WHERE provider_id = ?").get(provider),
+      undefined,
+      `${provider} discovery_results rows must be deleted`
     );
 
     assert.equal(
@@ -250,6 +263,10 @@ test("migration 207 removes stale OpenCode Free provider state, keeps opencode-z
 
   assert.ok(
     db.prepare("SELECT provider FROM provider_key_limits WHERE provider = 'opencode-zen'").get()
+  );
+
+  assert.ok(
+    db.prepare("SELECT id FROM discovery_results WHERE provider_id = 'opencode-zen'").get()
   );
 
   assert.ok(

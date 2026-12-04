@@ -1,7 +1,7 @@
 ---
 title: "Repository Map"
 version: 3.8.40
-lastUpdated: 2026-06-28
+lastUpdated: 2026-12-03
 ---
 
 # Repository Map
@@ -136,7 +136,7 @@ src/
 | `app/api/v1beta/`                                                            | Gemini-style API endpoints                                                                                                                                                                                                                                |
 | `app/api/` (non-v1)                                                          | Management/admin routes (providers, combos, settings, evals, memory, skills, webhooks, compliance, resilience, monitoring, logs, etc.)                                                                                                                    |
 | `app/.well-known/agent.json/`                                                | A2A Agent Card (discovery)                                                                                                                                                                                                                                |
-| `app/(dashboard)/dashboard/`                                                 | Dashboard UI pages (50+ sections, ~118 page.tsx files: providers, combos, settings, memory, skills, webhooks, evals, audit, cache, costs, health, system, etc.)                                                                                           |
+| `app/(dashboard)/dashboard/`                                                 | Dashboard UI pages (50+ sections, ~75 page.tsx files: providers, combos, settings, memory, skills, webhooks, evals, audit, cache, costs, health, system, etc.)                                                                                            |
 | `app/(dashboard)/dashboard/search-tools/`                                    | Search Tools Studio UI (3 tabs: Search/Scrape/Compare + SearchConceptCard + ProviderCatalog) — see `docs/frameworks/SEARCH_TOOLS_STUDIO.md`                                                                                                               |
 | `app/(dashboard)/dashboard/costs/quota-share/`                               | Quota Sharing page (Group B): `QuotaSharePageClient.tsx` + `components/{PoolCard,DimensionBar,AllocationTable,BurnRateChart,QuotaConceptCard,CreatePoolModal,EditAllocationsModal}.tsx` + `hooks/{usePools,usePoolUsage,useLocalStoragePoolMigration}.ts` |
 | `app/(dashboard)/dashboard/costs/quota-share/plans/`                         | Provider plan config page (Group B): `page.tsx` + `ProviderPlanConfigClient.tsx` — quota dimensions per connection override                                                                                                                               |
