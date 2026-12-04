@@ -19,6 +19,9 @@ const WAV = new TextEncoder().encode("RIFF\0\0\0\0WAVEfmt \x10\0\0\0");
 const OGG = new Uint8Array(
   fs.readFileSync(new URL("../fixtures/audio/sine-440hz-3s-opus.ogg", import.meta.url))
 );
+const M4A = new Uint8Array(
+  fs.readFileSync(new URL("../fixtures/audio/sine-440hz-0.5s-aac.m4a", import.meta.url))
+);
 
 type Request = Parameters<typeof handler.handleAudioTranscription>[0]["request"];
 
@@ -291,7 +294,11 @@ test("Azure call: endpoint, key header, no redirects, JSON definition part, tran
   });
 
   assert.equal(response.status, 200);
-  assert.equal(transcodes.length, 1, "Ogg/Opus is converted; MAI documents WAV, MP3 and FLAC only");
+  assert.equal(
+    transcodes.length,
+    1,
+    "Ogg/Opus is converted; Azure MAI is sent WAV, MP3 or FLAC only"
+  );
   assert.equal(calls.length, 1);
   assert.equal(
     calls[0].url,
@@ -388,7 +395,7 @@ test("an upload Azure accepts is sent as is", async () => {
 });
 
 test("OpenRouter call: bearer key, base64 JSON, Ogg sent without conversion, reported cost kept", async () => {
-  const { provider, model } = resolve("openrouter/microsoft/mai-transcribe-2");
+  const { provider, model } = resolve("openrouter/deepgram/nova-3");
   const { calls, fetchImpl } = recordingFetch(() =>
     Response.json({ text: "hi", usage: { seconds: 3, cost: 0.0001 } })
   );
@@ -412,6 +419,64 @@ test("OpenRouter call: bearer key, base64 JSON, Ogg sent without conversion, rep
   assert.deepEqual(sent.input_audio, { data: Buffer.from(OGG).toString("base64"), format: "ogg" });
   assert.equal(costSeen, 0.0001);
   assert.deepEqual(await response.json(), { text: "hi", usage: { type: "duration", seconds: 3 } });
+});
+
+// OpenRouter lists Azure as the only provider of MAI-Transcribe 2, and whether it passes Ogg or
+// M4A through is unverified, so OmniRoute sends that model WAV, MP3 or FLAC only; Nomily's Ogg
+// and M4A uploads are converted here.
+for (const [label, bytes, type] of [
+  ["Ogg/Opus", OGG, "audio/ogg"],
+  ["M4A", M4A, "audio/mp4"],
+] as const) {
+  test(`openrouter MAI-Transcribe 2: ${label} is converted to FLAC before it is sent`, async () => {
+    const { provider, model } = resolve("openrouter/microsoft/mai-transcribe-2");
+    const { calls, fetchImpl } = recordingFetch(() => Response.json({ text: "hi" }));
+    const flac = new Uint8Array([0x66, 0x4c, 0x61, 0x43]);
+    let transcodes = 0;
+    const response = await handler.handleAudioTranscription({
+      request: sttRequest({ file: new File([bytes], "memo", { type }) }),
+      provider,
+      model,
+      credentials: { apiKey: "or-key" },
+      fetchImpl,
+      transcodeImpl: (async () => {
+        transcodes++;
+        return flac;
+      }) as never,
+      allowTranscode: true,
+    });
+    assert.equal(response.status, 200);
+    assert.equal(transcodes, 1);
+    assert.deepEqual(JSON.parse(String(calls[0].init.body)).input_audio, {
+      data: Buffer.from(flac).toString("base64"),
+      format: "flac",
+    });
+  });
+}
+
+test("openrouter MAI-Transcribe 2: WAV needs no conversion", async () => {
+  const { provider, model } = resolve("openrouter/microsoft/mai-transcribe-2");
+  const { calls, fetchImpl } = recordingFetch(() => Response.json({ text: "hi" }));
+  const response = await handler.handleAudioTranscription({
+    request: sttRequest(),
+    provider,
+    model,
+    credentials: { apiKey: "or-key" },
+    fetchImpl,
+    transcodeImpl: (async () => assert.fail("WAV needs no conversion")) as never,
+  });
+  assert.equal(response.status, 200);
+  assert.equal(JSON.parse(String(calls[0].init.body)).input_audio.format, "wav");
+});
+
+test("only openrouter MAI-Transcribe 2 narrows OpenRouter's formats", () => {
+  const openrouter = registry.TRANSCRIPTION_PROVIDERS.openrouter;
+  const narrowed = openrouter.models.filter((model) => model.acceptedFormats);
+  assert.deepEqual(
+    narrowed.map((model) => [model.id, model.acceptedFormats]),
+    [["microsoft/mai-transcribe-2", ["wav", "mp3", "flac"]]]
+  );
+  assert.deepEqual(openrouter.acceptedFormats, ["wav", "mp3", "flac", "m4a", "ogg", "webm", "aac"]);
 });
 
 test("upstream errors keep their status and are sanitized", async () => {

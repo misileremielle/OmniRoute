@@ -255,6 +255,8 @@ jobs:
       API_KEY_SECRET: ci-test-api-key-secret-long
       DISABLE_SQLITE_AUTO_BACKUP: "true"
       TEST_SHARD: ${{ matrix.shard }}/8
+      # Named explicitly so the speech-to-text conversion tests fail, not skip, without it.
+      OMNIROUTE_TEST_FFMPEG: /usr/bin/ffmpeg
     steps:
       - uses: actions/checkout@v7
         with:
@@ -263,6 +265,9 @@ jobs:
         with:
           package-manager-cache: false
           node-version: ${{ env.CI_NODE_VERSION }}
+      # /v1/audio/transcriptions converts uploads with ffmpeg; installed so its tests never skip.
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg
       - uses: ./.github/actions/pnpm-install-retry
       - run: pnpm run check:node-runtime
       - run: pnpm run test:unit:ci:shard
