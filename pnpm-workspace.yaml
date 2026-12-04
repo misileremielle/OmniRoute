@@ -76,7 +76,7 @@ overrides:
   "@apidevtools/json-schema-ref-parser>js-yaml": "^5.5.0"
   "xmlbuilder2>js-yaml": "^4.3.1"
   "nanoid": "^3.3.17"
-  "monaco-editor>dompurify": "^3.4.17"
+  "monaco-editor>dompurify": "^3.5.1"
   "csv-parse": "^7.0.2"
   "@azure/identity>@azure/msal-node": "^7.1.0"
   "get-uri>basic-ftp": "^6.2.3"
