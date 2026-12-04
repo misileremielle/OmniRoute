@@ -10,7 +10,9 @@ import test from "node:test";
 // openrouter/microsoft/mai-transcribe-2 WAV, MP3 or FLAC only, so Nomily's Ogg/Opus and M4A
 // must arrive upstream as FLAC.
 
-const TEST_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "omniroute-stt-route-or-"));
+// Not "omniroute-stt-": audio-transcode.test.ts counts directories with that prefix as leaked
+// conversion temp dirs.
+const TEST_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "omniroute-test-route-or-mai-"));
 process.env.DATA_DIR = TEST_DATA_DIR;
 process.env.API_KEY_SECRET = process.env.API_KEY_SECRET || "stt-route-or-test-secret";
 // Outbound guard "none": no DNS lookup or pinned socket, so the upstream call reaches the
