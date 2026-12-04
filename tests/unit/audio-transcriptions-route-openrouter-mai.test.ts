@@ -10,9 +10,12 @@ import test from "node:test";
 // openrouter/microsoft/mai-transcribe-2 WAV, MP3 or FLAC only, so Nomily's Ogg/Opus and M4A
 // must arrive upstream as FLAC.
 
-// Not "omniroute-stt-": audio-transcode.test.ts counts directories with that prefix as leaked
-// conversion temp dirs.
-const TEST_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "omniroute-test-route-or-mai-"));
+// audio-transcode.test.ts counts `omniroute-stt-*` folders in the OS temp dir as leaked
+// conversions, and test files run in parallel. This file's conversions (and its database) go to
+// a private temp dir instead: os.tmpdir() reads TMPDIR on every call, per test process.
+const PRIVATE_TMP = fs.mkdtempSync(path.join(os.tmpdir(), "omniroute-test-route-or-mai-"));
+process.env.TMPDIR = PRIVATE_TMP;
+const TEST_DATA_DIR = fs.mkdtempSync(path.join(PRIVATE_TMP, "data-"));
 process.env.DATA_DIR = TEST_DATA_DIR;
 process.env.API_KEY_SECRET = process.env.API_KEY_SECRET || "stt-route-or-test-secret";
 // Outbound guard "none": no DNS lookup or pinned socket, so the upstream call reaches the
@@ -77,7 +80,7 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
 test.after(() => {
   globalThis.fetch = originalFetch;
   core.resetDbInstance();
-  fs.rmSync(TEST_DATA_DIR, { recursive: true, force: true });
+  fs.rmSync(PRIVATE_TMP, { recursive: true, force: true });
 });
 
 let apiKey = "";
