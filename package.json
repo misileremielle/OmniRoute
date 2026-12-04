@@ -495,7 +495,7 @@
     },
     "nanoid": "^3.3.17",
     "monaco-editor": {
-      "dompurify": "^3.4.17"
+      "dompurify": "^3.5.1"
     },
     "csv-parse": "^7.0.2",
     "@azure/identity": {
