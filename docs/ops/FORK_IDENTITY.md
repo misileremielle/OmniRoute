@@ -59,8 +59,9 @@ they are dropped again.
   `open-sse/config/transcriptionRegistry.ts`, `open-sse/handlers/audioTranscription.ts`,
   `open-sse/utils/audioTranscode.ts` and `src/app/api/v1/audio/transcriptions/route.ts`. In a
   merge, upstream's `audioRegistry.ts`, `audioTranscription.ts`, `openrouterTranscription.ts`
-  and its version of the route are deleted or resolved to the fork's side. MAI takes only
-  WAV/MP3/FLAC, so other uploads are converted to FLAC with ffmpeg in the OmniRoute process.
+  and its version of the route are deleted or resolved to the fork's side. MAI-Transcribe is
+  sent only WAV/MP3/FLAC (the fork's choice; Microsoft's page also lists Ogg-Opus since at
+  least 2026-12-04), so other uploads are converted to FLAC with ffmpeg in the OmniRoute process.
   This is an operator-approved waiver of Hard Rule #15: the route spawns ffmpeg but serves
   remote clients, so it is not loopback-only. It is frozen in
   `KNOWN_UNCLASSIFIED_SOURCE_SPAWN`, although that ledger is otherwise for pre-existing
@@ -68,9 +69,11 @@ they are dropped again.
   sidecar transcoder container, WASM decoders or turning conversion off. Tracked by PR #12,
   since issues are disabled on the fork.
   The operator's original conditions were that ffmpeg sees only valid audio or video, and
-  only for formats the upstream does not take. Conversion follows the chosen provider's
-  format list, so besides MAI's non-WAV/MP3/FLAC uploads it also runs for an MPEG program
-  stream sent to any OpenRouter model (OpenRouter's list has no `mpeg`). The first condition
+  only for formats the upstream does not take. Conversion follows the chosen model's format
+  list when it has one, else its provider's. So it runs for non-WAV/MP3/FLAC uploads to Azure
+  MAI and to `openrouter/microsoft/mai-transcribe-2` (MIS-8: OpenRouter serves it only through
+  Azure and whether it passes Ogg or M4A through is unverified), and for an MPEG program
+  stream sent to any other OpenRouter model (OpenRouter's list has no `mpeg`). The first condition
   is not enforced, and the operator accepted that (2026-11-25): a
   structural check of the container from the bytes (`sniffAudioContainer`), not the file
   name, picks the one demuxer ffmpeg may use, but malformed media can pass it and ffmpeg
