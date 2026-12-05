@@ -7,7 +7,7 @@ lastUpdated: 2026-12-03
 # Repository Map
 
 > **One-line description for every directory and root file.**
-> Last updated: 2026-06-28 — OmniRoute v3.8.40
+> Last updated: 2026-12-03 — OmniRoute v3.8.40
 >
 > Use this map to navigate the codebase quickly. For deep dives, follow links to dedicated docs.
 
