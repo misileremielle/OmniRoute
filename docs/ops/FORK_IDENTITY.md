@@ -60,8 +60,9 @@ they are dropped again.
   `open-sse/utils/audioTranscode.ts` and `src/app/api/v1/audio/transcriptions/route.ts`. In a
   merge, upstream's `audioRegistry.ts`, `audioTranscription.ts`, `openrouterTranscription.ts`
   and its version of the route are deleted or resolved to the fork's side. Azure MAI-Transcribe
-  and `openrouter/microsoft/mai-transcribe-2` are sent only WAV/MP3/FLAC (the fork's choice; Microsoft's page also lists Ogg-Opus since at
-  least 2026-12-04), so other uploads are converted to FLAC with ffmpeg in the OmniRoute process.
+  and `openrouter/microsoft/mai-transcribe-2` are sent only WAV/MP3/FLAC (the fork's choice;
+  Microsoft's page also lists Ogg-Opus since at least 2026-12-04), so other uploads are
+  converted to FLAC with ffmpeg in the OmniRoute process.
   This is an operator-approved waiver of Hard Rule #15: the route spawns ffmpeg but serves
   remote clients, so it is not loopback-only. It is frozen in
   `KNOWN_UNCLASSIFIED_SOURCE_SPAWN`, although that ledger is otherwise for pre-existing
@@ -73,8 +74,10 @@ they are dropped again.
   list when it has one, else its provider's. So it runs for non-WAV/MP3/FLAC uploads to Azure
   MAI and to `openrouter/microsoft/mai-transcribe-2` (MIS-8: OpenRouter serves it only through
   Azure and whether it passes Ogg or M4A through is unverified), and for an MPEG program
-  stream sent to any other OpenRouter model (OpenRouter's list has no `mpeg`). The first condition
-  is not enforced, and the operator accepted that (2026-11-25): a
+  stream sent to any other OpenRouter model (OpenRouter's list has no `mpeg`). The second
+  condition no longer holds for Ogg-Opus sent to Azure MAI: Microsoft lists it, yet it is still
+  converted. MIS-9 is to send Ogg-Opus to Azure as it is (raised in MIS-8, 2026-12-05). The
+  first condition is not enforced, and the operator accepted that (2026-11-25): a
   structural check of the container from the bytes (`sniffAudioContainer`), not the file
   name, picks the one demuxer ffmpeg may use, but malformed media can pass it and ffmpeg
   parses whatever passes. Any API-key holder's upload, hostile or not, reaches ffmpeg. Added
