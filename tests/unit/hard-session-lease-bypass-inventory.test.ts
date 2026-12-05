@@ -242,7 +242,6 @@ const EXPECTED: Record<InventoryKind, Record<string, number>> = {
     // auth to bound the result to a real ChatGPT connection — a state read (class C).
     "src/app/api/usage/local-summary/route.ts": 1,
     "src/app/api/usage/quota/route.ts": 1,
-    "src/app/api/usage/utilization/route.ts": 1,
     "src/app/api/v1beta/models/route.ts": 1,
     "src/instrumentation-node.ts": 1,
     // #17999: CLIProxyAPI management compat (/v0/management/api-call) re-resolves the

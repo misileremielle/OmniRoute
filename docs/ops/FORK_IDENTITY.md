@@ -1,7 +1,7 @@
 ---
 title: "Fork Identity and Upstream Sync"
 version: 3.8.55
-lastUpdated: 2026-11-22
+lastUpdated: 2026-12-03
 ---
 
 # Fork identity and upstream sync
@@ -31,7 +31,7 @@ they are dropped again.
 | Memory and extensions     | Memory, skills registry and omni-skills pages, plugins (and `PLUGIN_PERMISSION_MODEL_ENABLED`), context sources (Obsidian, Notion, local corpus), webhooks dispatcher                                                                                                                                                                                                                       |
 | Guardrails                | PII masker, reversible PII vault (`src/lib/pii`, `PII_REVERSIBLE_VAULT_ENABLED`), prompt-injection guard, input sanitizer, video bridge promotion tooling. The vision bridge stays                                                                                                                                                                                                          |
 | Media                     | Image, audio speech and translation, video and music handlers and their registries; the media cache page. Transcription came back as the fork's own slim endpoint (see "Speech to text" below); upstream's audio stack stays removed                                                                                                                                                        |
-| Dashboard                 | Playground, Translator page (the translation engine stays), gamification, radar, in-app docs site, changelog page, Batch API and files pages                                                                                                                                                                                                                                                |
+| Dashboard                 | Playground, Translator page (the translation engine stays), gamification, radar, in-app docs site, changelog page, Batch API and files pages; Activity feed, Conversations page (the conversation tracker stays), provider Utilization page and Analytics tab, Discovery page and its `discovery_results` table                                                                             |
 | Engine                    | Batch API and files, CCR compression engine, chaos mode (and its mode pack), reasoning routing rules, legacy completions, system prompt injection, CLI tool configurators and `cli-code` pages                                                                                                                                                                                              |
 | Providers                 | Web-cookie providers, cloud-agent providers and about 100 router/gateway providers. The lists and their removal migrations are in `config/fork-removed-providers.json`; the policy is in [`REMOVED_PROVIDERS.md`](../reference/REMOVED_PROVIDERS.md). Kept gateways: OpenRouter, Vercel AI Gateway, Chutes, Novita, NanoGPT, OpenCode Zen, OpenCode Go                                      |
 | Languages                 | Every UI, global-error and CLI catalog except `en`, the language switcher and browser-locale detection, the translation scripts (`sync-ui-keys`, `add-locale`, translation backends), the per-locale gates (coverage, ratio, value drift, new keys, key completeness, glossary) and the `i18n` / `i18n-glossary-zhcn` CI jobs. The next-intl runtime and `config lang` stay, with `en` only |
@@ -232,3 +232,4 @@ timestamp. The fork's own migrations therefore use timestamps too:
 | 2026-11-23 | (no upstream change)          | English only: non-`en` catalogs, the language switcher, translation tooling and per-locale gates removed                                                        |
 | 2026-11-24 | (no upstream change)          | CI slimmed to correctness gates; policy gates, ratchets, merge queue and release tooling removed; Docker `:latest` owned by `main`                              |
 | 2026-11-25 | (no upstream change)          | Speech to text back as the fork's `/v1/audio/transcriptions` (Azure Speech MAI-Transcribe, OpenRouter); runtime image on Wolfi with ffmpeg (upstream PR #21177) |
+| 2026-12-03 | (no upstream change)          | Activity, Conversations, Utilization and Discovery pages removed with their APIs and keys (MIS-10)                                                              |

@@ -53,7 +53,6 @@ spawn-capable prefixes and fails CI if any is not classified local-only.
 | `/api/jobs`, `/api/jobs/`                        | Job runner control — executes scheduled host-side work                                          |
 | `/api/oauth/cursor/auto-import`                  | `execFile("which", ["cursor"])` before importing creds                                          |
 | `/api/oauth/kiro/auto-import`                    | Reads Kiro CLI credential files from the host                                                   |
-| `/api/discovery/`                                | Local network/provider discovery probes                                                         |
 | `/api/resilience/connections`                    | Per-account resilience JSON (cooldown, breaker, lockout). The dashboard HTML is not local-only. |
 | `/api/providers/cursor/agent-availability`       | Dashboard install-nudge check — spawns `cursor-agent status --format json`                      |
 | `/api/providers/volcengine-plan/connect` (regex) | Manual headful flow + session-based phone/SMS auto-login (spawns Playwright)                    |
@@ -104,7 +103,7 @@ operator responsibilities remain:
   which is what the dashboard means by "cannot be made bypassable". The same
   deny-list also holds a few LOCAL_ONLY routes that do not spawn but must never be
   remotely reachable either — `/api/oauth/kiro/auto-import` (reads host-local Kiro
-  credential files), `/api/discovery/` and `/api/issue-agent/`. The runtime
+  credential files) and `/api/issue-agent/`. The runtime
   snapshot loader also drops such entries from a stored settings row, and the
   legacy JSON import (`/api/settings/import-json`) never writes the bypass keys.
   Every `LOCAL_ONLY_API_PREFIXES` entry must be either in the deny-list or

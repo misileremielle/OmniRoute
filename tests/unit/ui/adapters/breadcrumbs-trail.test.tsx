@@ -86,7 +86,6 @@ describe("Breadcrumbs: no link to a route prefix without a page", () => {
 
 describe("Breadcrumbs: segments are translated", () => {
   it.each([
-    ["/dashboard/conversations", en.sidebar.conversations, null],
     ["/dashboard/settings/modality-bridge", en.sidebar.settingsModalityBridge, "Modality-bridge"],
     ["/dashboard/logs/timeline", en.sidebar.logsTimeline, null],
     ["/dashboard/radar/offers", en.breadcrumbs.offers, null],

@@ -24,13 +24,19 @@ const {
   findAgenticConversationsByFingerprint,
   updateAgenticConversation,
   touchOrCreateExternalConversation,
-  listMultiTurnConversations,
   getConversationTurnIndex,
   insertConversationTurnNodes,
-  getConversationTurnPage,
-  resolveCallLogIdsByCorrelationIds,
 } = await import("../../src/lib/db/agenticConversations.ts");
 const { getDbInstance } = await import("../../src/lib/db/core.ts");
+
+function readChain(conversationId: string) {
+  return getDbInstance()
+    .prepare(
+      `SELECT id, parent_id AS parentId, content_hash AS contentHash
+       FROM conversation_turn_nodes WHERE conversation_id = ? ORDER BY rowid`
+    )
+    .all(conversationId) as Array<{ id: string; parentId: string | null; contentHash: string }>;
+}
 
 test("createAgenticConversation + findAgenticConversationsByFingerprint round-trip", () => {
   const row = createAgenticConversation({
@@ -119,11 +125,10 @@ test("insertConversationTurnNodes is idempotent for already-existing node ids (I
     { id: "node-dup", parentId: null, role: "user", contentHash: "hash-dup" },
   ]);
 
-  const tree = getConversationTurnPage(row.id, { limit: 500 }).nodes;
-  assert.equal(tree.length, 1);
+  assert.equal(readChain(row.id).length, 1);
 });
 
-test("getConversationTurnPage returns the full chain with parent/child structure and content hash", () => {
+test("insertConversationTurnNodes stores the parent/child structure and content hash", () => {
   const row = createAgenticConversation({ apiKeyId: "key-tree", fingerprintHash: "fp-tree" });
 
   insertConversationTurnNodes(row.id, "corr-tree", [
@@ -135,7 +140,7 @@ test("getConversationTurnPage returns the full chain with parent/child structure
     { id: "sibling-turn", parentId: "root-turn", role: "assistant", contentHash: "hash-hey" },
   ]);
 
-  const tree = getConversationTurnPage(row.id, { limit: 500 }).nodes;
+  const tree = readChain(row.id);
   assert.equal(tree.length, 3);
 
   const root = tree.find((n) => n.id === "root-turn");
@@ -144,66 +149,6 @@ test("getConversationTurnPage returns the full chain with parent/child structure
   assert.equal(root?.contentHash, "hash-hello");
   assert.equal(children.length, 2);
   assert.deepEqual(children.map((c) => c.id).sort(), ["child-turn", "sibling-turn"]);
-});
-
-test("getConversationTurnPage: initial load returns only the last `limit` turns, oldest-first, with hasMore", () => {
-  const row = createAgenticConversation({ apiKeyId: "key-page", fingerprintHash: "fp-page" });
-  const nodes = Array.from({ length: 25 }, (_, i) => ({
-    id: `n${i}`,
-    parentId: i === 0 ? null : `n${i - 1}`,
-    role: i % 2 === 0 ? "user" : "assistant",
-    contentHash: `hash-${i}`,
-  }));
-  insertConversationTurnNodes(row.id, "corr-page", nodes);
-
-  const page = getConversationTurnPage(row.id, { limit: 20 });
-  assert.equal(page.nodes.length, 20);
-  assert.equal(page.hasMore, true);
-  // Oldest-first within the page, and it's the LAST 20 (n5..n24).
-  assert.equal(page.nodes[0].id, "n5");
-  assert.equal(page.nodes[19].id, "n24");
-});
-
-test("getConversationTurnPage: beforeSeq loads the previous page (older turns), with correct hasMore", () => {
-  const row = createAgenticConversation({ apiKeyId: "key-page-2", fingerprintHash: "fp-page-2" });
-  const nodes = Array.from({ length: 25 }, (_, i) => ({
-    id: `m${i}`,
-    parentId: i === 0 ? null : `m${i - 1}`,
-    role: "user",
-    contentHash: `hash-m${i}`,
-  }));
-  insertConversationTurnNodes(row.id, "corr-page-2", nodes);
-
-  const firstPage = getConversationTurnPage(row.id, { limit: 20 });
-  const oldestSeqInFirstPage = firstPage.nodes[0].seq;
-
-  const olderPage = getConversationTurnPage(row.id, { limit: 20, beforeSeq: oldestSeqInFirstPage });
-  assert.equal(olderPage.nodes.length, 5, "only 5 turns (0-4) exist before the first page");
-  assert.equal(olderPage.hasMore, false);
-  assert.equal(olderPage.nodes[0].id, "m0");
-  assert.equal(olderPage.nodes[4].id, "m4");
-});
-
-test("getConversationTurnPage: afterSeq returns only turns newer than the cursor (for polling), uncapped", () => {
-  const row = createAgenticConversation({ apiKeyId: "key-page-3", fingerprintHash: "fp-page-3" });
-  insertConversationTurnNodes(row.id, "corr-page-3", [
-    { id: "p0", parentId: null, role: "user", contentHash: "h0" },
-    { id: "p1", parentId: "p0", role: "assistant", contentHash: "h1" },
-  ]);
-  const firstPage = getConversationTurnPage(row.id, { limit: 20 });
-  const newestSeq = firstPage.nodes[firstPage.nodes.length - 1].seq;
-
-  // Nothing new yet.
-  assert.equal(getConversationTurnPage(row.id, { afterSeq: newestSeq }).nodes.length, 0);
-
-  // A new turn arrives (e.g. a later request continuing this conversation).
-  insertConversationTurnNodes(row.id, "corr-page-3b", [
-    { id: "p2", parentId: "p1", role: "user", contentHash: "h2" },
-  ]);
-  const polled = getConversationTurnPage(row.id, { afterSeq: newestSeq });
-  assert.equal(polled.nodes.length, 1);
-  assert.equal(polled.nodes[0].id, "p2");
-  assert.equal(polled.hasMore, false);
 });
 
 test("touchOrCreateExternalConversation creates then increments turn_count on repeat calls", () => {
@@ -221,82 +166,6 @@ test("touchOrCreateExternalConversation creates then increments turn_count on re
     .prepare("SELECT turn_count FROM agentic_conversations WHERE id = ?")
     .get(id) as { turn_count: number };
   assert.equal(afterTouch.turn_count, 2);
-});
-
-test("listMultiTurnConversations only returns conversations with >= 2 actual turn nodes, joined to their latest call_logs row", () => {
-  const db = getDbInstance();
-
-  createAgenticConversation({
-    id: "conv-single-turn",
-    apiKeyId: null,
-    fingerprintHash: "fp-single",
-  });
-  insertConversationTurnNodes("conv-single-turn", "corr-single", [
-    { id: "single-node-1", parentId: null, role: "user", contentHash: "hash-single-1" },
-  ]);
-
-  const multi = createAgenticConversation({
-    id: "conv-multi-turn",
-    apiKeyId: null,
-    fingerprintHash: "fp-multi",
-  });
-  // turn_count deliberately left at its default of 1 here: it tracks
-  // requests-touched, not node count, and a freshly-minted conversation can
-  // already carry many turn nodes from a single insert (see the doc comment
-  // on listMultiTurnConversations) — the filter must key off actual node
-  // count, not turn_count, for this conversation to be listed at all.
-  insertConversationTurnNodes(multi.id, "corr-multi", [
-    { id: "multi-node-1", parentId: null, role: "user", contentHash: "hash-multi-1" },
-    {
-      id: "multi-node-2",
-      parentId: "multi-node-1",
-      role: "assistant",
-      contentHash: "hash-multi-2",
-    },
-  ]);
-
-  db.prepare(
-    `INSERT INTO call_logs (id, timestamp, method, path, status, model, provider, session_tag)
-     VALUES (?, ?, 'POST', '/v1/chat/completions', 200, 'big-pickle', 'opencode-zen', ?)`
-  ).run("multi-turn-1", "2026-03-01T00:00:00.000Z", "conv-multi-turn");
-  db.prepare(
-    `INSERT INTO call_logs (id, timestamp, method, path, status, model, provider, session_tag)
-     VALUES (?, ?, 'POST', '/v1/chat/completions', 200, 'gemma-4', 'gemini', ?)`
-  ).run("multi-turn-2", "2026-03-01T00:01:00.000Z", "conv-multi-turn");
-
-  const { rows, total } = listMultiTurnConversations();
-  const ids = rows.map((r) => r.id);
-  assert.ok(ids.includes("conv-multi-turn"));
-  assert.ok(!ids.includes("conv-single-turn"));
-  assert.ok(total >= 1);
-
-  const found = rows.find((r) => r.id === "conv-multi-turn");
-  assert.equal(found?.lastCallLogId, "multi-turn-2");
-  assert.equal(found?.lastModel, "gemma-4");
-  assert.equal(found?.lastProvider, "gemini");
-});
-
-test("resolveCallLogIdsByCorrelationIds bulk-resolves correlation_id to call_logs.id", () => {
-  const db = getDbInstance();
-
-  db.prepare(
-    `INSERT INTO call_logs (id, timestamp, method, path, status, model, correlation_id)
-     VALUES (?, ?, 'POST', '/v1/chat/completions', 200, 'big-pickle', ?)`
-  ).run("call-corr-1", "2026-04-01T00:00:00.000Z", "corr-a");
-  db.prepare(
-    `INSERT INTO call_logs (id, timestamp, method, path, status, model, correlation_id)
-     VALUES (?, ?, 'POST', '/v1/chat/completions', 200, 'big-pickle', ?)`
-  ).run("call-corr-2", "2026-04-01T00:01:00.000Z", "corr-b");
-
-  const resolved = resolveCallLogIdsByCorrelationIds(["corr-a", "corr-b", "corr-missing"]);
-  assert.equal(resolved.get("corr-a"), "call-corr-1");
-  assert.equal(resolved.get("corr-b"), "call-corr-2");
-  assert.equal(resolved.has("corr-missing"), false);
-});
-
-test("resolveCallLogIdsByCorrelationIds returns an empty map for an empty/all-falsy input", () => {
-  assert.equal(resolveCallLogIdsByCorrelationIds([]).size, 0);
-  assert.equal(resolveCallLogIdsByCorrelationIds(["", ""]).size, 0);
 });
 
 test.after(async () => {

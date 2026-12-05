@@ -50,12 +50,6 @@ test("migration 207 removes stale OpenCode Free provider state, keeps opencode-z
     db.prepare("INSERT INTO provider_key_limits (provider) VALUES (?)").run(provider);
 
     db.prepare(
-      "INSERT INTO discovery_results " +
-        "(provider_id, method, endpoint, auth_type) " +
-        "VALUES (?, 'public_api', ?, 'api_key')"
-    ).run(provider, `https://${provider}.example.invalid/v1`);
-
-    db.prepare(
       "INSERT INTO key_value (namespace, key, value) " + "VALUES ('customModels', ?, '[]')"
     ).run(provider);
 
@@ -94,12 +88,6 @@ test("migration 207 removes stale OpenCode Free provider state, keeps opencode-z
   ).run();
 
   db.prepare("INSERT INTO provider_key_limits (provider) VALUES ('opencode-zen')").run();
-
-  db.prepare(
-    "INSERT INTO discovery_results " +
-      "(provider_id, method, endpoint, auth_type) " +
-      "VALUES ('opencode-zen', 'public_api', 'https://opencode-zen.example.invalid/v1', 'api_key')"
-  ).run();
 
   db.prepare(
     "INSERT INTO key_value (namespace, key, value) " +
@@ -161,6 +149,21 @@ test("migration 207 removes stale OpenCode Free provider state, keeps opencode-z
     "utf8"
   );
 
+  // This migration ran before 20261203054258_drop_discovery_results.sql; recreate the table it
+  // writes to, as it existed then (migration 074), before replaying it on a migrated DB.
+  db.exec(
+    fs.readFileSync(
+      path.join(process.cwd(), "src/lib/db/migrations/074_discovery_results.sql"),
+      "utf8"
+    )
+  );
+  for (const provider of ["opencode", "oc", "opencode-zen"]) {
+    db.prepare(
+      "INSERT INTO discovery_results " +
+        "(provider_id, method, endpoint, auth_type) " +
+        "VALUES (?, 'public_api', ?, 'api_key')"
+    ).run(provider, `https://${provider}.example.invalid/v1`);
+  }
   db.exec(sql);
   db.exec(sql);
   for (const original of originalCredentialRows) {
@@ -291,6 +294,14 @@ test("migration 207 preserves encrypted tokens and nested credentials through re
   const sql = fs.readFileSync(
     path.join(process.cwd(), "src/lib/db/migrations/207_remove_opencode_free_provider.sql"),
     "utf8"
+  );
+  // This migration ran before 20261203054258_drop_discovery_results.sql; recreate the table it
+  // writes to, as it existed then (migration 074), before replaying it on a migrated DB.
+  db.exec(
+    fs.readFileSync(
+      path.join(process.cwd(), "src/lib/db/migrations/074_discovery_results.sql"),
+      "utf8"
+    )
   );
   const fixtures = ["opencode", "oc"].map((provider) => {
     const plaintext = {

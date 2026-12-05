@@ -175,6 +175,14 @@ test("historical self-service migration 207 moves to 233 and frees the slot for 
     INSERT INTO provider_connections (id, provider, auth_type, name, is_active, created_at, updated_at)
       VALUES ('keyless-free-connection', 'opencode', 'apikey', 'legacy', 1, datetime('now'), datetime('now'));
   `);
+  // Replaying a provider-removal migration on a fully migrated DB needs discovery_results, which
+  // 20261203054258_drop_discovery_results.sql dropped; recreate it as migration 074 made it.
+  db.exec(
+    fs.readFileSync(
+      path.join(process.cwd(), "src/lib/db/migrations/074_discovery_results.sql"),
+      "utf8"
+    )
+  );
   const { runMigrations } = await import("../../src/lib/db/migrationRunner.ts");
   runMigrations(db);
   settingsDb.clearApiKeySelfServiceSettingsCache();
@@ -346,6 +354,14 @@ test("historical turn-node index migration 207 does not skip upstream provider c
       VALUES ('historical-index-207-key', 'opencode', 'apikey', 'Historical index test',
         datetime('now'), datetime('now'));
   `);
+  // Replaying a provider-removal migration on a fully migrated DB needs discovery_results, which
+  // 20261203054258_drop_discovery_results.sql dropped; recreate it as migration 074 made it.
+  db.exec(
+    fs.readFileSync(
+      path.join(process.cwd(), "src/lib/db/migrations/074_discovery_results.sql"),
+      "utf8"
+    )
+  );
   const { runMigrations } = await import("../../src/lib/db/migrationRunner.ts");
   runMigrations(db);
   assert.deepEqual(

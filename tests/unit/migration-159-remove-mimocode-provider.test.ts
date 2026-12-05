@@ -46,12 +46,6 @@ test("migration 159 removes stale MiMoCode provider state and is idempotent", ()
     db.prepare("INSERT INTO provider_key_limits (provider) VALUES (?)").run(provider);
 
     db.prepare(
-      "INSERT INTO discovery_results " +
-        "(provider_id, method, endpoint, auth_type) " +
-        "VALUES (?, 'public_api', ?, 'api_key')"
-    ).run(provider, `https://${provider}.example.invalid/v1`);
-
-    db.prepare(
       "INSERT INTO key_value (namespace, key, value) " + "VALUES ('customModels', ?, '[]')"
     ).run(provider);
 
@@ -81,12 +75,6 @@ test("migration 159 removes stale MiMoCode provider state and is idempotent", ()
   db.prepare("INSERT INTO provider_key_limits (provider) VALUES ('openai')").run();
 
   db.prepare(
-    "INSERT INTO discovery_results " +
-      "(provider_id, method, endpoint, auth_type) " +
-      "VALUES ('openai', 'public_api', 'https://openai.example.invalid/v1', 'api_key')"
-  ).run();
-
-  db.prepare(
     "INSERT INTO key_value (namespace, key, value) " + "VALUES ('customModels', 'openai', '[]')"
   ).run();
 
@@ -95,6 +83,21 @@ test("migration 159 removes stale MiMoCode provider state and is idempotent", ()
     "utf8"
   );
 
+  // This migration ran before 20261203054258_drop_discovery_results.sql; recreate the table it
+  // writes to, as it existed then (migration 074), before replaying it on a migrated DB.
+  db.exec(
+    fs.readFileSync(
+      path.join(process.cwd(), "src/lib/db/migrations/074_discovery_results.sql"),
+      "utf8"
+    )
+  );
+  for (const provider of ["mimocode", "mcode", "openai"]) {
+    db.prepare(
+      "INSERT INTO discovery_results " +
+        "(provider_id, method, endpoint, auth_type) " +
+        "VALUES (?, 'public_api', ?, 'api_key')"
+    ).run(provider, `https://${provider}.example.invalid/v1`);
+  }
   db.exec(sql);
   db.exec(sql);
 

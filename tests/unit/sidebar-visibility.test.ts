@@ -14,17 +14,15 @@ function sectionItems(sectionId: string) {
   return sidebarVisibility.getSectionItems(section);
 }
 
-test("system sidebar items: monitoring has activity at top then logs/audit/system groups", () => {
+test("system sidebar items: monitoring has the logs/audit/system groups", () => {
   const items = sectionItems("monitoring");
   assert.deepEqual(
     items.map((item) => item.id),
     [
-      "activity",
       "logs",
       "logs-proxy",
       "logs-console",
       "logs-timeline",
-      "conversations",
       "audit",
       "health",
       "runtime",
@@ -61,7 +59,6 @@ test("primary sidebar items place limits after cache", () => {
       "context-omniglyph",
       "compression-studio",
       "compression-exclusions",
-      "discovery",
       "api-endpoints",
       "proxy",
     ]

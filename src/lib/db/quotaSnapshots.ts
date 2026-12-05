@@ -1,5 +1,5 @@
 import { getDbInstance, rowToCamel } from "./core";
-import type { QuotaSnapshotRow, ProviderUtilizationPoint } from "@/shared/types/utilization";
+import type { QuotaSnapshotRow } from "@/shared/types/utilization";
 import {
   hasCodexScopeCooldown,
   liftCodexScopeCooldownOnHeadroom,
@@ -215,104 +215,6 @@ export function getLatestQuotaSnapshotsForConnection(connectionId: string): Quot
     return rows
       .map((row) => rowToCamel(row) as unknown as QuotaSnapshotRow)
       .filter((row) => !isRetiredQuotaSnapshot(row));
-  } catch (err: any) {
-    if (err?.message?.includes("no such table")) {
-      return [];
-    }
-    throw err;
-  }
-}
-
-/**
- * Utilization series for the dashboard: ONE point per (bucket, provider-or-connection).
- *
- * A provider can report several quota windows at once (a 5h session plus a weekly
- * window, per-model pools, ...). The point therefore carries the TIGHTEST window of the
- * bucket (lowest remaining percentage, `windowKey` names it) and is exhausted when ANY
- * window is. Returning one row per window made consumers pick an arbitrary one, so a
- * provider whose weekly window was exhausted could be drawn from its half-empty session
- * window instead. Samples of the same window inside a bucket are still averaged first.
- */
-export function getAggregatedSnapshots(opts: {
-  provider?: string;
-  since: string;
-  until?: string;
-  bucketMinutes: number;
-  aggregateBy?: "provider" | "connection";
-}): ProviderUtilizationPoint[] {
-  const db = getDbInstance() as unknown as DbLike;
-  // Retirement records mark a window's end; they are not utilization samples.
-  const conditions: string[] = ["created_at >= ?", "(raw_data IS NULL OR raw_data <> ?)"];
-  const params: unknown[] = [opts.since, RETIRED_QUOTA_WINDOW_RAW_DATA];
-
-  if (opts.provider) {
-    conditions.push("provider = ?");
-    params.push(opts.provider);
-  }
-
-  if (opts.until) {
-    conditions.push("created_at <= ?");
-    params.push(opts.until);
-  }
-
-  const bucketSeconds = Number(opts.bucketMinutes) * 60;
-  if (!Number.isFinite(bucketSeconds) || bucketSeconds <= 0) {
-    throw new Error("Invalid bucket size");
-  }
-
-  const groupFields =
-    opts.aggregateBy === "connection"
-      ? "bucket, provider, connection_id, window_key"
-      : "bucket, provider, window_key";
-  const selectKey =
-    opts.aggregateBy === "connection" ? "provider || ':' || connection_id as provider" : "provider";
-
-  try {
-    const sql = `
-      WITH per_window AS (
-        SELECT
-          strftime('%Y-%m-%dT%H:%M:%SZ', (strftime('%s', created_at) / ${bucketSeconds}) * ${bucketSeconds}, 'unixepoch') as bucket,
-          ${selectKey},
-          AVG(remaining_percentage) as remainingPct,
-          MAX(is_exhausted) as isExhausted,
-          window_key
-        FROM quota_snapshots
-        WHERE ${conditions.join(" AND ")}
-        GROUP BY ${groupFields}
-      )
-      SELECT bucket, provider, remainingPct, isExhausted, window_key AS windowKey
-      FROM (
-        SELECT
-          bucket,
-          provider,
-          remainingPct,
-          MAX(isExhausted) OVER (PARTITION BY bucket, provider) AS isExhausted,
-          window_key,
-          ROW_NUMBER() OVER (
-            PARTITION BY bucket, provider
-            ORDER BY remainingPct IS NULL, remainingPct ASC, window_key ASC
-          ) AS rn
-        FROM per_window
-      )
-      WHERE rn = 1
-      ORDER BY bucket ASC
-    `;
-
-    const rows = db.prepare(sql).all(...params) as Array<{
-      bucket: string;
-      provider: string;
-      remainingPct: number | null;
-      isExhausted: number;
-      windowKey: string;
-    }>;
-
-    return rows.map((r) => ({
-      timestamp: r.bucket,
-      provider: r.provider,
-      remainingPct: r.remainingPct ?? 0,
-      isExhausted: r.isExhausted === 1,
-      windowKey: r.windowKey,
-    }));
   } catch (err: any) {
     if (err?.message?.includes("no such table")) {
       return [];

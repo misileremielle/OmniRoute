@@ -386,18 +386,44 @@ function getAppliedRecords(db: SqliteAdapter): Array<{ version: string; name: st
  *
  * This intentionally detects table absence only. It is not a general schema-healing layer:
  * column/rebuild migrations continue to use targeted idempotency checks elsewhere.
+ *
+ * `droppedBy` names a later migration that removes the table on purpose. Once the ledger
+ * records it, the table's absence is expected and the entry no longer applies; before that,
+ * the replay still runs so the older migrations that write to the table can succeed.
  */
-const REQUIRED_PHYSICAL_MIGRATIONS = [
-  { version: "074", name: "discovery_results", tableName: "discovery_results" },
+const REQUIRED_PHYSICAL_MIGRATIONS: ReadonlyArray<{
+  version: string;
+  name: string;
+  tableName: string;
+  droppedBy?: { version: string; name: string };
+}> = [
+  {
+    version: "074",
+    name: "discovery_results",
+    tableName: "discovery_results",
+    droppedBy: { version: "20261203054258", name: "drop_discovery_results" },
+  },
   { version: "081", name: "inspector_custom_hosts", tableName: "inspector_custom_hosts" },
-] as const;
+];
+
+function isRequiredTableExpected(
+  db: SqliteAdapter,
+  required: (typeof REQUIRED_PHYSICAL_MIGRATIONS)[number]
+): boolean {
+  if (hasPhysicalTable(db, required.tableName)) return false;
+  if (!required.droppedBy) return true;
+  const dropped = db
+    .prepare("SELECT 1 FROM _omniroute_migrations WHERE version = ? AND name = ?")
+    .get(required.droppedBy.version, required.droppedBy.name);
+  return !dropped;
+}
 
 function validateRequiredPhysicalMigrationProvenance(
   db: SqliteAdapter,
   files: Array<{ version: string; name: string; path: string }>
 ): void {
   for (const required of REQUIRED_PHYSICAL_MIGRATIONS) {
-    if (hasPhysicalTable(db, required.tableName)) continue;
+    if (!isRequiredTableExpected(db, required)) continue;
 
     const migrationExists = files.some(
       (file) => file.version === required.version && file.name === required.name
@@ -442,7 +468,7 @@ function findAtomicPhysicalReplays(
   const replayVersions = new Set<string>();
 
   for (const required of REQUIRED_PHYSICAL_MIGRATIONS) {
-    if (hasPhysicalTable(db, required.tableName)) continue;
+    if (!isRequiredTableExpected(db, required)) continue;
 
     const migrationExists = files.some(
       (file) => file.version === required.version && file.name === required.name

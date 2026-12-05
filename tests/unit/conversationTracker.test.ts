@@ -21,7 +21,22 @@ process.env.API_KEY_SECRET = process.env.API_KEY_SECRET || "conversation-tracker
 // and the module would resolve the real host DATA_DIR instead of the temp dir.
 const { extractCanonicalTurns, computeFingerprintHash, resolveConversationId, hashTurnContent } =
   await import("../../open-sse/services/conversationTracker.ts");
-const { getConversationTurnPage } = await import("../../src/lib/db/agenticConversations.ts");
+const { getDbInstance } = await import("../../src/lib/db/core.ts");
+
+// Reads a conversation''s turn chain in insertion order, straight from the table the tracker writes.
+function readChain(conversationId: string) {
+  return getDbInstance()
+    .prepare(
+      `SELECT id, parent_id AS parentId, role, content_hash AS contentHash
+       FROM conversation_turn_nodes WHERE conversation_id = ? ORDER BY rowid`
+    )
+    .all(conversationId) as Array<{
+    id: string;
+    parentId: string | null;
+    role: string;
+    contentHash: string;
+  }>;
+}
 
 let correlationCounter = 0;
 function nextCorrelationId(): string {
@@ -30,7 +45,7 @@ function nextCorrelationId(): string {
 }
 
 // conversation_turn_nodes stores identity only (content_hash), never display
-// text — see migration 156 and conversationTurnContent.ts. Tests that need
+// text — see migration 156. Tests that need
 // to assert WHICH turns ended up on a chain compare content hashes instead
 // of stored text.
 function hashOfPlainTextTurn(role: "user" | "assistant" | "system" | "tool", text: string): string {
@@ -64,8 +79,7 @@ test("extractCanonicalTurns: Responses API input array", () => {
   assert.equal(turns[0].role, "user");
   // Regression: content-block arrays (Responses API's `input_text`/
   // `output_text` shape) must extract their `.text`, not JSON.stringify the
-  // whole block array — a raw JSON blob here directly becomes what
-  // /dashboard/conversations renders as a turn's text.
+  // whole block array; the turn's content hash is computed from this text.
   assert.equal(turns[0].text, "check the file");
   assert.equal(turns[1].role, "tool");
   // `arguments` here is already a JSON string (how OpenAI/Responses API send
@@ -75,10 +89,7 @@ test("extractCanonicalTurns: Responses API input array", () => {
   assert.equal(turns[2].role, "tool");
   assert.equal(turns[2].text, "ok");
 
-  // blockKind/toolName let a consumer (the /dashboard/conversations tree)
-  // build the same NormalizedBlock shape the request-detail panel already
-  // builds, so tool calls/results render through the same ChatBubble/
-  // MessageContent/ToolCallBlock/ToolResultBlock components everywhere.
+  // blockKind/toolName classify each turn as text, tool call or tool result.
   assert.equal(turns[0].blockKind, "text");
   assert.equal(turns[0].toolName, null);
   assert.equal(turns[1].blockKind, "tool_use");
@@ -300,7 +311,7 @@ test("resolveConversationId: an edited/duplicated mid-history turn mints its own
   assert.equal(request2.isNewConversation, true);
 
   // request1's chain is completely untouched: still exactly its own 9 turns.
-  const tree1 = getConversationTurnPage(request1.conversationId, { limit: 500 }).nodes;
+  const tree1 = readChain(request1.conversationId);
   assert.equal(tree1.length, 9);
   assert.deepEqual(
     tree1.map((n) => n.contentHash).sort(),
@@ -321,7 +332,7 @@ test("resolveConversationId: an edited/duplicated mid-history turn mints its own
   // including its OWN copies of "a" and "b" (different node ids than
   // request1's, since each conversation's chain hashing is scoped to its
   // own conversation id), not references into request1's chain.
-  const tree2 = getConversationTurnPage(request2.conversationId, { limit: 500 }).nodes;
+  const tree2 = readChain(request2.conversationId);
   assert.equal(tree2.length, 12);
   assert.deepEqual(
     tree2.map((n) => n.contentHash).sort(),
@@ -433,7 +444,7 @@ test("resolveConversationId: continuation is detected even when the system promp
   assert.equal(turn2.isNewConversation, false);
 
   // The regenerated system prompt must never appear as a chain node.
-  const tree = getConversationTurnPage(turn1.conversationId, { limit: 500 }).nodes;
+  const tree = readChain(turn1.conversationId);
   for (const node of tree) {
     assert.notEqual(node.role, "system");
   }
@@ -563,7 +574,7 @@ test("resolveConversationId: continuation is detected even when the reconnect tu
   );
   assert.equal(turn2.isNewConversation, false);
 
-  const tree = getConversationTurnPage(turn1.conversationId, { limit: 500 }).nodes;
+  const tree = readChain(turn1.conversationId);
   assert.equal(
     tree.length,
     9,
@@ -622,7 +633,7 @@ test("resolveConversationId: a repeated tool result followed by new content appe
   assert.equal(second.conversationId, first.conversationId);
   assert.equal(second.isNewConversation, false);
 
-  const tree = getConversationTurnPage(first.conversationId, { limit: 500 }).nodes;
+  const tree = readChain(first.conversationId);
   assert.equal(tree.length, 8);
   assert.ok(tree.some((n) => n.contentHash === hashOfPlainTextTurn("assistant", "brand new")));
 });
@@ -664,7 +675,7 @@ test("resolveConversationId: new content without any repeated turn continues the
   assert.equal(second.conversationId, first.conversationId);
   assert.equal(second.isNewConversation, false);
 
-  const tree = getConversationTurnPage(first.conversationId, { limit: 500 }).nodes;
+  const tree = readChain(first.conversationId);
   assert.equal(tree.length, 4);
 });
 
@@ -811,7 +822,7 @@ test("resolveConversationId: a byte-identical repeat of a single-turn request co
   assert.equal(second.conversationId, first.conversationId);
   assert.equal(second.isNewConversation, false);
 
-  const tree = getConversationTurnPage(first.conversationId, { limit: 500 }).nodes;
+  const tree = readChain(first.conversationId);
   assert.equal(tree.length, 1);
 });
 
@@ -841,6 +852,4 @@ test("resolveConversationId: client-supplied X-Omniroute-Session-Id wins outrigh
 
 // The old 8000-char text_preview truncation (and the JSON-validity-after-
 // truncation concern it required) no longer applies: conversation_turn_nodes
-// stores identity only, never turn text (migration 156) — display content is
-// always resolved fresh, full and untruncated, from the call-log artifact
-// (see conversationTurnContent.test.ts).
+// stores identity only, never turn text (migration 156).

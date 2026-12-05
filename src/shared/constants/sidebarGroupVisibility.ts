@@ -1,5 +1,6 @@
 export const HIDEABLE_SIDEBAR_GROUP_IDS = [
   "compression-context",
+  // The Tools group was removed with the Discovery page; saved settings may still name it.
   "tools",
   "integrations",
   "logs",

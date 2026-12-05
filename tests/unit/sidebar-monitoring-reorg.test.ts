@@ -12,26 +12,14 @@ test("monitoring section exists", () => {
   assert.ok(section, "monitoring section must exist");
 });
 
-test("monitoring section has exactly 4 children: 1 item (activity) + 3 groups (logs, audit, system)", () => {
+test("monitoring section has exactly 3 children: the logs, audit and system groups", () => {
   const section = findSection("monitoring");
   assert.ok(section, "monitoring section must exist");
 
-  const children = section.children;
-  assert.equal(children.length, 4, "monitoring must have 4 children");
-
-  // First child is the activity item (not a group)
-  const first = children[0] as sidebarVisibility.SidebarItemDefinition;
-  assert.ok(!("type" in first) || first.type !== "group", "first child must not be a group");
-  assert.equal(
-    (first as sidebarVisibility.SidebarItemDefinition).id,
-    "activity",
-    "first child must be activity item"
-  );
-
-  // Remaining 3 children are groups
-  const groups = children.slice(1);
+  const groups = section.children;
+  assert.equal(groups.length, 3, "monitoring must have 3 children");
   for (const g of groups) {
-    assert.ok("type" in g && g.type === "group", "children[1..3] must all be groups");
+    assert.ok("type" in g && g.type === "group", "every monitoring child must be a group");
   }
 
   const groupIds = groups.map((g) => (g as sidebarVisibility.SidebarItemGroup).id);
@@ -71,19 +59,7 @@ test("monitoring section does NOT have a group with id costs-parameters", () => 
   );
 });
 
-test("monitoring section activity item has correct href and icon", () => {
-  const section = findSection("monitoring");
-  assert.ok(section, "monitoring section must exist");
-
-  const activityItem = sidebarVisibility.getSectionItems(section).find((i) => i.id === "activity");
-
-  assert.ok(activityItem, "activity item must be in monitoring section");
-  assert.equal(activityItem.href, "/dashboard/activity");
-  assert.equal(activityItem.icon, "timeline");
-  assert.equal(activityItem.i18nKey, "activity");
-});
-
-test("monitoring logs group contains logs, logs-proxy, logs-console, logs-timeline, conversations", () => {
+test("monitoring logs group contains logs, logs-proxy, logs-console, logs-timeline", () => {
   const section = findSection("monitoring");
   assert.ok(section, "monitoring section must exist");
 
@@ -94,13 +70,7 @@ test("monitoring logs group contains logs, logs-proxy, logs-console, logs-timeli
   assert.ok(logsGroup, "logs group must exist in monitoring");
 
   const itemIds = logsGroup.items.map((i) => i.id);
-  assert.deepEqual(itemIds, [
-    "logs",
-    "logs-proxy",
-    "logs-console",
-    "logs-timeline",
-    "conversations",
-  ]);
+  assert.deepEqual(itemIds, ["logs", "logs-proxy", "logs-console", "logs-timeline"]);
 });
 
 test("monitoring system group contains health, runtime, connection resilience and cooldowns", () => {

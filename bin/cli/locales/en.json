@@ -193,10 +193,6 @@
       "follow": "Continuously tail new log entries",
       "api_key": "Filter logs by API key"
     },
-    "utilization": {
-      "description": "Show API key utilization metrics",
-      "api_key": "Filter by API key"
-    },
     "history": {
       "description": "Show request history",
       "limit": "Number of history entries (default: 100)"
