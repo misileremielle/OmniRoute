@@ -54,7 +54,8 @@ they are dropped again.
 - **Performance work**: batched log writes, the per-handle capabilities-table guard in
   `src/lib/modelsDevSync.ts`, the per-attempt body copy in `prepareUpstreamBody`.
 - **Speech to text**: `POST /v1/audio/transcriptions` (OpenAI's API) with two upstreams,
-  `azure-speech` (Azure Speech fast transcription with MAI-Transcribe 2 and 1.5) and
+  `azure-speech` (Azure Speech fast transcription with MAI-Transcribe 2; 1.5 was removed on
+  2026-11-30, ahead of Microsoft's 2026-12-19 deprecation) and
   `openrouter`. It is the fork's own code, not upstream's ~40-provider audio stack:
   `open-sse/config/transcriptionRegistry.ts`, `open-sse/handlers/audioTranscription.ts`,
   `open-sse/utils/audioTranscode.ts` and `src/app/api/v1/audio/transcriptions/route.ts`. In a

@@ -86,11 +86,8 @@ export const TRANSCRIPTION_PROVIDERS: Record<string, TranscriptionProvider> = {
         supportsDiarization: true,
         supportsModelOptions: true,
       },
-      {
-        id: "mai-transcribe-1.5",
-        name: "Microsoft MAI-Transcribe 1.5",
-        wireModel: "MAI-Transcribe-1.5",
-      },
+      // MAI-Transcribe-1.5 is not listed in either provider: Microsoft deprecates it on
+      // 2026-12-19, and MAI-Transcribe-1 was deprecated earlier.
     ],
   },
 
@@ -112,11 +109,6 @@ export const TRANSCRIPTION_PROVIDERS: Record<string, TranscriptionProvider> = {
         // page (checked 2026-12-04) lists WAV, MP3, FLAC and Ogg-Opus, but whether OpenRouter
         // passes Ogg or M4A through to Azure is unverified, so anything else is sent as FLAC.
         acceptedFormats: ["wav", "mp3", "flac"],
-      },
-      {
-        id: "microsoft/mai-transcribe-1.5",
-        name: "Microsoft MAI-Transcribe 1.5",
-        plainJsonOnly: true,
       },
       {
         id: "deepgram/nova-3",
