@@ -127,7 +127,14 @@ export async function handleAudioTranscription({
 
   let audio: { bytes: AudioBytes; format: string };
   try {
-    audio = await prepareAudio(request.file, provider, transcodeImpl, allowTranscode, signal);
+    audio = await prepareAudio(
+      request.file,
+      provider,
+      model,
+      transcodeImpl,
+      allowTranscode,
+      signal
+    );
   } catch (error) {
     if (error instanceof AudioTranscodeError) {
       const response = errorResponse(TRANSCODE_STATUS[error.code], error.message);
@@ -239,14 +246,15 @@ class UnrecognizedAudioError extends Error {}
 class TranscodeNotAllowedError extends Error {}
 
 /**
- * The upload as the upstream will receive it: unchanged when the upstream takes its container,
- * else FLAC. The container comes from the bytes (sniffAudioContainer), never the file name or
- * MIME type. That picks the one demuxer ffmpeg may use; it does not prove the media is valid,
+ * The upload as the upstream will receive it: unchanged when the model (or else its provider)
+ * takes its container, else FLAC. The container comes from the bytes (sniffAudioContainer),
+ * never the file name or MIME type. That picks the one demuxer ffmpeg may use; it does not prove the media is valid,
  * and ffmpeg still parses whatever passes.
  */
 async function prepareAudio(
   file: Blob,
   provider: TranscriptionProvider,
+  model: TranscriptionModel,
   transcode: Transcode,
   allowTranscode: boolean,
   signal: AbortSignal | undefined
@@ -258,7 +266,8 @@ async function prepareAudio(
       "file is not a recognised audio or video container (flac, mp3, m4a/mp4, mpeg, ogg, wav, webm, aac)"
     );
   }
-  if (!provider.acceptedFormats || provider.acceptedFormats.includes(container.format)) {
+  const accepted = model.acceptedFormats ?? provider.acceptedFormats;
+  if (!accepted || accepted.includes(container.format)) {
     if (bytes.byteLength > provider.maxUpstreamBytes) {
       throw new UploadTooLargeError(
         `Audio is ${bytes.byteLength} bytes, above the upstream limit of ${provider.maxUpstreamBytes} bytes`

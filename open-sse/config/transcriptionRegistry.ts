@@ -38,6 +38,11 @@ export interface TranscriptionModel {
    * own `provider.options.azure.diarization` (OpenRouter's documented way for MAI-Transcribe).
    */
   openRouterDiarization?: "flag" | "azure-option";
+  /**
+   * Containers this model accepts when narrower than its provider's list (a gateway model
+   * served by one upstream). Anything else is converted to FLAC first.
+   */
+  acceptedFormats?: readonly string[];
 }
 
 export interface TranscriptionProvider {
@@ -68,7 +73,8 @@ export const TRANSCRIPTION_PROVIDERS: Record<string, TranscriptionProvider> = {
     id: "azure-speech",
     baseUrl: "",
     format: "azure-fast-transcription",
-    // MAI-Transcribe documents WAV, MP3 and FLAC only.
+    // OmniRoute's choice: WAV, MP3 and FLAC go as they are, anything else as FLAC. Microsoft's
+    // MAI-Transcribe page (checked 2026-12-04) also lists Ogg-Opus.
     acceptedFormats: ["wav", "mp3", "flac"],
     // Transcriptions - Transcribe: "smaller than 250 MB", "shorter than 2 hours".
     maxUpstreamBytes: 250 * 1000 * 1000,
@@ -102,6 +108,10 @@ export const TRANSCRIPTION_PROVIDERS: Record<string, TranscriptionProvider> = {
         name: "Microsoft MAI-Transcribe 2",
         supportsDiarization: true,
         openRouterDiarization: "azure-option",
+        // OpenRouter's endpoints API lists Azure as its only provider. Microsoft's MAI-Transcribe
+        // page (checked 2026-12-04) lists WAV, MP3, FLAC and Ogg-Opus, but whether OpenRouter
+        // passes Ogg or M4A through to Azure is unverified, so anything else is sent as FLAC.
+        acceptedFormats: ["wav", "mp3", "flac"],
       },
       {
         id: "microsoft/mai-transcribe-1.5",

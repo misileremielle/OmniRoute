@@ -453,13 +453,14 @@ recognition), `response_format` (`json` default, `text`, `srt`, `vtt`, `verbose_
 `known_speaker_names`, `known_speaker_references` and `include` are refused with `400`.
 Diarization is opt-in through `response_format=diarized_json`, on models that support it.
 
-The container is read from the file's bytes, never its name or MIME type. Azure takes only
+The container is read from the file's bytes, never its name or MIME type. Azure is sent only
 WAV, MP3 and FLAC, so other audio or video (Ogg, WebM/Matroska, M4A/MP4, AAC, MPEG) is
 converted to FLAC with the image's ffmpeg first. Conversion needs an API key (`401` without
 one). For OpenRouter, WAV, MP3, FLAC, Ogg and AAC are forwarded as
 sent, MP4 family files as `m4a` and Matroska as `webm`. OpenRouter documents only those format
 names, and support varies by model, so a video MP4 or MKV can still be refused upstream. An
-MPEG program stream is converted for it too.
+MPEG program stream is converted for it too. `openrouter/microsoft/mai-transcribe-2` is sent
+only WAV, MP3 and FLAC, like Azure: everything else is converted to FLAC for it.
 
 | Status | Cause                                                                            |
 | ------ | -------------------------------------------------------------------------------- |
