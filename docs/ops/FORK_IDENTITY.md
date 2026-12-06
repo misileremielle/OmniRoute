@@ -241,3 +241,4 @@ timestamp. The fork's own migrations therefore use timestamps too:
 | 2026-11-25 | (no upstream change)             | Speech to text back as the fork's `/v1/audio/transcriptions` (Azure Speech MAI-Transcribe, OpenRouter); runtime image on Wolfi with ffmpeg (upstream PR #21177)             |
 | 2026-12-03 | (no upstream change)             | Activity, Conversations, Utilization and Discovery pages removed with their APIs and keys (MIS-10)                                                                          |
 | 2026-12-06 | `release/v3.8.55` (`2d2ca257f9`) | MIS-58: launch CLI, self-service quota page and `/v1/me/usage`, per-key metrics export and 18 new providers dropped; Quota share kept at main's version (MIS-14 removes it) |
+| 2026-12-06 | `release/v3.8.56` (`2181861776`) | MIS-59: QwenWork, QwenWork Enterprise, seven OpenAI-compatible free providers (W09) and the DigitalOcean Marketplace kit dropped; Z.AI Flash and Typhoon free rows taken    |

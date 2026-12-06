@@ -24,6 +24,10 @@ test("FREE_TIER_BUDGETS holds positive integer monthly-token budgets", () => {
   assert.equal(FREE_TIER_BUDGETS.cerebras, undefined);
   // LongCat documents paid API billing: https://longcat.chat/platform/docs/change-log (2026-11-27).
   assert.equal(FREE_TIER_BUDGETS.longcat, undefined);
+  // Upstream's list minus fork-removed providers.
+  for (const id of ["typhoon", "zai"]) {
+    assert.equal(FREE_TIER_BUDGETS[id], undefined, `${id} has no recurring token budget`);
+  }
 });
 
 test("FREE_TIER_TOS marks proxy-prohibited providers as avoid", () => {

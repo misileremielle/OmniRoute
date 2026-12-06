@@ -362,7 +362,7 @@ export default function ApiManagerPageClient() {
   // them so the calls are not TDZ reads (react-hooks/immutability).
   const fetchData = async () => {
     try {
-      const res = await fetch("/api/keys");
+      const res = await fetch("/api/keys", { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
         setKeys(data.keys || []);
@@ -465,10 +465,10 @@ export default function ApiManagerPageClient() {
     setIsSubmitting,
     focusName: scrollCreateKeyFormToTop,
     onCreated: async (key) => {
-      setCreatedKey(key);
-      await fetchData();
       resetCreateKeyModalState();
       setShowAddModal(false);
+      setCreatedKey(key);
+      await fetchData();
     },
   });
 

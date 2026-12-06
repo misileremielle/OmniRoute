@@ -1192,7 +1192,10 @@ export async function updateProviderConnection(
   return returnedConnection;
 }
 
-export { mergeConnectionProviderSpecificData } from "./providers/providerSpecificDataMerge";
+export {
+  mergeConnectionProviderSpecificData,
+  persistConnectionProjectId,
+} from "./providers/providerSpecificDataMerge";
 
 // open-sse may not import this module (boundary ratchet). Code there that reads
 // one connection by id and patches its providerSpecificData gets both functions

@@ -230,8 +230,6 @@ overrides:
   adm-zip: ^0.6.1
   promptfoo>js-yaml: ^5.2.2
   promptfoo>undici@7: ^7.29.0
-  promptfoo>simple-git: ^4.0.1
-  promptfoo>@simple-git/argv-parser: ^2.0.1
   socket.io-parser: ^4.2.7
   tar: ^7.5.24
   '@apidevtools/json-schema-ref-parser>js-yaml': ^5.5.0
@@ -490,9 +488,6 @@ importers:
       shell-quote:
         specifier: ^1.11.0
         version: 1.12.0
-      simple-git:
-        specifier: ^4.0.1
-        version: 4.0.2(supports-color@10.2.2)
       smol-toml:
         specifier: 1.9.1
         version: 1.9.1

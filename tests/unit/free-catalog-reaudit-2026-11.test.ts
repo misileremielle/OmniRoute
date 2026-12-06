@@ -196,17 +196,18 @@ test("row-sum reading and retired ledger after the re-audit", () => {
 
 test("catalog counts after the re-audit", () => {
   const c = computeFreeCatalogCounts({ membershipOf: membershipFromProviderConstants });
-  // Fork values of the filtered catalog.
+  // Fork values of the filtered catalog. The v3.8.56 merge adds Typhoon and the Z.AI Flash
+  // models (uncapped, API key): 25 → 27 providers, 86 → 90 rows, 79 → 81 free models.
   assert.equal(c.publishedQuotaPools, 9);
-  assert.equal(c.providersWithFreeOffer.total, 25);
+  assert.equal(c.providersWithFreeOffer.total, 27);
   assert.deepEqual(c.providersWithFreeOffer.byAccess, {
-    "api-key": 22,
+    "api-key": 24,
     keyless: 2,
     "tool-account": 1,
     "web-chat": 0,
   });
-  assert.equal(c.accessRows, 86);
-  assert.equal(c.freeModels, 79);
+  assert.equal(c.accessRows, 90);
+  assert.equal(c.freeModels, 81);
 });
 
 // --- Retired pools and their ledger --------------------------------------------------------
@@ -298,6 +299,7 @@ test("gated offers keep their rows and stay out of the public token figures", ()
 
 test("the catalog is curated as of the re-audit day and states where retired quotas go", () => {
   // 2026-12-03 → 2026-12-04: W05b reopens the sources for the stale rows.
+  // W07 and W08 verify their offers on the same day.
   assert.equal(FREE_CATALOG_CURATED_AT, "2026-12-04");
   const src = readFileSync(
     new URL("../../open-sse/config/freeModelCatalog.data.ts", import.meta.url),

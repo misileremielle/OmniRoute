@@ -103,7 +103,45 @@ function w05(
   };
 }
 
+function e4b(live: WaveRowExpectation[], freeNote: RegExp, signupTokens = 0): ProviderExpectation {
+  const expectation = e2({
+    live,
+    hasFree: live.length > 0,
+    freeNote,
+    ...(signupTokens > 0 ? { unit: "tokens" } : {}),
+  });
+  return {
+    ...expectation,
+    contribution: { ...expectation.contribution, firstMonth: signupTokens },
+    lastWave: "E4b",
+  };
+}
+
+function uncapped(
+  modelIds: string[],
+  poolKey: string,
+  tos: WaveRowExpectation["tos"],
+  trainsOnPrompts?: true
+): WaveRowExpectation[] {
+  return modelIds.map((modelId) => ({
+    modelId,
+    monthlyTokens: 0,
+    freeType: "recurring-uncapped",
+    poolKey,
+    tos,
+    trainsOnPrompts,
+  }));
+}
+
 export const PROVIDER_EXPECTATIONS: Record<string, ProviderExpectation> = {
+  "nous-research": e4b([], /zero-priced models.*without a payment method/i),
+  typhoon: e4b(
+    uncapped(["typhoon-v2.5-30b-a3b-instruct"], "typhoon", "caution", true),
+    /5 requests per second and 200 per minute.*improve the model/i
+  ),
+  maritalk: e4b([], /S5-free.*no longer listed/i),
+  hetzner: { ...e2({ live: [], hasFree: false, freeNote: /bills by token/i }), lastWave: "E4a" },
+  internlm: { ...e2({ live: [], hasFree: false, freeNote: /2027-01-26/i }), lastWave: "E4a" },
   iflytek: {
     ...w05([[["generalv3.5"], "id-retired"]], {
       live: [

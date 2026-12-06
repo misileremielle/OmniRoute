@@ -268,8 +268,8 @@ export const FREE_MODEL_BUDGETS: FreeModelBudget[] = [
   // evidence: public-page https://docs.nlpcloud.com/#chatbot (2026-12-04) lists chatdolphin.
   // https://nlpcloud.com/ describes limited throughput on the Free plan; new signups are waitlisted.
   { provider: "nlpcloud", modelId: "chatdolphin", displayName: "ChatDolphin", monthlyTokens: 0, creditTokens: 0, freeType: "recurring-uncapped", poolKey: "nlpcloud", tos: "avoid" },
-  // evidence: public-page https://portal.nousresearch.com/ (2026-10-15): Free models only,
-  // but no named Hermes-4 coverage; omit those unverified rows until evidence establishes access.
+  // evidence: public-page https://portal.nousresearch.com/compare (2026-12-04).
+  // Portal API keys use pay-as-you-go credits separately from the free Hermes plan.
   // evidence: public-page https://novita.ai/referral (2026-11-27)
   // “Give $10, Earn $10 In LLM API credits”
   // The referral credit is in USD; the former Llama model ID is absent from the public model list.
@@ -448,4 +448,16 @@ export const FREE_MODEL_BUDGETS: FreeModelBudget[] = [
   { provider: "sealion", modelId: "aisingapore/Gemma-SEA-LION-v4-27B-IT", displayName: "Gemma SEA-LION v4 27B IT", monthlyTokens: 0, creditTokens: 0, freeType: "recurring-uncapped", poolKey: "sealion-free", tos: "ok" },
   { provider: "sealion", modelId: "aisingapore/Qwen-SEA-LION-v4.5-27B-IT", displayName: "Qwen SEA-LION v4.5 27B IT", monthlyTokens: 0, creditTokens: 0, freeType: "recurring-uncapped", poolKey: "sealion-free", tos: "ok" },
   { provider: "sealion", modelId: "aisingapore/Qwen-SEA-LION-v4-32B-IT", displayName: "Qwen SEA-LION v4 32B IT", monthlyTokens: 0, creditTokens: 0, freeType: "recurring-uncapped", poolKey: "sealion-free", tos: "ok" },
+
+  // evidence: public-page https://docs.opentyphoon.ai/en/faq/ and api-public https://api.opentyphoon.ai/v1/models (2026-12-04).
+  // The research API is free. https://opentyphoon.ai/tac grants rights to use inputs for "developing and training the Company's Artificial Intelligence models".
+  { provider: "typhoon", modelId: "typhoon-v2.5-30b-a3b-instruct", displayName: "Typhoon v2.5 30B A3B Instruct", monthlyTokens: 0, creditTokens: 0, freeType: "recurring-uncapped", poolKey: "typhoon", tos: "caution", trainsOnPrompts: true },
+
+  // evidence: public-page https://docs.z.ai/guides/overview/pricing.md (2026-12-05).
+  // Free input and output on the standard API, with no published monthly token allowance.
+  // https://docs.z.ai/legal-agreement/terms-of-use.md permits ML improvement using individual users'
+  // non-personal content and requires explicit consent to use API customers' content for improvement.
+  { provider: "zai", modelId: "glm-4.7-flash", displayName: "GLM 4.7 Flash", monthlyTokens: 0, creditTokens: 0, freeType: "recurring-uncapped", poolKey: "zai-flash-free", tos: "caution", trainsOnPrompts: true },
+  { provider: "zai", modelId: "glm-4.5-flash", displayName: "GLM 4.5 Flash", monthlyTokens: 0, creditTokens: 0, freeType: "recurring-uncapped", poolKey: "zai-flash-free", tos: "caution", trainsOnPrompts: true },
+  { provider: "zai", modelId: "glm-4.6v-flash", displayName: "GLM 4.6V Flash", monthlyTokens: 0, creditTokens: 0, freeType: "recurring-uncapped", poolKey: "zai-flash-free", tos: "caution", trainsOnPrompts: true },
 ];

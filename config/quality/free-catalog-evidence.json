@@ -1095,6 +1095,58 @@
       "summary": "The official HTTP chat guide uses the exact ID aisingapore/Qwen-SEA-LION-v4.5-27B-IT. https://sea-lion.ai/try-sea-lion/ describes the free API.",
       "limitations": "Requires an API key. The shared request-rate limit does not establish a token allowance.",
       "excerpt": "10 requests per minute per user"
+    },
+    {
+      "provider": "typhoon",
+      "modelId": "typhoon-v2.5-30b-a3b-instruct",
+      "catalogHash": "8d68887fb02004aef06565a88e20e1741ed600ad6281a65395c773a018bbfcca",
+      "sourceType": "public-page",
+      "sourceUrl": "https://docs.opentyphoon.ai/en/faq/",
+      "checkedAt": "2026-12-04",
+      "claim": "recurring-free-access",
+      "excerpt": "The Typhoon API is a research showcase and free to use.",
+      "verifiedBy": "OmniRoute maintainers",
+      "summary": "The FAQ documents free API access. The live listing at https://api.opentyphoon.ai/v1/models confirms the chat model ID.",
+      "limitations": "Requires a free API key. The model is limited to five requests per second and 200 per minute. Section 4 of https://opentyphoon.ai/tac authorizes the use of inputs for model training."
+    },
+    {
+      "provider": "zai",
+      "modelId": "glm-4.7-flash",
+      "catalogHash": "206982ae2754b899979f5b60087bcebad1f215b40f61d22615b4a9d02dac39c8",
+      "sourceType": "public-page",
+      "sourceUrl": "https://docs.z.ai/guides/overview/pricing.md",
+      "checkedAt": "2026-12-05",
+      "claim": "recurring-free-access",
+      "excerpt": "| GLM-4.7-Flash | Free | Free | Free | Free |",
+      "verifiedBy": "OmniRoute maintainers",
+      "summary": "The standard API pricing table marks input, cached input, cache storage and output free, with no published monthly token allowance.",
+      "limitations": "Use a Standard API Key from https://z.ai/manage-apikey/apikey-list. Existing Compatible keys use standard API billing at this endpoint according to https://docs.z.ai/devpack/notice/api-key-management.md. The general terms permit Z.AI to use individual users' non-personal content to improve its models. The Additional Terms for API Services require explicit consent to use API content for service improvement. See https://docs.z.ai/legal-agreement/terms-of-use.md."
+    },
+    {
+      "provider": "zai",
+      "modelId": "glm-4.5-flash",
+      "catalogHash": "206982ae2754b899979f5b60087bcebad1f215b40f61d22615b4a9d02dac39c8",
+      "sourceType": "public-page",
+      "sourceUrl": "https://docs.z.ai/guides/overview/pricing.md",
+      "checkedAt": "2026-12-05",
+      "claim": "recurring-free-access",
+      "excerpt": "| GLM-4.5-Flash | Free | Free | Free | Free |",
+      "verifiedBy": "OmniRoute maintainers",
+      "summary": "The standard API pricing table marks input, cached input, cache storage and output free, with no published monthly token allowance.",
+      "limitations": "Use a Standard API Key from https://z.ai/manage-apikey/apikey-list. Existing Compatible keys use standard API billing at this endpoint according to https://docs.z.ai/devpack/notice/api-key-management.md. The general terms permit Z.AI to use individual users' non-personal content to improve its models. The Additional Terms for API Services require explicit consent to use API content for service improvement. See https://docs.z.ai/legal-agreement/terms-of-use.md."
+    },
+    {
+      "provider": "zai",
+      "modelId": "glm-4.6v-flash",
+      "catalogHash": "206982ae2754b899979f5b60087bcebad1f215b40f61d22615b4a9d02dac39c8",
+      "sourceType": "public-page",
+      "sourceUrl": "https://docs.z.ai/guides/overview/pricing.md",
+      "checkedAt": "2026-12-05",
+      "claim": "recurring-free-access",
+      "excerpt": "| GLM-4.6V-Flash | Free | Free | Free | Free |",
+      "verifiedBy": "OmniRoute maintainers",
+      "summary": "The standard API pricing table marks input, cached input, cache storage and output free, with no published monthly token allowance.",
+      "limitations": "Use a Standard API Key from https://z.ai/manage-apikey/apikey-list. Existing Compatible keys use standard API billing at this endpoint according to https://docs.z.ai/devpack/notice/api-key-management.md. The general terms permit Z.AI to use individual users' non-personal content to improve its models. The Additional Terms for API Services require explicit consent to use API content for service improvement. See https://docs.z.ai/legal-agreement/terms-of-use.md."
     }
   ]
 }
