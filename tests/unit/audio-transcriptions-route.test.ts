@@ -4,9 +4,34 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-const TEST_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "omniroute-stt-route-"));
+// audio-transcode.test.ts counts `omniroute-stt-*` folders in the OS temp dir as leaked
+// conversions, and test files run in parallel. This file's conversions, its database and its
+// scratch folders go to a private temp dir instead: os.tmpdir() reads TMPDIR on every call.
+const PRIVATE_TMP = fs.mkdtempSync(path.join(os.tmpdir(), "omniroute-test-route-azure-"));
+process.env.TMPDIR = PRIVATE_TMP;
+const TEST_DATA_DIR = fs.mkdtempSync(path.join(PRIVATE_TMP, "data-"));
 process.env.DATA_DIR = TEST_DATA_DIR;
 process.env.API_KEY_SECRET = process.env.API_KEY_SECRET || "stt-route-test-secret";
+
+// The route spawns `ffmpeg` from PATH, so OMNIROUTE_TEST_FFMPEG (CI's unit job sets it, so a
+// missing binary fails instead of skipping) must name a file called `ffmpeg`, and its folder
+// goes first on PATH. Without it, `ffmpeg` on PATH is used, else the real-ffmpeg test skips.
+const explicitFfmpeg = process.env.OMNIROUTE_TEST_FFMPEG;
+if (explicitFfmpeg) {
+  // Executable too: PATH lookup skips a file it cannot run and would fall through to another.
+  if (path.basename(explicitFfmpeg) !== "ffmpeg") {
+    throw new Error("OMNIROUTE_TEST_FFMPEG must name a file called ffmpeg");
+  }
+  fs.accessSync(explicitFfmpeg, fs.constants.X_OK);
+  process.env.PATH = `${path.dirname(explicitFfmpeg)}${path.delimiter}${process.env.PATH ?? ""}`;
+}
+const ffmpegOnPath = (process.env.PATH ?? "")
+  .split(path.delimiter)
+  .some((dir) => dir && fs.existsSync(path.join(dir, "ffmpeg")));
+const realFfmpeg = {
+  skip:
+    explicitFfmpeg || ffmpegOnPath ? false : "ffmpeg is not on PATH (set OMNIROUTE_TEST_FFMPEG)",
+};
 
 const route = await import("../../src/app/api/v1/audio/transcriptions/route.ts");
 const { MAX_BODY_BYTES_TRANSCRIPTION } =
@@ -43,7 +68,7 @@ test.after(() => {
   route.__setUploadTimeoutsForTest();
   route.__setUpstreamFetchForTest();
   core.resetDbInstance();
-  fs.rmSync(TEST_DATA_DIR, { recursive: true, force: true });
+  fs.rmSync(PRIVATE_TMP, { recursive: true, force: true });
 });
 
 async function apiKey(permissions: Record<string, unknown> = {}) {
@@ -295,20 +320,6 @@ function mockUpstream(answer: () => Response) {
   }) as typeof fetch);
   return calls;
 }
-
-// Same rule as audio-transcode.test.ts: a job that sets OMNIROUTE_TEST_FFMPEG (CI's unit job,
-// which installs ffmpeg) never skips, so a missing binary there fails instead of passing
-// silently. Elsewhere only a missing ffmpeg skips. The route runs `ffmpeg` from PATH.
-const ffmpegOnPath = (process.env.PATH ?? "")
-  .split(path.delimiter)
-  .filter(Boolean)
-  .some((dir) => fs.existsSync(path.join(dir, "ffmpeg")));
-const realFfmpeg = {
-  skip:
-    process.env.OMNIROUTE_TEST_FFMPEG || ffmpegOnPath
-      ? false
-      : "ffmpeg is not on PATH (set OMNIROUTE_TEST_FFMPEG)",
-};
 
 test(
   "a Nomily Ogg upload reaches Azure MAI as FLAC with a bare locale and an audio type",
