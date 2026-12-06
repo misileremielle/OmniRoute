@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "3.8.55",
+  "version": "3.8.56",
   "providers": 224,
   "providerReferenceTotal": 224,
   "migrations": 270,
@@ -19,7 +19,7 @@
   "cloudAgents": 0,
   "code": {
     "freeSteady": 49365000,
-    "entries": 260,
+    "entries": 264,
     "freeFirst": 49365000,
     "freeGated": 6000000,
     "freePools": 10,
@@ -30,7 +30,7 @@
     "mcpTools": 0,
     "mcpScopes": 0,
     "providers": 224,
-    "freeForever": 19,
+    "freeForever": 21,
     "modePacks": [
       "ship-fast",
       "cost-saver",
@@ -42,17 +42,17 @@
     "sortBy": "reliability",
     "intelligentKeys": 16,
     "hardStop": 7,
-    "trainsOnPrompts": 8,
-    "freeTierCount": 31,
-    "freeTierReg": 31,
-    "manifestFreeTier": 31,
+    "trainsOnPrompts": 12,
+    "freeTierCount": 33,
+    "freeTierReg": 33,
+    "manifestFreeTier": 33,
     "freeTierBudget": {
       "steady": 49365000,
       "first": 49365000,
       "boost": 24000000,
       "gated": 6000000,
       "poolCount": 10,
-      "modelCount": 260,
+      "modelCount": 264,
       "discontinued": 154,
       "avoidProviders": 9,
       "pools": [
@@ -107,7 +107,9 @@
         "NLP Cloud",
         "NVIDIA NIM",
         "SEA-LION",
-        "SparkDesk"
+        "SparkDesk",
+        "Typhoon",
+        "Z.AI"
       ],
       "gatedProviderNames": ["ModelScope"]
     },
@@ -120,16 +122,16 @@
     "rowSumTotal": 5030000000,
     "rowSumRetiredShare": 0.9952,
     "freeProviders": {
-      "total": 25,
-      "apiKey": 22,
+      "total": 27,
+      "apiKey": 24,
       "keyless": 2,
       "toolAccount": 1,
       "webChat": 0
     },
-    "freeModels": 79,
-    "freeAccessRows": 86,
+    "freeModels": 81,
+    "freeAccessRows": 90,
     "freePublishedPools": 9,
-    "hasFreeProviders": 65,
+    "hasFreeProviders": 63,
     "freeSearchProviders": 8,
     "freeAudioProviders": 0,
     "headlineSteadyLabel": "~49M",
@@ -142,7 +144,7 @@
       "boost": 24000000,
       "gated": 6000000,
       "poolCount": 7,
-      "modelCount": 215,
+      "modelCount": 219,
       "discontinued": 129,
       "avoidProviders": 0,
       "pools": [
@@ -184,7 +186,15 @@
         }
       ],
       "oneTime": [],
-      "uncappedNames": ["Gemini", "GLM Coding", "NVIDIA NIM", "SEA-LION", "SparkDesk"],
+      "uncappedNames": [
+        "Gemini",
+        "GLM Coding",
+        "NVIDIA NIM",
+        "SEA-LION",
+        "SparkDesk",
+        "Typhoon",
+        "Z.AI"
+      ],
       "gatedProviderNames": ["ModelScope"]
     },
     "freeTierProviderRows": [
@@ -291,6 +301,22 @@
         "firstMonthCredit": "—",
         "tos": "caution",
         "models": "1"
+      },
+      {
+        "provider": "typhoon",
+        "freeType": "uncapped",
+        "realTokensPerMonth": "uncapped\\*",
+        "firstMonthCredit": "—",
+        "tos": "caution",
+        "models": "1"
+      },
+      {
+        "provider": "zai",
+        "freeType": "uncapped",
+        "realTokensPerMonth": "uncapped\\*",
+        "firstMonthCredit": "—",
+        "tos": "caution",
+        "models": "3"
       },
       {
         "provider": "kiro",
