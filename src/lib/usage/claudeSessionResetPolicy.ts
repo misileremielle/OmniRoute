@@ -6,7 +6,7 @@
  * never imports `src/`). Feature off, or `creditTypes.claudeSessionReset` off → `null`, so
  * the per-account `autoLimitReset` toggle decides exactly as before. Otherwise the account
  * scope is the opt-in and decideBankedReset() decides with the walled window `session`:
- * `redeem` → claim (its outcome is audited once, when the claim settles), `dry-run` → no
+ * `redeem` → claim (its outcome is recorded once, when the claim settles), `dry-run` → no
  * claim plus a dry-run redemption row, `skip` → no claim. Any error → no claim. A `redeem`
  * reserves a slot in the same synchronous step as the decision (see
  * reserveBankedResetSlot), so concurrent walls and the background job cannot all pass the
@@ -142,7 +142,7 @@ function walledSessionAccount(
 }
 
 /**
- * The `redeem` verdict: reserves a cap slot and audits the claim once it settles.
+ * The `redeem` verdict: reserves a cap slot and records the claim once it settles.
  * Released once the outcome row is written, or by the executor (`release`) when the
  * attempt resolved without a claim. Only an attempt that rejects leaves it to expire —
  * stricter, never looser.
