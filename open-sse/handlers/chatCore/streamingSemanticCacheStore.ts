@@ -119,12 +119,15 @@ function writeStreamingCacheEntry(
   }
 }
 
-export function storeStreamingSemanticCacheResponse(
+function skipsForPrivacy(args: StreamingCacheArgs): boolean {
+  return args.provider === "muse-code";
+}
+
+function isStorableStream(
   args: StreamingCacheArgs,
-  deps: StreamingSemanticCacheStoreDeps = DEFAULT_DEPS
-): void {
-  if (
-    args.provider === "muse-code" ||
+  deps: StreamingSemanticCacheStoreDeps
+): boolean {
+  return !(
     !args.enabled ||
     args.streamStatus !== 200 ||
     !args.streamResponseBody ||
@@ -136,8 +139,13 @@ export function storeStreamingSemanticCacheResponse(
       args.streamResponseBody
     ) ||
     responseCarriesToolCalls(args.streamResponseBody)
-  ) {
-    return;
-  }
+  );
+}
+
+export function storeStreamingSemanticCacheResponse(
+  args: StreamingCacheArgs,
+  deps: StreamingSemanticCacheStoreDeps = DEFAULT_DEPS
+): void {
+  if (skipsForPrivacy(args) || !isStorableStream(args, deps)) return;
   writeStreamingCacheEntry(args, deps);
 }

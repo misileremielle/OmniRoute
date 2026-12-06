@@ -7,6 +7,7 @@ import {
   isModelFreeBadge,
   selectModelsForImport,
 } from "../../src/shared/utils/freeModels.ts";
+import { RETIRED_FREE_ROWS } from "../../open-sse/config/freeModelCatalog.ts";
 
 // Official Ollama PAYG sources checked 2026-10-27/28 name these exact API IDs.
 // gemma4:31b is bound by https://ollama.com/library/gemma4:31b-cloud.
@@ -37,7 +38,7 @@ for (const id of pricedCloudIds) {
   });
 }
 
-test("#17028 five exact free offers have evidence while regional and account gaps remain debt", () => {
+test("#17028 exact free offers have evidence while regional and account gaps remain debt", () => {
   const policy = JSON.parse(
     readFileSync(
       new URL("../../config/quality/free-catalog-evidence.json", import.meta.url),
@@ -49,19 +50,33 @@ test("#17028 five exact free offers have evidence while regional and account gap
       (row: { provider: string; modelId: string }) => `${row.provider}/${row.modelId}`
     )
   );
-  for (const key of [
-    "agnes/agnes-2.5-flash",
-    "agnes/agnes-3.0-flash",
-    "gemini/gemini-2.5-flash",
-    "gemini/gemini-2.5-flash-lite",
-    "glm-cn/glm-4.5-flash",
-  ]) {
+  for (const key of ["gemini/gemini-2.5-flash", "gemini/gemini-2.5-flash-lite"]) {
     assert.ok(evidence.has(key), key);
     assert.equal(policy.debt.includes(key), false, key);
   }
-  for (const key of ["agnes-cn/agnes-2.5-flash"]) {
+  // https://docs.bigmodel.cn/cn/coding-plan/overview.md (2026-11-27): glm-4.5-flash left the
+  // GLM China free offer, so its row and evidence record are gone.
+  for (const key of [
+    "glm-cn/glm-4.5-flash",
+    // https://wiki.agnes-ai.com/en/docs/pricing.md (2026-12-02): trial pricing only.
+    "agnes/agnes-2.5-flash",
+    "agnes/agnes-3.0-flash",
+    // https://wiki.agnes-ai.cn/zh-Hans/docs/pricing.md (2026-12-02): 2.5 Flash retired.
+    "agnes-cn/agnes-2.5-flash",
+  ]) {
     assert.equal(evidence.has(key), false, key);
-    assert.ok(policy.debt.includes(key), key);
+    assert.equal(policy.debt.includes(key), false, key);
+  }
+  for (const [provider, modelId, reason] of [
+    ["agnes", "agnes-2.5-flash", "id-retired"],
+    ["agnes", "agnes-3.0-flash", "ended"],
+    ["agnes-cn", "agnes-2.5-flash", "id-retired"],
+  ]) {
+    const retirement = RETIRED_FREE_ROWS.find(
+      (row) => row.provider === provider && row.modelId === modelId
+    );
+    assert.equal(retirement?.reason, reason, `${provider}/${modelId}`);
+    assert.match(retirement.evidence, /https:\/\/wiki\.agnes-ai\.(com|cn)\/\S+ \(2026-12-02\)/);
   }
   // Removed from the catalog with the end of Ollama's free tier (#19334): neither evidence nor debt.
   assert.equal(evidence.has("ollama-cloud/qwen3.5:397b"), false);

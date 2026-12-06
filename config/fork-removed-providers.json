@@ -602,6 +602,86 @@
           "alias": "empiriolabs"
         }
       ]
+    },
+    {
+      "name": "upstream-v3855",
+      "removedOn": "2026-12-06",
+      "migration": "20261206035849_remove_upstream_v3855_providers.sql",
+      "reason": "Providers upstream added in release/v3.8.55 after the 2026-11-22 sync; the operator chose not to take any of them (MIS-52/MIS-58).",
+      "providers": [
+        {
+          "id": "atlascloud",
+          "alias": "ac"
+        },
+        {
+          "id": "cloudgpu",
+          "alias": "cgpu"
+        },
+        {
+          "id": "ttoken",
+          "alias": "ttoken"
+        },
+        {
+          "id": "llmtr",
+          "alias": "lt"
+        },
+        {
+          "id": "jembatanai",
+          "alias": "jai"
+        },
+        {
+          "id": "cheapllm-shop",
+          "alias": "cheapllm-shop"
+        },
+        {
+          "id": "gizmo",
+          "alias": "gizmo"
+        },
+        {
+          "id": "kiosapi",
+          "alias": "kiosapi"
+        },
+        {
+          "id": "plugsky",
+          "alias": "plugsky"
+        },
+        {
+          "id": "septor",
+          "alias": "septor"
+        },
+        {
+          "id": "meldport",
+          "alias": "meldport"
+        },
+        {
+          "id": "lucidity",
+          "alias": "lucidity"
+        },
+        {
+          "id": "cherryin",
+          "alias": "cherryin"
+        },
+        {
+          "id": "shengsuanyun",
+          "alias": "shengsuanyun"
+        },
+        {
+          "id": "neosantara",
+          "alias": "neosantara"
+        },
+        {
+          "id": "dothoosh",
+          "alias": "dh"
+        },
+        {
+          "id": "amazon-nova",
+          "alias": "amazon-nova"
+        },
+        {
+          "id": "subq",
+          "alias": "subq"
+        }
+      ]
     }
   ]
 }

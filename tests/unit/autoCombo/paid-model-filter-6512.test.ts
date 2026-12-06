@@ -13,9 +13,9 @@ import {
   filterPaidOnlyCandidatesWithDiagnosis,
 } from "../../../open-sse/services/autoCombo/paidModelFilter.ts";
 
-// `blackbox/gpt-4o` is a documented free model (FREE_MODEL_BUDGETS);
+// `cloudflare-ai/@cf/zai-org/glm-4.7-flash` is a documented free model (FREE_MODEL_BUDGETS);
 // `openai/gpt-4o` is paid (openai has no documented free models).
-const FREE = { provider: "blackbox", model: "gpt-4o" };
+const FREE = { provider: "cloudflare-ai", model: "@cf/zai-org/glm-4.7-flash" };
 const PAID = { provider: "openai", model: "gpt-4o" };
 
 test("hidePaid off returns pool identity with null diagnosis", () => {
@@ -52,7 +52,7 @@ test("hidePaidModels ON drops the paid-only backend, keeps the free one", () => 
   assert.deepEqual(
     result,
     [FREE],
-    "openai/gpt-4o (paid) must be excluded; blackbox/gpt-4o (free) kept"
+    "openai/gpt-4o (paid) must be excluded; cloudflare-ai/@cf/zai-org/glm-4.7-flash (free) kept"
   );
 });
 
@@ -63,8 +63,8 @@ test("hidePaidModels ON with an all-paid pool degrades to an empty pool", () => 
 
 test("hidePaidModels ON preserves extra candidate fields on kept entries", () => {
   const enriched = {
-    provider: "blackbox",
-    model: "gpt-4o",
+    provider: "cloudflare-ai",
+    model: "@cf/zai-org/glm-4.7-flash",
     connectionId: "abc",
     extra: 1,
   };

@@ -219,6 +219,8 @@ export function withoutPromptDerivedFields(context: AgentContext): AgentContext 
   };
 }
 
+type UsageKeyInfo = { noLog?: boolean };
+
 /**
  * Agent context for usage attribution. Callers pass the effective no-log decision (the
  * per-key `no_log` flag OR the per-request `x-omniroute-no-log` header): when `noLog` is
@@ -228,10 +230,12 @@ export function withoutPromptDerivedFields(context: AgentContext): AgentContext 
 export function resolveUsageAgentContext(
   body: unknown,
   headers: HeaderSource,
-  apiKeyInfo: { noLog?: boolean } | null | undefined
+  apiKeyInfo: UsageKeyInfo | null | undefined,
+  /** Resolved no-log state (per-key flag OR `x-omniroute-no-log` header); overrides `apiKeyInfo.noLog`. */
+  noLog?: boolean
 ): AgentContext {
   const context = extractAgentContext(body, headers);
-  return apiKeyInfo?.noLog === true ? withoutPromptDerivedFields(context) : context;
+  return (noLog ?? apiKeyInfo?.noLog) === true ? withoutPromptDerivedFields(context) : context;
 }
 
 export function hasAgentIdentity(

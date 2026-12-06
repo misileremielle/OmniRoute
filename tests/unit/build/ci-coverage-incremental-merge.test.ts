@@ -15,7 +15,9 @@ test("shards and the coverage report merge incrementally and stay out of the gat
         .map((step) => step.run || "")
         .filter((run) => /pnpm exec c8(?: report)?\s/.test(run))
   );
-  assert.equal(runs.length, 2);
+  // The shards only write raw V8 coverage and merge it into partials. One step renders a
+  // report, from the partials folded together, and it is the one that enforces the gate.
+  assert.equal(runs.length, 1);
   for (const run of runs) assert.match(run, /--merge-async\b/);
   assert.ok(runs.some((run) => run.includes("pnpm run test:unit:ci:shard")));
   const aggregate = runs.find((run) => run.includes("pnpm exec c8 report"));

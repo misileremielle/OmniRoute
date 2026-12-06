@@ -8,7 +8,6 @@ lastUpdated: 2026-08-07
 
 > **Source of truth:** `open-sse/utils/publicCreds.ts`
 > **Tests:** `tests/unit/publicCreds.test.ts`
-> **Last updated:** 2026-08-07 — v3.8.50
 > **Audience:** Engineers integrating providers that ship public OAuth client_id / client_secret / Firebase Web API keys in their public CLIs.
 > **Status:** **MANDATORY** for all new code that embeds upstream identifiers.
 

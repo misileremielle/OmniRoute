@@ -30,7 +30,14 @@ import fs from "node:fs";
 import os from "node:os";
 import { execFileSync, spawnSync } from "node:child_process";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+
+import {
+  applyExceptionsToOsv,
+  loadDependencyExceptions,
+  npmLatestDependencyRange,
+  resolveApplicableExceptions,
+} from "../lib/dependency-audit-exceptions.mjs";
+import { isMainModule } from "../lib/is-main-module.mjs";
 
 const ROOT = process.cwd();
 const QUIET = process.argv.includes("--quiet");
@@ -168,6 +175,32 @@ export function readBaselineVulnValue(baselinePath = BASELINE_PATH) {
   const metric = baselineJson?.metrics?.vulnCount;
   if (!metric || !Number.isSafeInteger(metric.value) || metric.value < 0) return null;
   return metric.value;
+}
+
+/**
+ * Removes the vulnerabilities covered by config/quality/dependency-audit-exceptions.json (the same
+ * reviewed, dev-only, expiring exceptions audit:deps applies) before counting. An exception that
+ * expired, retired or meets a production path is not applied, so its findings count again.
+ *
+ * @returns {{ osvJson: object, removed: string[], notes: object[], errors: string[] }}
+ */
+export function filterExceptedVulnerabilities(
+  osvJson,
+  { root = ROOT, lockPackages, exceptions, errors = [], options = {} } = {}
+) {
+  if (!exceptions) ({ exceptions, errors } = loadDependencyExceptions({ root }));
+  if (errors.length) return { osvJson, removed: [], notes: [], errors };
+  if (!lockPackages) {
+    try {
+      lockPackages =
+        JSON.parse(fs.readFileSync(path.join(root, "package-lock.json"), "utf8"))?.packages ?? {};
+    } catch {
+      lockPackages = {};
+    }
+  }
+  const { applicable, notes } = resolveApplicableExceptions(exceptions, lockPackages, options);
+  const { report, removed } = applyExceptionsToOsv(osvJson, applicable);
+  return { osvJson: report, removed, notes, errors: [] };
 }
 
 // ---------------------------------------------------------------------------
@@ -322,7 +355,24 @@ function main() {
     return;
   }
 
-  const osvJson = osvResult.json;
+  const filtered = filterExceptedVulnerabilities(osvResult.json, {
+    options: {
+      now: new Date(),
+      latestDependencyRange: (pkg, dependency) => npmLatestDependencyRange(pkg, dependency),
+    },
+  });
+  if (filtered.errors.length) {
+    for (const error of filtered.errors) process.stderr.write(`[vuln-ratchet] ${error}\n`);
+    incomplete("exceptions-invalid");
+    return;
+  }
+  for (const note of filtered.notes)
+    process.stderr.write(
+      `[vuln-ratchet] exception ${note.id}: ${note.state} (${note.reason}); ${note.issue}\n`
+    );
+  if (filtered.removed.length && !QUIET)
+    process.stderr.write(`[vuln-ratchet] excepted (not counted): ${filtered.removed.join(", ")}\n`);
+  const osvJson = filtered.osvJson;
 
   if (PRINT_JSON) {
     process.stdout.write(JSON.stringify(osvJson, null, 2) + "\n");
@@ -393,4 +443,4 @@ function applyRatchet(vulnCount) {
   process.exitCode = 0;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] || "").href) main();
+if (isMainModule(import.meta.url)) main();

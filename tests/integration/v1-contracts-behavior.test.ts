@@ -16,9 +16,15 @@ const TEST_API_KEY = "sk-v1-contracts-behavior-test-key";
 const previousEnvApiKey = process.env.OMNIROUTE_API_KEY;
 process.env.OMNIROUTE_API_KEY = TEST_API_KEY;
 
+// These checks cover response shapes. The #12627 suite covers the cold-build deadline and 503.
+const previousCatalogBuildTimeout = process.env.CATALOG_BUILD_TIMEOUT_MS;
+process.env.CATALOG_BUILD_TIMEOUT_MS = "120000";
+
 test.after(() => {
   if (previousEnvApiKey === undefined) delete process.env.OMNIROUTE_API_KEY;
   else process.env.OMNIROUTE_API_KEY = previousEnvApiKey;
+  if (previousCatalogBuildTimeout === undefined) delete process.env.CATALOG_BUILD_TIMEOUT_MS;
+  else process.env.CATALOG_BUILD_TIMEOUT_MS = previousCatalogBuildTimeout;
 });
 
 function authedRequest(path: string): Request {

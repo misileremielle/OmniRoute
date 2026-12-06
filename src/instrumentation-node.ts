@@ -457,6 +457,20 @@ export const OPTIONAL_BOOT_SUBSYSTEMS: ReadonlyArray<OptionalBootSubsystem> = [
           );
         }),
   },
+  // Host wake recovery: opt-in (OMNIROUTE_WAKE_RECOVERY=1). Flushes pooled upstream sockets once
+  // after the host resumes from sleep. Self-gated: the flag-off boot stays timer-free.
+  {
+    name: "wake-recovery",
+    start: () =>
+      import("@/lib/wakeRecovery")
+        .then((m) => {
+          if (m.startWakeRecovery()) console.log("[STARTUP] Wake recovery heartbeat started");
+        })
+        .catch((err: unknown) => {
+          const msg = err instanceof Error ? err.message : String(err);
+          console.warn("[STARTUP] Wake recovery failed to start (non-fatal):", msg);
+        }),
+  },
 ];
 
 /**
@@ -535,11 +549,10 @@ export async function registerNodejs(): Promise<void> {
   // scoring for generic providers in the App Router production runtime.
   await registerQuotaFetchers();
 
-  // Readiness probes that keep local-CLI no-auth providers (devin-cli-agentic) out of
-  // the auto/* pools until confirmed (#15446). Unregistered probes fail closed.
+  // Register local CLI and browser runtime readiness before serving auto/* requests.
   const { registerNoAuthAutoRoutingReadiness } =
     await import("@/lib/providers/noAuthAutoRoutingReadiness");
-  registerNoAuthAutoRoutingReadiness();
+  await registerNoAuthAutoRoutingReadiness();
 
   // Guarantee the SQLite singleton — including a sql.js WASM pre-init when
   // both synchronous drivers (better-sqlite3, node:sqlite) are unavailable —
@@ -661,6 +674,8 @@ export async function registerNodejs(): Promise<void> {
     const { startQuotaAutoPing } = await import("@/lib/services/quotaAutoPing");
     startQuotaAutoPing();
     console.log("[STARTUP] Quota auto-ping scheduler started (opt-in, no-op until enabled)");
+    const { startDailyCheckIn } = await import("@/lib/services/dailyCheckIn");
+    startDailyCheckIn();
     const { startBankedResetAutoApply } = await import("@/lib/services/bankedResetAutoApply");
     startBankedResetAutoApply();
     console.log(
@@ -776,7 +791,6 @@ export async function registerNodejs(): Promise<void> {
   // open-sse handlers renew OAuth tokens through a registered refresher (the Grok media
   // routes load no other src/sse module), so it must be in place before the first request.
   await import("@/sse/services/tokenRefresh");
-
   // Proactively start the credential-health sweep at boot so stale web-session
   // connections (cookies that expired overnight) get re-probed and recovered on
   // startup — instead of staying red until the first real request lazily imports

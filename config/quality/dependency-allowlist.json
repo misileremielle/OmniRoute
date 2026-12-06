@@ -30,7 +30,9 @@
     "react-day-picker": "DayPicker 10.0.1 required by packages/ui-kit's calendar. KEA-7886 — CI UI Kit runtime dependency.",
     "subset-font": "devDependency used only by scripts/docs/readme-fonts.mjs to subset the OFL IBM Plex Mono @fontsource woff2 to the code characters each README SVG keeps as real text, embedded as a data: URI that renders inside GitHub's <img> sandbox. BSD-3-Clause; HarfBuzz compiled to WASM (harfbuzzjs, MIT), no native build, no network at runtime. Maintained by papandreou (assetgraph), 2.x line since 2022.",
     "use-intl": "Runtime of next-intl (same maintainer, amann); tests/_setup/vitestUiPolyfills.ts imports use-intl/core directly, so it is declared rather than reached through next-intl's hoisting.",
-    "vite": ""
+    "vite": "",
+    "@simplewebauthn/server": "SimpleWebAuthn server library (MasterKale/SimpleWebAuthn, MIT), exact 14.1.0. WebAuthn registration and assertion verification for the opt-in dashboard passkey sign-in; owner-approved dependency for the port of upstream PR 5393 (decision 171, 2026-11-30). Registry name, repository, license and SHA-512 tarball integrity verified against package-lock.json on 2026-11-30.",
+    "@simplewebauthn/browser": "SimpleWebAuthn browser helpers (MasterKale/SimpleWebAuthn, MIT), exact 14.0.0, paired with @simplewebauthn/server: runs the WebAuthn ceremonies on the login page and the Profile passkeys card. Same owner approval and integrity check as @simplewebauthn/server."
   },
   "allowed": [
     "@atjsh/llmlingua-2",
@@ -192,6 +194,8 @@
     "xxhash-wasm",
     "yazl",
     "zod",
-    "zustand"
+    "zustand",
+    "@simplewebauthn/browser",
+    "@simplewebauthn/server"
   ]
 }

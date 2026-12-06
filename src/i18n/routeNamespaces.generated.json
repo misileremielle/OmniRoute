@@ -124,6 +124,7 @@
       "common",
       "costs",
       "cursorAuthModal",
+      "formValidation",
       "header",
       "kiroAuthModal",
       "kiroSocialOAuthModal",
@@ -142,6 +143,7 @@
       "teamCosts",
       "traeAuthModal",
       "trafficInspector",
+      "usage",
       "usageLimits"
     ],
     "audit": [

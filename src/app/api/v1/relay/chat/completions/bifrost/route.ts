@@ -45,6 +45,8 @@ import {
   sanitizeForensicHeader,
 } from "../relaySecurity";
 import { finalizeReadableStream } from "../streamFinalizer";
+import { wouldRefuseAgent } from "@/lib/guardrails/agentGuard/enforcement";
+import * as log from "@/sse/utils/logger";
 
 // Minimal request-shape validation (Rule #7). `.passthrough()` keeps every other
 // OpenAI chat-completion field intact (temperature, tools, response_format, …) —
@@ -153,6 +155,25 @@ export async function POST(request: Request) {
         status: 401,
         headers: JSON_CORS_HEADERS,
       });
+    }
+
+    if (wouldRefuseAgent({ headers: request.headers, log })) {
+      // The TS path decides on the provider the request resolves to.
+      return new Response(
+        JSON.stringify(
+          buildErrorBody(
+            503,
+            "This request is served by the TS path. Use /api/v1/relay/chat/completions."
+          )
+        ),
+        {
+          status: 503,
+          headers: {
+            ...JSON_CORS_HEADERS,
+            "X-Bifrost-Fallback": "/api/v1/relay/chat/completions",
+          },
+        }
+      );
     }
 
     // 2a. Per-(token,IP) gate — mirrors the TypeScript relay fallback so the

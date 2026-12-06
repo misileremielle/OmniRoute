@@ -14,11 +14,11 @@ import {
   isOpenAICompatibleProvider,
   isAnthropicCompatibleProvider,
   isClaudeCodeCompatibleProvider,
-  isSystemOneCompatibleProvider,
   supportsApiKeyOnFreeProvider,
   supportsDualAuthProvider,
   supportsDeviceCodeLogin,
 } from "@/shared/constants/providers";
+import { SYSTEM_ONE_NODE_ID_PREFIX } from "@/shared/constants/systemOneProvider";
 import { getModelsByProviderId } from "@/shared/constants/models";
 import {
   compatibleProviderSupportsModelImport,
@@ -42,6 +42,7 @@ import { useProviderQuota } from "./hooks/useProviderQuota";
 import { useProviderSettings } from "./hooks/useProviderSettings";
 import { useProviderModels } from "./hooks/useProviderModels";
 import { useConnectionAutoSync } from "./hooks/useConnectionAutoSync";
+import { useConnectionHealthCheck } from "./hooks/useConnectionHealthCheck";
 import { useExternalLinkFlow } from "./hooks/useExternalLinkFlow";
 import { useAuthFileHandlers } from "./hooks/useAuthFileHandlers";
 import { useModelImportHandlers } from "./hooks/useModelImportHandlers";
@@ -66,6 +67,7 @@ import ZedImportCard from "./components/ZedImportCard";
 import CursorAgentNudge from "./components/CursorAgentNudge";
 import ProviderPageHeader from "./components/ProviderPageHeader";
 import CompatibleNodeCard from "./components/CompatibleNodeCard";
+import SystemOneNodeModal from "../components/SystemOneNodeModal";
 import ProviderModalsPanel from "./components/ProviderModalsPanel";
 import EmptyConnectionsPlaceholder from "./components/EmptyConnectionsPlaceholder";
 import UpstreamProxyCard from "./components/UpstreamProxyCard";
@@ -73,6 +75,7 @@ import SearchProviderCard from "./components/SearchProviderCard";
 import NoAuthProviderControls from "./components/NoAuthProviderControls";
 import AnonymousFallbackToggle from "./components/AnonymousFallbackToggle";
 import ProviderRetryDelaySelect from "./components/ProviderRetryDelaySelect";
+import OpenRouterRoutingCard from "./components/OpenRouterRoutingCard";
 import { useConfirmDialog } from "@/shared/hooks/useConfirmDialog";
 // providerText used by UpstreamProxyCard (Phase 1t.7)
 
@@ -104,22 +107,18 @@ export default function ProviderDetailPageClient() {
   const isCcCompatible = isClaudeCodeCompatibleProvider(providerId);
   const isAnthropicCompatible =
     isAnthropicCompatibleProvider(providerId) && !isClaudeCodeCompatibleProvider(providerId);
-  // System One (Jev) decision endpoints: keys + node settings like any compatible
-  // node, but no chat model listing (POST /v1/systemone only).
-  const isSystemOneCompatible = isSystemOneCompatibleProvider(providerId);
-  const isCompatible =
-    isOpenAICompatible || isAnthropicCompatible || isCcCompatible || isSystemOneCompatible;
+  const isCompatible = isOpenAICompatible || isAnthropicCompatible || isCcCompatible;
+  const isSystemOne = providerId.startsWith(SYSTEM_ONE_NODE_ID_PREFIX);
   const isAnthropicProtocolCompatible = isAnthropicCompatible || isCcCompatible;
   // #5420: hide model listing for tool-only providers, not just `-search` ids.
   const declaredServiceKinds = (
     resolveDashboardProviderInfo(providerId) as { serviceKinds?: readonly string[] } | null
   )?.serviceKinds;
-  const isSearchProvider =
-    isSystemOneCompatible ||
-    providerLacksModelListing(
-      providerId,
-      getProviderServiceKinds(providerId, declaredServiceKinds)
-    );
+  const isSearchProvider = providerLacksModelListing(
+    providerId,
+    getProviderServiceKinds(providerId, declaredServiceKinds)
+  );
+  const hidesModelCatalog = isSearchProvider || isSystemOne;
   const usesCuratedModelsOnly = providerUsesCuratedModelsOnly(providerId);
   const {
     connections,
@@ -182,7 +181,7 @@ export default function ProviderDetailPageClient() {
     parseApiErrorMessage,
     getAttachmentFilename,
     PAGE_SIZE,
-  } = useProviderConnections(providerId, isCompatible, isSearchProvider);
+  } = useProviderConnections(providerId, isCompatible || isSystemOne, hidesModelCatalog);
   const fetchConnections = useCallback(async () => {
     await fetchConnectionsWithResult();
   }, [fetchConnectionsWithResult]);
@@ -212,7 +211,7 @@ export default function ProviderDetailPageClient() {
     fetchAliases,
     handleSetAlias,
     handleDeleteAlias,
-  } = useProviderModels(providerId, isSearchProvider);
+  } = useProviderModels(providerId, hidesModelCatalog);
 
   // ── shared hook/store ─────────────────────────────────────────────────────
   const { copied, copy } = useCopyToClipboard();
@@ -376,13 +375,14 @@ export default function ProviderDetailPageClient() {
       await Promise.all([fetchConnections(), fetchProviderModelMeta()]);
     }
   );
+  const handleToggleConnectionHealthCheck = useConnectionHealthCheck(setConnections, notify, t);
 
   // ── model-related effects (loading gate) ────────────────────────────────
   useEffect(() => {
-    if (loading || isSearchProvider) return;
+    if (loading || hidesModelCatalog) return;
     fetchProviderModelMeta();
     fetchAliases();
-  }, [loading, isSearchProvider, fetchProviderModelMeta, fetchAliases]);
+  }, [loading, hidesModelCatalog, fetchProviderModelMeta, fetchAliases]);
 
   const handleOAuthSuccess = useCallback(() => {
     fetchConnections();
@@ -595,18 +595,28 @@ export default function ProviderDetailPageClient() {
         </div>
       )}
       {providerId === "cursor" && <CursorAgentNudge />}
-      {isCompatible && providerNode && (
+      {(isCompatible || isSystemOne) && providerNode && (
         <CompatibleNodeCard
           providerId={providerId}
           providerNode={providerNode}
           isCcCompatible={isCcCompatible}
           isAnthropicCompatible={isAnthropicCompatible}
           isAnthropicProtocolCompatible={isAnthropicProtocolCompatible}
-          isSystemOneCompatible={isSystemOneCompatible}
           gateConnectionFlow={gateConnectionFlow}
           openApiKeyAddFlow={openApiKeyAddFlow}
           onOpenEditNodeModal={() => setShowEditNodeModal(true)}
           t={t}
+        />
+      )}
+      {isSystemOne && providerNode && showEditNodeModal && (
+        <SystemOneNodeModal
+          node={providerNode}
+          onClose={() => setShowEditNodeModal(false)}
+          onSaved={(node) => {
+            setProviderNode(node);
+            setShowEditNodeModal(false);
+            void fetchConnections();
+          }}
         />
       )}
       {!isUpstreamProxyProvider && isFreeNoAuth && (
@@ -757,6 +767,7 @@ export default function ProviderDetailPageClient() {
                 handleToggleCodexPaidCredits={handleToggleCodexPaidCredits}
                 canAutoSync={!usesCuratedModelsOnly && compatibleSupportsModelImport}
                 handleToggleConnectionAutoSync={handleToggleConnectionAutoSync}
+                handleToggleConnectionHealthCheck={handleToggleConnectionHealthCheck}
                 handleToggleCliproxyapiMode={handleToggleCliproxyapiMode}
                 handleSetUpstreamProxyMode={handleSetUpstreamProxyMode}
                 upstreamProxyMode={upstreamProxyMode}
@@ -795,10 +806,11 @@ export default function ProviderDetailPageClient() {
           )}
         </Card>
       )}
+      {providerId === "openrouter" && <OpenRouterRoutingCard />}
       {isUpstreamProxyProvider && <UpstreamProxyCard t={t} />}
 
       {/* Models — hidden for search providers (they don't have models) */}
-      {!isSearchProvider && !isUpstreamProxyProvider && (
+      {!hidesModelCatalog && !isUpstreamProxyProvider && (
         <Card>
           <h2 className="text-lg mb-4">{t("availableModels")}</h2>
           <ProviderModelsSection
@@ -879,12 +891,10 @@ export default function ProviderDetailPageClient() {
       )}
 
       {/* Search provider info */}
-      {isSearchProvider && !isSystemOneCompatible && (
-        <SearchProviderCard providerId={providerId} t={t} />
-      )}
+      {isSearchProvider && <SearchProviderCard providerId={providerId} t={t} />}
 
       {/* Playground + param filters — extracted to components/ProviderExtraPanels.tsx (#6649) */}
-      <ProviderExtraPanels providerId={providerId} />
+      {!isSystemOne && <ProviderExtraPanels providerId={providerId} />}
 
       <ProviderModalsPanel
         providerId={providerId}

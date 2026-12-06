@@ -9,11 +9,12 @@ test("providers usable without a credential from the registry allow a keyless co
   assert.equal(providerAllowsOptionalApiKey("ovhcloud"), true);
   // The catalog alias must resolve to the same canonical id.
   assert.equal(providerAllowsOptionalApiKey("ovh"), true);
-  assert.equal(providerAllowsOptionalApiKey("pollinations"), true);
 });
 
 test("providers that require a credential still refuse a keyless connection", () => {
   assert.equal(providerAllowsOptionalApiKey("groq"), false);
+  // https://gen.pollinations.ai/docs (2026-12-02): generation requires a secret API key.
+  assert.equal(providerAllowsOptionalApiKey("pollinations"), false);
   // Signing in is still a barrier: OAuth providers must not become keyless.
   assert.equal(providerAllowsOptionalApiKey("agy"), false);
 });

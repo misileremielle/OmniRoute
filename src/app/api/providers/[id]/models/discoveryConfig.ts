@@ -1,17 +1,8 @@
 import { getRegistryEntry } from "@omniroute/open-sse/config/providerRegistry.ts";
-import type { ProviderModelsConfigEntry } from "./discovery/providerModelsConfig";
-
-function parseRegistryModelsResponse(data: unknown): unknown[] {
-  const response = data as { data?: unknown; models?: unknown } | null;
-  const models = Array.isArray(data)
-    ? data
-    : Array.isArray(response?.data)
-      ? response.data
-      : Array.isArray(response?.models)
-        ? response.models
-        : [];
-  return models;
-}
+import {
+  parseRegistryModelsResponse,
+  type ProviderModelsConfigEntry,
+} from "./discovery/providerModelsConfig";
 
 /**
  * Derive a models-discovery config from the provider's registry `modelsUrl`

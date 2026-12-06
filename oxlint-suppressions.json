@@ -165,11 +165,6 @@
       "count": 1
     }
   },
-  "open-sse/services/antigravityProjectBootstrap.ts": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
   "open-sse/services/antigravityQuotaFamily.ts": {
     "no-unused-vars": {
       "count": 1
@@ -343,7 +338,7 @@
   },
   "open-sse/translator/request/claude-to-gemini.ts": {
     "no-unused-vars": {
-      "count": 3
+      "count": 2
     }
   },
   "open-sse/translator/request/openai-to-claude.ts": {
@@ -449,11 +444,6 @@
   "src/app/(dashboard)/dashboard/providers/[id]/components/CompatibleModelsSection.tsx": {
     "no-unused-vars": {
       "count": 1
-    }
-  },
-  "src/app/(dashboard)/dashboard/providers/[id]/components/ConnectionRow.tsx": {
-    "no-unused-vars": {
-      "count": 2
     }
   },
   "src/app/(dashboard)/dashboard/providers/[id]/components/ConnectionsHeaderToolbar.tsx": {
@@ -655,7 +645,7 @@
   },
   "src/app/api/providers/[id]/models/vertexDiscovery.ts": {
     "no-restricted-imports": {
-      "count": 1
+      "count": 2
     }
   },
   "src/app/api/providers/[id]/test/codexAppServerHealth.ts": {
@@ -1085,14 +1075,19 @@
       "count": 1
     }
   },
-  "src/shared/components/analytics/charts.tsx": {
-    "react/purity": {
+  "src/shared/components/SearchableSelectField.tsx": {
+    "react/immutability": {
       "count": 2
     }
   },
-  "src/shared/components/analytics/rechartsUsageCharts.tsx": {
-    "no-unused-vars": {
+  "src/shared/components/analytics/ActivityCalendar.tsx": {
+    "react/purity": {
       "count": 1
+    }
+  },
+  "src/shared/components/analytics/charts.tsx": {
+    "react/purity": {
+      "count": 2
     }
   },
   "src/shared/components/compression/EngineConfigPage.tsx": {
@@ -1107,6 +1102,11 @@
   },
   "src/shared/contracts/quota.ts": {
     "eslint-js/no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/shared/hooks/useNewsFeed.ts": {
+    "react/purity": {
       "count": 1
     }
   },
@@ -1578,11 +1578,6 @@
   "tests/unit/api/sync-models-readiness.test.ts": {
     "no-unused-vars": {
       "count": 1
-    }
-  },
-  "tests/unit/api/v1/relay-completions-errors.test.ts": {
-    "no-unused-vars": {
-      "count": 3
     }
   },
   "tests/unit/apikey-connection-health-check.test.ts": {

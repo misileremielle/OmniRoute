@@ -423,7 +423,8 @@ export const CLI_TOOLS: Record<string, CliCatalogEntry> = {
     icon: "terminal",
     color: "#10B981",
     description: "Generic OpenAI-compatible CLI or SDK configuration generator",
-    docsUrl: "https://github.com/misileremielle/OmniRoute/blob/main/docs/guides/CLI-INTEGRATIONS.md",
+    docsUrl:
+      "https://github.com/misileremielle/OmniRoute/blob/main/docs/guides/CLI-INTEGRATIONS.md",
     configType: "custom-builder",
     category: "code",
     vendor: "Custom",
@@ -575,6 +576,11 @@ openclaude --provider openai
     acpSpawnable: false,
     baseUrlSupport: "full",
     defaultCommand: "jcode",
+    modelSelectionMode: "multiple",
+    guideSteps: [
+      { step: 1, title: "API Key", type: "apiKeySelector" },
+      { step: 2, title: "Select Model", type: "modelSelector" },
+    ],
   },
 
   /**

@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getCachedBodySizeSettings } from "../../lib/db/readCache";
 import { isDraining } from "../../lib/gracefulShutdown";
 import { checkBodySize, getBodySizeLimit } from "../../shared/middleware/bodySizeGuard";
+import { resolveIncomingCorrelationId } from "../../shared/utils/correlationPreserve";
 import {
   verifyDashboardSessionToken,
   mintDashboardSessionToken,
@@ -17,6 +18,7 @@ import { applyCorsHeaders } from "../cors/origins";
 import { validateBrowserMutationOrigin } from "../origin/publicOrigin";
 import { classifyRoute } from "./classify";
 import { validateDashboardCsrfToken } from "./csrf";
+import { isLoopbackRequest, isPrivateLanRequest } from "./peerContext";
 import {
   classifyStampedPeerLocality,
   resolveStampedPeer,
@@ -24,6 +26,8 @@ import {
 } from "./peerStamp";
 import { checkRequestIP } from "@omniroute/open-sse/services/ipFilter.ts";
 import { clientApiPolicy } from "./policies/clientApi";
+import { getPresentedApiKeyStatus } from "@/lib/db/apiKeys";
+import { extractApiKeyCandidates } from "@/sse/services/clientApiKeyResolver";
 import { managementPolicy } from "./policies/management";
 import { publicPolicy } from "./policies/public";
 import {
@@ -31,6 +35,7 @@ import {
   AUTHZ_HEADER_AUTH_KIND,
   AUTHZ_HEADER_AUTH_LABEL,
   AUTHZ_HEADER_AUTH_SCOPES,
+  AUTHZ_HEADER_DASHBOARD_LOCAL_ACCESS,
   AUTHZ_HEADER_PEER_LOCALITY,
   AUTHZ_HEADER_REQUEST_ID,
   AUTHZ_HEADER_ROUTE_CLASS,
@@ -42,6 +47,7 @@ import {
   CLIENT_IP_HEADER,
   AUTHZ_HEADER_TRUSTED_CLIENT_IP,
 } from "./headers";
+import { isLocalOnlyPath } from "./routeGuard";
 import type { AuthSubject, RouteClass, RouteClassification } from "./types";
 import type { AuthOutcome, RoutePolicy } from "./context";
 
@@ -167,7 +173,8 @@ async function refreshDashboardSessionIfNeeded(
     const refreshWindowSeconds = 7 * 24 * 60 * 60;
     if (exp - now >= refreshWindowSeconds) return;
 
-    const freshToken = await mintDashboardSessionToken(secret);
+    // Carry the passkey binding over: deleting the passkey must still end a refreshed session.
+    const freshToken = await mintDashboardSessionToken(secret, { passkeyId: payload.passkeyId });
 
     response.cookies.set(DASHBOARD_SESSION_COOKIE, freshToken, {
       httpOnly: true,
@@ -337,7 +344,12 @@ export async function runAuthzPipeline(
   requestHeaders.delete(CLIENT_IP_HEADER);
 
   requestHeaders.set(AUTHZ_HEADER_ROUTE_CLASS, classification.routeClass);
-  requestHeaders.set(AUTHZ_HEADER_REQUEST_ID, requestId);
+  // Client API handlers can use the supplied X-Request-Id as an idempotency key.
+  const clientRequestId =
+    classification.routeClass === "CLIENT_API"
+      ? resolveIncomingCorrelationId(requestHeaders.get(AUTHZ_HEADER_REQUEST_ID))
+      : null;
+  requestHeaders.set(AUTHZ_HEADER_REQUEST_ID, clientRequestId ?? requestId);
   // Stamp a trusted, non-secret locality verdict derived from the real stamped
   // peer IP AND the via-proxy marker. Route handlers (e.g. cliTokenAuth) read
   // this instead of re-deriving locality from the spoofable Host header. The
@@ -390,6 +402,22 @@ export async function runAuthzPipeline(
   }
 
   if (!options.enforce) {
+    // Server-owned credentials are refused even when client auth is advisory.
+    if (classification.routeClass === "CLIENT_API") {
+      const path = classification.normalizedPath;
+      const allowUrl = path !== "/a2a" && !path.startsWith("/a2a/");
+      for (const credential of extractApiKeyCandidates(request, { allowUrl })) {
+        if ((await getPresentedApiKeyStatus(credential)) !== "system") continue;
+        const response = rejectionResponse(
+          { allow: false, status: 401, code: "AUTH_002", message: "Invalid API key" },
+          classification,
+          requestId
+        );
+        applyCorsHeaders(response, request, corsRelaxOrigin);
+        return response;
+      }
+    }
+
     const response = NextResponse.next({ request: { headers: requestHeaders } });
     response.headers.set(AUTHZ_HEADER_REQUEST_ID, requestId);
     response.headers.set(AUTHZ_HEADER_ROUTE_CLASS, classification.routeClass);
@@ -432,7 +460,8 @@ export async function runAuthzPipeline(
   }
 
   const policy = POLICIES[classification.routeClass];
-  const outcome = await policy.evaluate({ request, classification, requestId });
+  const context = { request, classification, requestId };
+  const outcome = await policy.evaluate(context);
 
   if (!outcome.allow) {
     if (managementDashboardRoute) {
@@ -450,12 +479,15 @@ export async function runAuthzPipeline(
 
   if (
     classification.routeClass === "MANAGEMENT" &&
-    outcome.subject.kind === "dashboard_session" &&
+    // Upstream exempts anonymous MCP transport paths here; the fork has no MCP routes.
+    (outcome.subject.kind === "dashboard_session" || outcome.subject.kind === "anonymous") &&
     isUnsafeMutationMethod(method)
   ) {
     const originVerdict = validateBrowserMutationOrigin(request);
     const csrfOriginFallback =
-      originVerdict.reason === "invalid-origin" && validateDashboardCsrfToken(request);
+      outcome.subject.kind === "dashboard_session" &&
+      originVerdict.reason === "invalid-origin" &&
+      validateDashboardCsrfToken(request);
     if (!originVerdict.ok && !csrfOriginFallback) {
       const rejection = invalidOriginResponse(requestId);
       rejection.headers.set(AUTHZ_HEADER_ROUTE_CLASS, classification.routeClass);
@@ -464,6 +496,13 @@ export async function runAuthzPipeline(
     }
   }
 
+  // The dashboard prefix also contains LOCAL_ONLY embedded-service proxy handlers
+  // that never render the layout. Keep the layout verdict out of those requests.
+  if (isDashboardPath(guardedPathname) && !isLocalOnlyPath(guardedPathname, method)) {
+    // Match the LOCAL_ONLY policy while the original request's trusted stamps are available.
+    const isLocal = isLoopbackRequest(context) || isPrivateLanRequest(context);
+    requestHeaders.set(AUTHZ_HEADER_DASHBOARD_LOCAL_ACCESS, isLocal ? "local" : "remote");
+  }
   stampSubject(requestHeaders, outcome.subject);
 
   const response = NextResponse.next({ request: { headers: requestHeaders } });

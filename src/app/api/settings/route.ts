@@ -5,6 +5,8 @@ import {
   updateSettings,
   SettingsRevisionConflictError,
 } from "@/lib/db/settings";
+import { countRemotePasskeys } from "@/lib/db/passkeys";
+import { PASSKEY_ONLY_REQUIRES_REMOTE } from "@/lib/auth/passkeyMode";
 import { getRuntimePorts } from "@/lib/runtime/ports";
 import { updateSettingsSchema } from "@/shared/validation/settingsSchemas";
 import { oidcAdmissionClaimSchema } from "@/shared/utils/oidcAdmissionClaim";
@@ -43,6 +45,7 @@ import {
   mintDashboardSessionToken,
   verifyDashboardSessionToken,
 } from "@/shared/utils/dashboardSessionToken";
+import { resolveAntigravityCreditsMode } from "@omniroute/open-sse/services/antigravityCredits.ts";
 
 /**
  * Force this route to run dynamically per-request and never be cached/prerendered.
@@ -190,6 +193,7 @@ export async function GET(request: Request) {
     return NextResponse.json(
       {
         ...maskSecretSettings(safeSettings),
+        antigravityCreditsMode: resolveAntigravityCreditsMode(settings.antigravityCreditsMode),
         settingsRevision,
         hasPassword: hasManagementPasswordConfigured(settings),
         runtimePorts,
@@ -469,6 +473,16 @@ export async function PATCH(request: Request) {
       }
     }
 
+    // Passkey-only with nothing registered on a real domain would lock out a
+    // remote operator. Localhost passkeys do not satisfy this.
+    if (body.passkeyMode === "only" && countRemotePasskeys() === 0) {
+      emitSettingsFailureAudit(request, actor, "PASSKEY_REQUIRED", attemptedKeys);
+      return NextResponse.json(
+        { error: { code: "PASSKEY_REQUIRED", message: PASSKEY_ONLY_REQUIRES_REMOTE } },
+        { status: 409 }
+      );
+    }
+
     // #6540: reject a paid-only webSearchRouteModel target when hidePaidModels
     // is on. Business-rule check (needs an async DB read), so it runs after
     // Zod shape validation rather than as a Zod .refine(). Fails open on
@@ -644,6 +658,7 @@ export async function PATCH(request: Request) {
     const response = NextResponse.json(
       {
         ...maskSecretSettings(safeSettings),
+        antigravityCreditsMode: resolveAntigravityCreditsMode(settings.antigravityCreditsMode),
         settingsRevision,
         ...(ignoredKeys.length > 0 ? { ignoredKeys } : {}),
       },

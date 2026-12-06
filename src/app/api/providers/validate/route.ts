@@ -59,9 +59,11 @@ export async function POST(request) {
       provider,
       apiKey,
       validationModelId,
+      endpointMode,
       customUserAgent,
       baseUrl: bodyBaseUrl,
       region,
+      projectId,
       accessKeyId,
       sessionToken,
       cx,
@@ -76,6 +78,7 @@ export async function POST(request) {
     if (retirementResponse) return retirementResponse;
 
     let providerSpecificData: any = { validationModelId };
+    if (endpointMode) providerSpecificData.endpointMode = endpointMode;
     if (customUserAgent) {
       providerSpecificData.customUserAgent = customUserAgent;
     }
@@ -85,6 +88,7 @@ export async function POST(request) {
     if (region) {
       providerSpecificData.region = region;
     }
+    if (projectId) providerSpecificData.projectId = projectId;
     if (accessKeyId) {
       providerSpecificData.accessKeyId = accessKeyId;
     }

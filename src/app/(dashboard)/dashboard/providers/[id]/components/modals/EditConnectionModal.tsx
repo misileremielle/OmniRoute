@@ -1,12 +1,22 @@
 "use client";
 
+import Card from "@/shared/components/Card";
 import Icon from "@/shared/components/Icon";
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import ConnectionTestModelField from "@/shared/components/ConnectionTestModelField";
 import { useConnectionTestModelDraft } from "@/shared/components/useConnectionTestModelDraft";
-import { Button, Badge, Input, Modal, Toggle, Select } from "@/shared/components";
+import {
+  Button,
+  Badge,
+  Input,
+  Modal,
+  NumberInput,
+  Toggle,
+  Select,
+  Notice,
+} from "@/shared/components";
 import {
   isOpenAICompatibleProvider,
   isAnthropicCompatibleProvider,
@@ -18,9 +28,12 @@ import {
   normalizeAntigravityClientProfileSetting,
 } from "@/shared/constants/antigravityClientProfile";
 import { parseExtraApiKeys } from "@/shared/utils/parseApiKeys";
+import { getAzureDeployments, isAzureOpenAIProvider } from "@/domain/azureDeployments";
 import { formatApiKeyLast4, looksLikeMaskedApiKey } from "@/shared/utils/apiKeyMask";
 import { freeOnlyImportHintKey, providerSupportsFreeOnlyImport } from "@/shared/utils/freeModels";
 import { useNotificationStore } from "@/store/notificationStore";
+import { resolveByteplusEndpointMode } from "@omniroute/open-sse/config/byteplus.ts";
+import { ByteplusEndpointModeField } from "./ByteplusEndpointModeField";
 import { type CodexServiceTier } from "@/lib/providers/requestDefaults";
 import type { ConnectionRateLimitOverrides } from "@/lib/db/providers/columns";
 import ModelConcurrencyField from "./ModelConcurrencyField";
@@ -80,6 +93,7 @@ import PeakHourProtectionEditor, {
   normalizePeakHourProtectionForSave,
 } from "../PeakHourProtectionEditor";
 import type { PeakHourProtectionConfig } from "@/lib/providers/peakHourProtection";
+import { numberToText, textToNumber } from "../../../numberFieldText";
 export interface EditConnectionModalConnection {
   id?: string;
   name?: string;
@@ -127,6 +141,7 @@ export default function EditConnectionModal({
     name: "",
     priority: 1,
     maxConcurrent: "",
+    newSessionMaxConcurrent: "",
     rpm: "",
     rpd: "",
     tpm: "",
@@ -141,14 +156,17 @@ export default function EditConnectionModal({
     targetFormat: "",
     cx: "",
     region: "",
+    vertexProjectId: "",
     awsAccessKeyId: "",
     awsSessionToken: "",
     apiRegion: "international",
+    endpointMode: resolveByteplusEndpointMode(undefined),
     validationModelId: "",
     defaultModel: "",
     tag: "",
     routingTags: "",
     excludedModels: "",
+    azureDeploymentNames: "",
     customUserAgent: "",
     huggingfaceBillTo: "",
     accountId: "",
@@ -184,6 +202,7 @@ export default function EditConnectionModal({
   const [testResult, setTestResult] = useState(null);
   const [validating, setValidating] = useState(false);
   const [validationResult, setValidationResult] = useState(null);
+  const [validationWarning, setValidationWarning] = useState<string | null>(null);
   const [validatedProviderSpecificData, setValidatedProviderSpecificData] = useState<
     Record<string, unknown> | undefined
   >();
@@ -252,8 +271,11 @@ export default function EditConnectionModal({
     : connection?.apiKey;
   const apiCredentialPlaceholder =
     vertexCopy?.placeholder ?? (maskedSavedKey || t("enterNewApiKey"));
+  // A saved Vertex credential is kept when the field is left blank, so the hint says so.
+  const vertexCredentialHint =
+    vertexCopy && (maskedSavedKey ? t("leaveBlankKeepCurrentApiKey") : vertexCopy.hint);
   const apiCredentialHint =
-    vertexCopy?.hint ??
+    vertexCredentialHint ??
     (isLocalSelfHostedProvider
       ? t("localProviderApiKeyOptionalHint", {
           provider: localProviderMetadata?.name || provider || "",
@@ -340,6 +362,10 @@ export default function EditConnectionModal({
             ? String(connection.rateLimitOverrides.maxConcurrent)
             : "",
         modelConcurrency: modelConcurrencyFormValue(connection.rateLimitOverrides),
+        newSessionMaxConcurrent:
+          connection.rateLimitOverrides?.newSessionMaxConcurrent != null
+            ? String(connection.rateLimitOverrides.newSessionMaxConcurrent)
+            : "",
         apiKey: "",
         // Unset per-connection override means "follow the global default" —
         // surface that as an empty field (0 renders as an explicit opt-out).
@@ -350,13 +376,19 @@ export default function EditConnectionModal({
         region:
           existingRegion ||
           (effectiveProvider === "aws-polly" ? "us-east-1" : showsRegion ? defaultRegion : ""),
+        vertexProjectId:
+          stringField(connection.projectId) ||
+          stringField(connection.providerSpecificData?.projectId) ||
+          stringField(connection.providerSpecificData?.project),
         awsAccessKeyId: existingAwsAccessKeyId,
         awsSessionToken: "",
         apiRegion: (connection.providerSpecificData?.apiRegion as string) || "international",
+        endpointMode: resolveByteplusEndpointMode(connection.providerSpecificData?.endpointMode),
         validationModelId: (connection.providerSpecificData?.validationModelId as string) || "",
         defaultModel: (connection.defaultModel as string) || "",
         tag: (connection.providerSpecificData?.tag as string) || "",
         routingTags: formatRoutingTagsInput(connection.providerSpecificData?.tags),
+        azureDeploymentNames: getAzureDeployments(connection.providerSpecificData).join(", "),
         excludedModels: formatExcludedModelsInput(
           connection.providerSpecificData?.excludedModels ??
             connection.providerSpecificData?.excluded_models
@@ -423,6 +455,7 @@ export default function EditConnectionModal({
       setShowAdvanced(!!existingCustomUserAgent || !!existingHuggingfaceBillTo);
       setTestResult(null);
       setValidationResult(null);
+      setValidationWarning(null);
       setValidatedProviderSpecificData(undefined);
       setSaveError(null);
     }
@@ -446,6 +479,7 @@ export default function EditConnectionModal({
         valid: !!data.valid,
         diagnosis: data.diagnosis || null,
         message: validationErrorMessage(data.error),
+        warning: provider === "byteplus" ? validationErrorMessage(data.warning) : null,
       });
     } catch {
       setTestResult({
@@ -468,16 +502,30 @@ export default function EditConnectionModal({
         defaultRegion,
       })
     );
+  const needsNewCredentialForCheck =
+    (!isCompatible && !apiKeyOptional) || (isVertex && Boolean(connection?.apiKey));
+  // Provider-specific feedback from /api/providers/validate: BytePlus reports a plan warning
+  // even on success, Vertex surfaces the failure reason next to the Save button.
+  const applyValidationFeedback = (data: {
+    valid?: boolean;
+    warning?: unknown;
+    error?: unknown;
+  }) => {
+    if (provider === "byteplus") setValidationWarning(validationErrorMessage(data.warning));
+    if (isVertex && !data.valid) setSaveError(validationErrorMessage(data.error));
+  };
   const handleValidate = async () => {
     if (
       !provider ||
-      (!isCompatible && !apiKeyOptional && !formData.apiKey) ||
+      (needsNewCredentialForCheck && !formData.apiKey) ||
       (isAwsPolly && !formData.awsAccessKeyId.trim())
     ) {
       return;
     }
+    if (isVertex) setSaveError(null);
     setValidating(true);
     setValidationResult(null);
+    setValidationWarning(null);
     try {
       const res = await fetch("/api/providers/validate", {
         method: "POST",
@@ -486,6 +534,7 @@ export default function EditConnectionModal({
       });
       const data = await res.json();
       setValidationResult(data.valid ? "success" : "failed");
+      applyValidationFeedback(data);
       if (
         data.valid &&
         data.providerSpecificData &&
@@ -518,7 +567,7 @@ export default function EditConnectionModal({
       let parsedMaxConcurrent: number | null = null;
       if (trimmedMaxConcurrent) {
         const numericMaxConcurrent = Number(trimmedMaxConcurrent);
-        if (!Number.isInteger(numericMaxConcurrent) || numericMaxConcurrent < 0) {
+        if (!Number.isInteger(numericMaxConcurrent) || numericMaxConcurrent < -1) {
           setSaveError(t("maxConcurrentWholeNumberError"));
           return;
         }
@@ -536,6 +585,8 @@ export default function EditConnectionModal({
       const rateLimit = buildRateLimitOverridesFromForm(formData, connection?.rateLimitOverrides);
       const invalid = rateLimit.invalidModelConcurrency;
       if (invalid) return setSaveError(t("rateLimitOverridesModelConcurrencyInvalid", invalid));
+      const invalidFresh = rateLimit.invalidNewSessionMaxConcurrent;
+      if (invalidFresh) return setSaveError(t("newSessionMaxConcurrentInvalid", invalidFresh));
       updates.rateLimitOverrides = rateLimit.overrides;
       if (isAntigravityFamily) {
         updates.projectId = trimmedCloudCodeProjectId || null;
@@ -546,6 +597,7 @@ export default function EditConnectionModal({
       }
       let validatedBaseUrl = null;
       let validationPsd = validatedProviderSpecificData;
+      let warning = validationWarning;
       if (usesBaseUrl) {
         // #6147 — an opt-in override left blank clears it (no default to fall
         // back to). Configurable providers keep their existing default-fallback.
@@ -573,6 +625,7 @@ export default function EditConnectionModal({
             });
             const data = await res.json();
             isValid = !!data.valid;
+            warning = provider === "byteplus" ? validationErrorMessage(data.warning) : null;
             setValidationResult(isValid ? "success" : "failed");
             if (
               isValid &&
@@ -614,6 +667,12 @@ export default function EditConnectionModal({
               }
             : {}),
         };
+        if (isVertex) {
+          const projectId = formData.vertexProjectId.trim() || null;
+          updates.projectId = projectId;
+          updates.providerSpecificData.projectId = projectId;
+          updates.providerSpecificData.project = null;
+        }
         assignEditApiKeyProviderSpecificData({
           provider,
           formData,
@@ -678,6 +737,7 @@ export default function EditConnectionModal({
         };
       }
       if (updates.providerSpecificData) {
+        delete updates.providerSpecificData.disabledKinds;
         updates.providerSpecificData.disableCooling = formData.disableCooling ? true : undefined;
         if (isPlainAnthropicCompatible) {
           updates.providerSpecificData.requireUserLastMessage = formData.requireUserLastMessage
@@ -730,6 +790,7 @@ export default function EditConnectionModal({
         setSaveError(typeof error === "string" ? error : t("failedSaveConnection"));
         return;
       }
+      if (warning) notify.warning(warning);
       // Re-sync so the available model list reflects the new free-only choice.
       if (freeOnlyChanged && onResyncModels && connection.id) {
         await onResyncModels(connection.id);
@@ -863,7 +924,7 @@ export default function EditConnectionModal({
           />
         )}
         {(isCcCompatible || openRouterPreset.input) && (
-          <div className="flex flex-col gap-4 rounded-lg border border-border bg-bg-subtle p-4">
+          <Card.Section className="flex flex-col gap-4">
             {isCcCompatible && (
               <CcCompatibleRequestDefaultsFields
                 values={formData}
@@ -871,9 +932,9 @@ export default function EditConnectionModal({
               />
             )}
             {openRouterPreset.input}
-          </div>
+          </Card.Section>
         )}
-        <div className="flex flex-col gap-4 rounded-lg border border-border bg-bg-subtle p-4">
+        <Card.Section className="flex flex-col gap-4">
           {showFreeModelsToggle && (
             <Toggle
               checked={formData.importFreeModelsOnly}
@@ -903,7 +964,7 @@ export default function EditConnectionModal({
               {formatPeakHourSummary(formData.peakHourProtection)}
             </p>
           )}
-        </div>
+        </Card.Section>
         <QuotaScrapingFields
           provider={provider}
           values={formData}
@@ -912,7 +973,7 @@ export default function EditConnectionModal({
           editMode
         />
         {isAntigravityFamily && (
-          <div className="flex flex-col gap-4 rounded-lg border border-border bg-bg-subtle p-4">
+          <Card.Section className="flex flex-col gap-4">
             <Select
               label={t("antigravityClientProfileLabel")}
               value={formData.antigravityClientProfile}
@@ -923,7 +984,11 @@ export default function EditConnectionModal({
               onChange={(e) =>
                 setFormData({ ...formData, antigravityClientProfile: e.target.value })
               }
-              hint={t("antigravityClientProfileHint")}
+              hint={t(
+                formData.antigravityClientProfile === "ide"
+                  ? "antigravityIdeModelAvailabilityHint"
+                  : "antigravityClientProfileHint"
+              )}
             />
             <Input
               label={t("antigravityProjectIdLabel")}
@@ -933,60 +998,61 @@ export default function EditConnectionModal({
               hint={t("antigravityProjectIdHint")}
               inputClassName="text-xs"
             />
-          </div>
+          </Card.Section>
         )}
         {isOAuth && <ConnectionEmailCard email={connection.email} label={t("email")} />}
-        <Input
+        <NumberInput
           label={t("healthCheckMinutes")}
-          type="number"
           min={0}
           max={1440}
-          value={formData.healthCheckInterval}
-          onChange={(e) => {
-            const parsed = Number.parseInt(e.target.value, 10);
-            const next = Number.isNaN(parsed) ? 0 : Math.min(1440, Math.max(0, parsed));
-            setFormData({ ...formData, healthCheckInterval: next });
-          }}
+          value={textToNumber(formData.healthCheckInterval)}
+          onValueChange={(value) =>
+            setFormData({
+              ...formData,
+              healthCheckInterval: Math.min(1440, Math.max(0, value ?? 0)),
+            })
+          }
           hint={t("healthCheckHint")}
         />
-        <Input
+        <NumberInput
           label={t("priorityLabel")}
-          type="number"
+          min={1}
           value={formData.priority}
-          onChange={(e) =>
-            setFormData({ ...formData, priority: Number.parseInt(e.target.value) || 1 })
-          }
+          onValueChange={(value) => setFormData({ ...formData, priority: value || 1 })}
         />
         <div className="flex flex-col gap-2 rounded-lg border border-primary/30 bg-primary/5 p-4">
           <div className="flex items-center gap-1.5 text-sm font-semibold text-primary">
             <Icon name="dynamic_feed" size={18} />
             {t("accountConcurrencyCapLabel")}
           </div>
-          <Input
-            type="number"
-            min={0}
+          <NumberInput
+            min={-1}
             step={1}
             aria-label={t("accountConcurrencyCapLabel")}
-            value={formData.maxConcurrent}
-            onChange={(e) => {
-              const nextValue = e.target.value;
-              setFormData({ ...formData, maxConcurrent: nextValue });
-              if (saveError && nextValue.trim()) {
-                const numericValue = Number(nextValue);
-                if (Number.isInteger(numericValue) && numericValue >= 0) {
-                  setSaveError(null);
-                }
-              }
+            value={textToNumber(formData.maxConcurrent)}
+            onValueChange={(value) => {
+              setFormData({ ...formData, maxConcurrent: numberToText(value) });
+              // The field only lets a whole number of -1 or more through.
+              if (saveError && value !== null) setSaveError(null);
             }}
             placeholder="0"
-            hint={t("accountConcurrencyCapHint")}
+            hint={t("adaptiveConnectionConcurrencyHint")}
+          />
+          <NumberInput
+            label={t("newSessionMaxConcurrentLabel")}
+            aria-label={t("newSessionMaxConcurrentLabel")}
+            min={0}
+            max={10000}
+            step={1}
+            value={textToNumber(formData.newSessionMaxConcurrent)}
+            onValueChange={(value) =>
+              setFormData({ ...formData, newSessionMaxConcurrent: numberToText(value) })
+            }
+            placeholder="0"
           />
         </div>
-        {saveError && (
-          <div className="text-sm text-error bg-error/10 border border-error/20 rounded-lg px-3 py-2">
-            {saveError}
-          </div>
-        )}
+        {saveError && <Notice variant="critical">{saveError}</Notice>}
+        {validationWarning && <Notice variant="warning">{validationWarning}</Notice>}
         {!isOAuth && (
           <>
             <div className="flex gap-2">
@@ -1006,7 +1072,7 @@ export default function EditConnectionModal({
                 <Button
                   onClick={handleValidate}
                   disabled={
-                    (!isCompatible && !apiKeyOptional && !formData.apiKey) ||
+                    (needsNewCredentialForCheck && !formData.apiKey) ||
                     (isAwsPolly && !formData.awsAccessKeyId.trim()) ||
                     (isGooglePse && !formData.cx.trim()) ||
                     validating ||
@@ -1143,67 +1209,72 @@ export default function EditConnectionModal({
                     {t("rateLimitOverridesSection")}
                   </p>
                   <div className="grid grid-cols-2 gap-3">
-                    <Input
+                    <NumberInput
                       label={t("rateLimitOverridesRpmLabel")}
-                      type="number"
                       min={0}
-                      value={formData.rpm}
-                      onChange={(e) => setFormData({ ...formData, rpm: e.target.value })}
+                      value={textToNumber(formData.rpm)}
+                      onValueChange={(value) =>
+                        setFormData({ ...formData, rpm: numberToText(value) })
+                      }
                       placeholder={t("inherit")}
                       hint={t("rateLimitOverridesRpmHint")}
                     />
-                    <Input
+                    <NumberInput
                       label={t("rateLimitOverridesRpdLabel")}
-                      type="number"
                       min={0}
-                      value={formData.rpd}
-                      onChange={(e) => setFormData({ ...formData, rpd: e.target.value })}
+                      value={textToNumber(formData.rpd)}
+                      onValueChange={(value) =>
+                        setFormData({ ...formData, rpd: numberToText(value) })
+                      }
                       placeholder={t("inherit")}
                       hint={t("rateLimitOverridesRpdHint")}
                     />
-                    <Input
+                    <NumberInput
                       label={t("rateLimitOverridesTpmLabel")}
-                      type="number"
                       min={0}
-                      value={formData.tpm}
-                      onChange={(e) => setFormData({ ...formData, tpm: e.target.value })}
+                      value={textToNumber(formData.tpm)}
+                      onValueChange={(value) =>
+                        setFormData({ ...formData, tpm: numberToText(value) })
+                      }
                       placeholder={t("inherit")}
                       hint={t("rateLimitOverridesTpmHint")}
                     />
-                    <Input
+                    <NumberInput
                       label={t("rateLimitOverridesTpdLabel")}
-                      type="number"
                       min={0}
-                      value={formData.tpd}
-                      onChange={(e) => setFormData({ ...formData, tpd: e.target.value })}
+                      value={textToNumber(formData.tpd)}
+                      onValueChange={(value) =>
+                        setFormData({ ...formData, tpd: numberToText(value) })
+                      }
                       placeholder={t("inherit")}
                       hint={t("rateLimitOverridesTpdHint")}
                     />
-                    <Input
+                    <NumberInput
                       label={t("rateLimitOverridesMinTimeLabel")}
-                      type="number"
                       min={0}
-                      value={formData.minTime}
-                      onChange={(e) => setFormData({ ...formData, minTime: e.target.value })}
+                      value={textToNumber(formData.minTime)}
+                      onValueChange={(value) =>
+                        setFormData({ ...formData, minTime: numberToText(value) })
+                      }
                       placeholder={t("inherit")}
                       hint={t("rateLimitOverridesMinTimeHint")}
                     />
-                    <Input
+                    <NumberInput
                       label={t("rateLimitOverridesMaxWaitMsLabel")}
-                      type="number"
                       min={0}
-                      value={formData.maxWaitMs}
-                      onChange={(e) => setFormData({ ...formData, maxWaitMs: e.target.value })}
+                      value={textToNumber(formData.maxWaitMs)}
+                      onValueChange={(value) =>
+                        setFormData({ ...formData, maxWaitMs: numberToText(value) })
+                      }
                       placeholder={t("inherit")}
                       hint={t("rateLimitOverridesMaxWaitMsHint")}
                     />
-                    <Input
+                    <NumberInput
                       label={t("rateLimitOverridesMaxConcurrentLabel")}
-                      type="number"
                       min={0}
-                      value={formData.rateLimitMaxConcurrent}
-                      onChange={(e) =>
-                        setFormData({ ...formData, rateLimitMaxConcurrent: e.target.value })
+                      value={textToNumber(formData.rateLimitMaxConcurrent)}
+                      onValueChange={(value) =>
+                        setFormData({ ...formData, rateLimitMaxConcurrent: numberToText(value) })
                       }
                       placeholder={t("inherit")}
                       hint={t("rateLimitOverridesMaxConcurrentHint")}
@@ -1230,6 +1301,17 @@ export default function EditConnectionModal({
                 }
                 hint={t("compatibleDefaultModelHint")}
                 data-testid="compat-default-model-input"
+              />
+            )}
+            {provider === "byteplus" && (
+              <ByteplusEndpointModeField
+                value={formData.endpointMode}
+                onChange={(endpointMode) => {
+                  setFormData({ ...formData, endpointMode });
+                  setTestResult(null);
+                  setValidationResult(null);
+                  setValidationWarning(null);
+                }}
               />
             )}
             <Input
@@ -1270,6 +1352,14 @@ export default function EditConnectionModal({
             }
           />
         )}
+        {isAzureOpenAIProvider(provider) && (
+          <Input
+            label={t("azureDeploymentPoolLabel")}
+            hint={t("azureDeploymentPoolHint")}
+            value={formData.azureDeploymentNames}
+            onChange={(e) => setFormData({ ...formData, azureDeploymentNames: e.target.value })}
+          />
+        )}
         {showProtocolSelector && (
           <Select
             label={providerText(t, "apiProtocolLabel", "API protocol")}
@@ -1286,6 +1376,18 @@ export default function EditConnectionModal({
               t,
               "apiProtocolHint",
               "Some providers publish the same models over more than one protocol. Leave the default unless you need the alternative."
+            )}
+          />
+        )}
+        {isVertex && (
+          <Input
+            label={providerText(t, "vertexProjectIdLabel", "Google Cloud project ID")}
+            value={formData.vertexProjectId}
+            onChange={(e) => setFormData({ ...formData, vertexProjectId: e.target.value })}
+            hint={providerText(
+              t,
+              "vertexProjectIdHint",
+              "For ADC, leave blank to use the server's configured project or the project provided by Google Cloud."
             )}
           />
         )}
@@ -1354,7 +1456,7 @@ export default function EditConnectionModal({
                     </span>
                     {health && (
                       <span
-                        className="text-[10px] text-text-muted whitespace-nowrap"
+                        className="text-3xs text-text-muted whitespace-nowrap"
                         title={statusLabel}
                       >
                         {health.failures}x
@@ -1425,7 +1527,7 @@ export default function EditConnectionModal({
                       <div className="flex items-center gap-1">
                         {health && (
                           <span
-                            className="text-[10px] text-text-muted whitespace-nowrap"
+                            className="text-3xs text-text-muted whitespace-nowrap"
                             title={statusLabel}
                           >
                             {health.failures}x
@@ -1509,6 +1611,7 @@ export default function EditConnectionModal({
             )}
           </div>
         )}
+        {testResult?.warning && <Notice variant="warning">{testResult.warning}</Notice>}
 
         <div className="flex gap-2">
           <Button

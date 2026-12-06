@@ -6,6 +6,8 @@ import {
   getProviderPluginManifestEntryFromRegistry,
 } from "../../open-sse/config/providerPluginManifest.ts";
 import type { RegistryEntry } from "../../open-sse/config/providers/shared.ts";
+import { pollinationsProvider } from "../../open-sse/config/providers/registry/pollinations/index.ts";
+import { REGISTRY } from "../../open-sse/config/providerRegistry.ts";
 import { USAGE_FETCHER_PROVIDERS } from "../../open-sse/services/usage/fetcherProviders.ts";
 import { USAGE_SUPPORTED_PROVIDERS } from "../../open-sse/services/usage/supportedProviders.ts";
 import { hasFreeTierProvider } from "../../open-sse/config/freeTierProviders.ts";
@@ -358,44 +360,49 @@ test("manifest omits free-tier for a provider with no free models", () => {
   assert.equal(entry.capabilities.includes("free-tier"), false);
 });
 
-test("manifest emits free-tier for pollinations despite discontinued rows", () => {
+test("manifest omits free-tier for pollinations after its free offers ended", () => {
   const entry = getProviderPluginManifestEntryFromRegistry(
     {
       ...registryFixture,
-      pollinations: {
-        id: "pollinations",
-        format: "openai",
-        executor: "default",
-        baseUrl: "https://text.pollinations.ai/v1",
-        authType: "optional",
-        authHeader: "bearer",
-        models: [{ id: "openai", name: "OpenAI (free)" }],
-      },
+      pollinations: pollinationsProvider,
     },
     "pollinations"
   );
   assert.ok(entry);
-  assert.ok(entry.capabilities.includes("free-tier"));
+  assert.equal(entry.capabilities.includes("free-tier"), false);
+});
+
+test("W05b advertises the sourced Spark Lite, NLP Cloud and NVIDIA prototyping offers", () => {
+  for (const [id, freeTier] of [
+    ["iflytek", true],
+    ["sparkdesk", true],
+    ["nlpcloud", true],
+    ["liquid", false],
+    ["nvidia", true],
+  ] as const) {
+    const entry = getProviderPluginManifestEntryFromRegistry(REGISTRY, id);
+    assert.ok(entry, id);
+    assert.equal(entry.capabilities.includes("free-tier"), freeTier, id);
+  }
 });
 
 test("free-tier capability keeps capabilities sorted", () => {
   const entry = getProviderPluginManifestEntryFromRegistry(
     {
       ...registryFixture,
-      "api-airforce": {
-        id: "api-airforce",
-        alias: "af",
+      groq: {
+        id: "groq",
         format: "openai",
         executor: "default",
-        baseUrl: "https://api.airforce/v1/chat/completions",
+        baseUrl: "https://api.groq.com/openai/v1/chat/completions",
         authType: "apikey",
         authHeader: "bearer",
-        defaultContextLength: 128000,
-        models: [{ id: "x-ai/grok-3", name: "Grok-3 (Free)" }],
+        models: [{ id: "openai/gpt-oss-120b", name: "GPT-OSS 120B" }],
       },
     },
-    "api-airforce"
+    "groq"
   );
   assert.ok(entry);
+  assert.ok(entry.capabilities.includes("free-tier"));
   assert.deepEqual(entry.capabilities, [...entry.capabilities].sort());
 });

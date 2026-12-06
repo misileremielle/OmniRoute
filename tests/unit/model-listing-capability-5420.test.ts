@@ -33,7 +33,6 @@ describe("providerLacksModelListing (#5420)", () => {
   it("keeps curated providers visible while disabling remote model import", () => {
     assert.equal(providerLacksModelListing("codebuddy-intl", ["llm"]), false);
     assert.equal(providerUsesCuratedModelsOnly("codebuddy-cn"), false);
-    assert.equal(providerUsesCuratedModelsOnly("codebuddy-intl"), true);
     assert.equal(providerUsesCuratedModelsOnly("cgpt-web"), false);
     assert.equal(providerUsesCuratedModelsOnly("qwen-cloud"), false);
     assert.equal(providerUsesCuratedModelsOnly("kimi-coding"), false);

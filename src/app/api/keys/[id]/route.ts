@@ -96,6 +96,7 @@ export async function PATCH(request, { params }) {
       allowedEndpoints,
       streamDefaultMode,
       compressionEnabled,
+      compressionEngines,
       allowAutoCombos,
       allowCcDiscoveryAliases,
       catalogScope,
@@ -115,7 +116,8 @@ export async function PATCH(request, { params }) {
     const scopeAuthError = await requireCredentialForManagementScopedKey(request, scopes);
     if (scopeAuthError) return scopeAuthError;
 
-    const payload: Parameters<typeof updateApiKeyPermissions>[1] = {};
+    const compressionPolicy = compressionEngines === undefined ? {} : { compressionEngines };
+    const payload: Parameters<typeof updateApiKeyPermissions>[1] = { ...compressionPolicy };
     if (name !== undefined) payload.name = name;
     if (modelAccessMode !== undefined) payload.modelAccessMode = modelAccessMode;
     if (allowedModels !== undefined) payload.allowedModels = allowedModels;
@@ -195,6 +197,7 @@ export async function PATCH(request, { params }) {
       ...(allowedEndpoints !== undefined && { allowedEndpoints }),
       ...(streamDefaultMode !== undefined && { streamDefaultMode }),
       ...(compressionEnabled !== undefined && { compressionEnabled }),
+      ...compressionPolicy,
       ...(allowCcDiscoveryAliases !== undefined && { allowCcDiscoveryAliases }),
       ...(cacheDefaultMode !== undefined && { cacheDefaultMode }),
       ...(codexServiceMode !== undefined && { codexServiceMode }),
@@ -222,7 +225,7 @@ export async function PATCH(request, { params }) {
       const err = error as Error & { code?: string };
       return NextResponse.json(
         buildErrorBody(400, err.message, null, {
-          type: "lease_error",
+          type: err.code === "SYSTEM_KEY_POLICY_INVALID" ? "invalid_request_error" : "lease_error",
           code: err.code || "LEASE_KEY_POLICY_INVALID",
         }),
         { status: 400 }

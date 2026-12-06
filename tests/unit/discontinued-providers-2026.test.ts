@@ -28,6 +28,8 @@ describe("2026 discontinued free tiers — providers.ts hasFree reconciliation",
         `${id} should have hasFree:false (discontinued in 2026)`
       );
     }
+    // https://twigpine.com/opengateway/docs (2026-11-27): MiMo 2.6 Pro has a zero-balance allowance.
+    assert.equal(APIKEY_PROVIDERS.gitlawb?.hasFree, true);
   });
 
   it("phind is fully removed (service shut down 2026-01) from both catalogs", async () => {
@@ -37,9 +39,8 @@ describe("2026 discontinued free tiers — providers.ts hasFree reconciliation",
 
   it("intentionally-kept providers still advertise free (genuinely free / ToS-flagged, not flipped)", async () => {
     const { APIKEY_PROVIDERS } = await import("../../src/shared/constants/providers.ts");
-    // iflytek/sparkdesk stay hasFree:true but carry a ToS-caution freeNote (Spark Lite is free, the ToS
-    // restricts proxy/relay use). gitlawb/gitlawb-gmi/aimlapi/yi were re-verified dead 2026-06-18 and are
-    // asserted false above — keeping them out of this list guards against a silent re-flip-to-true.
+    // https://static.xfyun.cn/doc/policy/SparkInterfacePolicy.html (2026-12-04), §2.4(3),
+    // prohibits automated extraction of data or outputs from the service.
     const apikey = APIKEY_PROVIDERS as Record<string, { hasFree?: boolean; freeNote?: string }>;
     assert.strictEqual(apikey["iflytek"]?.hasFree, true, "iflytek kept free with ToS-caution note");
     assert.match(
@@ -47,5 +48,6 @@ describe("2026 discontinued free tiers — providers.ts hasFree reconciliation",
       /caution/i,
       "iflytek freeNote should carry a caution"
     );
+    assert.match(apikey["iflytek"]?.freeNote ?? "", /prohibit.*automated extraction/i);
   });
 });

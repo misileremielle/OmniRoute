@@ -16,7 +16,15 @@
  * @module sse/services/clientApiKeyResolver
  */
 
-import { extractApiKey, isValidApiKey } from "./auth.ts";
+import {
+  requiredApiKeyUnavailable,
+  resolveRequiredApiKey,
+} from "@/shared/utils/requiredApiKeyContext";
+
+import { getPresentedApiKeyStatus } from "@/lib/db/apiKeys";
+import { isSystemApiKeySecret } from "@/lib/db/apiKeys/systemKey";
+import { errorResponse } from "@omniroute/open-sse/utils/error.ts";
+import { extractApiKey } from "./auth.ts";
 import { extractGoogApiKeyHeader } from "./googApiKeyAuth.ts";
 import { readHeaderValue, type AuthRequestHeaders } from "./headerReader.ts";
 
@@ -24,7 +32,11 @@ type ClientAuthRequestLike = {
   headers?: AuthRequestHeaders | null;
 };
 
-export type ResolvedClientApiKey = { apiKey: string | null; valid: boolean };
+export type ResolvedClientApiKey = {
+  apiKey: string | null;
+  valid: boolean;
+  rejection?: Response;
+};
 
 /**
  * Every client credential the request presents, in precedence order and
@@ -59,10 +71,10 @@ export function extractApiKeyCandidates(request: ClientAuthRequestLike): string[
 }
 
 /**
- * Resolve the client's API key across every presented credential.
+ * Resolve the required API key or, without a binding, the presented credentials.
  *
  * Returns `{ apiKey, valid: true }` with the FIRST candidate (precedence order of
- * `extractApiKeyCandidates()`) that passes `isValidApiKey()` — use it for key
+ * `extractApiKeyCandidates()`) that passes credential validation — use it for key
  * identity, policy and usage attribution. When nothing validates, returns
  * `{ apiKey: extractApiKey(request), valid: false }`, so the invalid path
  * keeps the legacy Bearer-first identity byte-for-byte and an unvalidated,
@@ -71,8 +83,25 @@ export function extractApiKeyCandidates(request: ClientAuthRequestLike): string[
 export async function resolveClientApiKey(
   request: ClientAuthRequestLike
 ): Promise<ResolvedClientApiKey> {
-  for (const candidate of extractApiKeyCandidates(request)) {
-    if (await isValidApiKey(candidate)) return { apiKey: candidate, valid: true };
+  const requiredKey = resolveRequiredApiKey();
+  if (requiredKey) {
+    const resolved = await requiredKey;
+    return resolved
+      ? { apiKey: resolved.apiKey, valid: true }
+      : { apiKey: null, valid: false, rejection: requiredApiKeyUnavailable() };
+  }
+
+  const candidates = extractApiKeyCandidates(request);
+  const invalidSystemKey = () => ({
+    apiKey: null,
+    valid: false,
+    rejection: errorResponse(401, "Invalid API key"),
+  });
+  if (candidates.some(isSystemApiKeySecret)) return invalidSystemKey();
+  for (const candidate of candidates) {
+    const status = await getPresentedApiKeyStatus(candidate);
+    if (status === "system") return invalidSystemKey();
+    if (status === "valid") return { apiKey: candidate, valid: true };
   }
   return { apiKey: extractApiKey(request), valid: false };
 }

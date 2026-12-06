@@ -42,9 +42,16 @@ they are dropped again.
 - **Packaging**: pnpm instead of npm (`pnpm run`, `pnpm exec`, `pnpm-lock.yaml`,
   `pnpm-workspace.yaml` overrides mirrored in `package.json`); container image
   `ghcr.io/misileremielle/omniroute` instead of `docker.io/cheaperinference/omniroute`.
-- **System One-compatible custom nodes** with whole-body passthrough and multipart assets
-  (`open-sse/handlers/systemOne.ts`, `src/app/api/v1/_shared/systemOneRoute.ts`,
-  `provider-nodes` routes and modals).
+- **System One custom nodes**: upstream's version (#21766: `SystemOneNodeModal`, admin-only
+  writes, chat dispatch guard) plus three fork extras: a new node starts on OpenRouter's System
+  One root (`SYSTEM_ONE_NODE_DEFAULT_BASE_URL`), models sent to an OpenRouter node are mapped to
+  OpenRouter's ids (`jev-latest` → `~typesafe/jev-latest`, `normalizeSystemOneModelForBase`),
+  and the bare node prefix asks for the server's default model
+  (`src/app/api/v1/_shared/systemOneRoute.ts`).
+- **Passkey card in Settings > Security**: upstream mounts `PasskeysCard` on its Profile page,
+  which the fork removed with gamification.
+- **Row-sum free-token figure retired**: `ROW_SUM_TOTAL_PUBLIC = false` and an empty
+  `ROW_SUM_REQUIRED_FILES` in `scripts/check/check-docs-counts-sync.mjs` (owner's exit rule).
 - **OpenAI empty turn before `[DONE]`**: bytes after a withheld `[DONE]` are discarded
   (`OPENAI_DONE_FRAME`, `decodeLatin1()` and `admitClientChunk` in
   `open-sse/utils/streamHandler.ts`; test `tests/unit/openai-empty-turn-error-before-done.test.ts`).
@@ -224,12 +231,13 @@ timestamp. The fork's own migrations therefore use timestamps too:
 
 ## Sync history
 
-| Date       | Upstream                      | Notes                                                                                                                                                           |
-| ---------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-11    | `release/v3.8.54` (two syncs) | Merge commit `4a2c8f44eb`                                                                                                                                       |
-| 2026-11-22 | `release/v3.8.55`             | Fork migrations moved to timestamps; docs-counts gate re-ported; `keenable` search/fetch, `custom-json` nodes, `jev` and decision routing taken from upstream   |
-| 2026-11-23 | (no upstream change)          | Lint switched from ESLint to Oxlint; lint and complexity baselines regenerated                                                                                  |
-| 2026-11-23 | (no upstream change)          | English only: non-`en` catalogs, the language switcher, translation tooling and per-locale gates removed                                                        |
-| 2026-11-24 | (no upstream change)          | CI slimmed to correctness gates; policy gates, ratchets, merge queue and release tooling removed; Docker `:latest` owned by `main`                              |
-| 2026-11-25 | (no upstream change)          | Speech to text back as the fork's `/v1/audio/transcriptions` (Azure Speech MAI-Transcribe, OpenRouter); runtime image on Wolfi with ffmpeg (upstream PR #21177) |
-| 2026-12-03 | (no upstream change)          | Activity, Conversations, Utilization and Discovery pages removed with their APIs and keys (MIS-10)                                                              |
+| Date       | Upstream                         | Notes                                                                                                                                                                       |
+| ---------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-11    | `release/v3.8.54` (two syncs)    | Merge commit `4a2c8f44eb`                                                                                                                                                   |
+| 2026-11-22 | `release/v3.8.55`                | Fork migrations moved to timestamps; docs-counts gate re-ported; `keenable` search/fetch, `custom-json` nodes, `jev` and decision routing taken from upstream               |
+| 2026-11-23 | (no upstream change)             | Lint switched from ESLint to Oxlint; lint and complexity baselines regenerated                                                                                              |
+| 2026-11-23 | (no upstream change)             | English only: non-`en` catalogs, the language switcher, translation tooling and per-locale gates removed                                                                    |
+| 2026-11-24 | (no upstream change)             | CI slimmed to correctness gates; policy gates, ratchets, merge queue and release tooling removed; Docker `:latest` owned by `main`                                          |
+| 2026-11-25 | (no upstream change)             | Speech to text back as the fork's `/v1/audio/transcriptions` (Azure Speech MAI-Transcribe, OpenRouter); runtime image on Wolfi with ffmpeg (upstream PR #21177)             |
+| 2026-12-03 | (no upstream change)             | Activity, Conversations, Utilization and Discovery pages removed with their APIs and keys (MIS-10)                                                                          |
+| 2026-12-06 | `release/v3.8.55` (`2d2ca257f9`) | MIS-58: launch CLI, self-service quota page and `/v1/me/usage`, per-key metrics export and 18 new providers dropped; Quota share kept at main's version (MIS-14 removes it) |
