@@ -143,7 +143,9 @@ test("the live rewrite plan refreshes the legacy provider table and satisfies th
   // W07 adds four providers with uncapped access: 58 → 62.
   // W08 adds two uncapped offers and two signup-credit offers: 62 → 66.
   // W08z adds the uncapped Z.AI offer: 66 → 67.
-  assert.equal(providerLines.length, 67);
+  // Fork: the catalog has no rows for fork-removed providers; measured 33 on the v3.8.56
+  // merge (MIS-59).
+  assert.equal(providerLines.length, 33);
   assert.ok(providerLines.length > pools.length);
   for (const line of providerLines.filter((row: string) => row.includes("~"))) {
     const id = line.split("`")[1];
