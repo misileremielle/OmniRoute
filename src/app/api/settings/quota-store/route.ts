@@ -6,7 +6,6 @@
  * in the GET response. Only a boolean flag `redisUrlConfigured` is surfaced.
  *
  * Zod: QuotaStoreSettingsSchema from @/shared/schemas/quota
- * Audit: quota.store.driver_changed on PUT (B26)
  *
  * Driver/URL persistence: stored in the settings DB under the "quotaStore" key
  * (same mechanism as cache-config). The storeFactory reads these on next init.
@@ -24,7 +23,6 @@ import { buildErrorBody } from "@omniroute/open-sse/utils/error";
 import { requireManagementAuth } from "@/lib/api/requireManagementAuth";
 import { QuotaStoreSettingsSchema } from "@/shared/schemas/quota";
 import { getSettings, updateSettings } from "@/lib/db/settings";
-import { logAuditEvent, getAuditRequestContext } from "@/lib/compliance/index";
 import { resetQuotaStoreSingleton } from "@/lib/quota/QuotaStore";
 
 export const dynamic = "force-dynamic";
@@ -91,18 +89,6 @@ export async function PUT(request: Request): Promise<Response> {
 
     // Reset singleton so next getQuotaStore() call picks up the new driver
     resetQuotaStoreSingleton();
-
-    const ctx = getAuditRequestContext(request);
-    logAuditEvent({
-      action: "quota.store.driver_changed",
-      metadata: {
-        driver,
-        redisUrlConfigured: Boolean(redisUrl),
-        // NEVER log the actual URL — it's a credential (Hard Rule #1)
-      },
-      ipAddress: ctx.ipAddress ?? undefined,
-      requestId: ctx.requestId,
-    });
 
     return NextResponse.json({
       driver,

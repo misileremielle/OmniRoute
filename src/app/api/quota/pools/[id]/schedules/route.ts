@@ -4,7 +4,6 @@
  *
  * Auth: requireManagementAuth (same pattern as the sibling pool routes)
  * Zod:  SchedulesReplaceSchema from @/shared/schemas/quota
- * Audit: quota.schedules.updated logged on PUT (B26)
  * Sanitization: all error responses via buildErrorBody (Hard Rule #12, B25)
  *
  * PUT replaces rather than patches: the resolution rules are overlap- and
@@ -19,7 +18,6 @@ import { requireManagementAuth } from "@/lib/api/requireManagementAuth";
 import { SchedulesReplaceSchema } from "@/shared/schemas/quota";
 import { getPool } from "@/lib/db/quotaPools";
 import { listSchedules, replaceSchedules } from "@/lib/db/quotaSchedules";
-import { logAuditEvent, getAuditRequestContext } from "@/lib/compliance/index";
 
 export const dynamic = "force-dynamic";
 
@@ -58,15 +56,6 @@ export async function PUT(request: Request, { params }: RouteParams): Promise<Re
     }
 
     const schedules = replaceSchedules(id, parsed.data.schedules);
-
-    const ctx = getAuditRequestContext(request);
-    logAuditEvent({
-      action: "quota.schedules.updated",
-      target: id,
-      metadata: { count: schedules.length },
-      ipAddress: ctx.ipAddress ?? undefined,
-      requestId: ctx.requestId,
-    });
 
     return NextResponse.json({ schedules });
   } catch (err) {

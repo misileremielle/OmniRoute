@@ -1,8 +1,8 @@
 /**
- * bankedResetAudit.ts — the audit trail behind "auto-apply banked resets".
+ * bankedResetAudit.ts — the redemption history behind "auto-apply banked resets".
  *
  * Every real redemption (success, failure or unknown outcome) and every dry-run decision
- * becomes one `bankedReset.redeem` audit row; skip decisions are never written. The rows
+ * becomes one `banked_reset_redemptions` row; skip decisions are never written. The rows
  * double as the redemption history: the per-account / per-day caps and the minimum spacing
  * are counted from them, so the limits survive restarts. A successful redemption also
  * reaches the `notifyWebhookEvent` sink; this fork has no webhook system, so the default
@@ -12,7 +12,11 @@
  * never tokens, emails or upstream credit ids.
  */
 
-import { getAuditLog, getAuditLogByActionSince, logAuditEvent } from "@/lib/compliance/index";
+import {
+  insertBankedResetRedemption,
+  listBankedResetRedemptionsSince,
+  listRecentBankedResetRedemptions,
+} from "@/lib/db/bankedResetRedemptions";
 import type { BankedResetHistory, BankedResetTrigger } from "@/lib/usage/bankedResetPolicy";
 import type {
   BankedResetCreditType,
@@ -33,7 +37,7 @@ export const BANKED_RESET_HISTORY_WINDOW_MS = 24 * 60 * 60_000;
  */
 export type BankedResetAuditStatus = "success" | "failed" | "unknown" | "dry-run";
 
-/** The fields of a `bankedReset.redeem` audit row the caps are counted from. */
+/** The fields of a banked_reset_redemptions row the caps are counted from. */
 export interface BankedResetAuditRow {
   action?: string | null;
   target?: string | null;
@@ -69,19 +73,31 @@ export interface BankedResetAuditEntry {
   };
 }
 
-/** Where outcomes go: the audit log, and the webhook on success. Injectable for tests. */
+/** Where outcomes go: the redemption history, and the webhook on success. Injectable for tests. */
 export interface BankedResetSinks {
-  logAuditEvent: (entry: BankedResetAuditEntry) => void;
+  recordRedemption: (entry: BankedResetAuditEntry) => void;
   notifyWebhookEvent: (event: WebhookEvent, data: Record<string, unknown>) => void;
 }
 
+function storeBankedResetRedemption(entry: BankedResetAuditEntry): void {
+  insertBankedResetRedemption({
+    connectionId: entry.target,
+    status: entry.status,
+    provider: entry.details.provider,
+    creditType: entry.details.creditType,
+    mode: entry.details.mode,
+    trigger: entry.details.trigger,
+    reason: entry.details.reason,
+  });
+}
+
 export function createDefaultBankedResetSinks(): BankedResetSinks {
-  return { logAuditEvent, notifyWebhookEvent: () => {} };
+  return { recordRedemption: storeBankedResetRedemption, notifyWebhookEvent: () => {} };
 }
 
 const SAFE_REASON = /^[a-z0-9][a-z0-9_.-]{0,63}$/i;
 
-/** Keep `reason` a short identifier, so no upstream text ever reaches an audit row. */
+/** Keep `reason` a short identifier, so no upstream text ever reaches a redemption row. */
 export function toBankedResetReason(value: unknown, fallback = "error"): string {
   return typeof value === "string" && SAFE_REASON.test(value) ? value : fallback;
 }
@@ -130,12 +146,12 @@ export function classifyBankedResetFailure(error: unknown): "failed" | "unknown"
   return upstream5xx ? "unknown" : "failed";
 }
 
-/** Write one audit row; on success also fire the webhook. Never throws. */
+/** Write one history row; on success also fire the webhook. Never throws. */
 export function recordBankedResetOutcome(outcome: BankedResetOutcome, sinks: BankedResetSinks) {
   try {
-    sinks.logAuditEvent(buildBankedResetAuditEntry(outcome));
+    sinks.recordRedemption(buildBankedResetAuditEntry(outcome));
   } catch {
-    // Audit logging must never break a redemption that already happened.
+    // Recording must never break a redemption that already happened.
   }
   if (outcome.status !== "success") return;
   try {
@@ -152,7 +168,7 @@ export function recordBankedResetOutcome(outcome: BankedResetOutcome, sinks: Ban
 }
 
 /**
- * Pending redemptions. The audit row of a claim or redemption is written only once it
+ * Pending redemptions. The redemption row of a claim or redemption is written only once it
  * settles, so two deciders running at the same time (two Claude walls, or the request-path
  * gate and the background job) could both pass the caps. Each decider reserves a slot in
  * the same synchronous step as its decision; summarizeBankedResetHistory() counts live
@@ -242,9 +258,8 @@ function countsAsRedemption(row: BankedResetAuditRow, mode: BankedResetMode): bo
 }
 
 /**
- * Caps input for decideBankedReset, from the audit rows plus the live reservations (each
- * counts like a success row timestamped when it was taken). Targets are compared exactly
- * in code (the audit-log filter is a LIKE match).
+ * Caps input for decideBankedReset, from the history rows plus the live reservations (each
+ * counts like a success row timestamped when it was taken).
  */
 export function summarizeBankedResetHistory(
   rows: BankedResetAuditRow[],
@@ -294,16 +309,15 @@ export function countBankedResetsToday(
 }
 
 /**
- * Every `bankedReset.redeem` row written since `sinceIso` (an ISO-8601 UTC instant), newest
- * first. Runs on every Claude wall: an index seek on the exact action, no row cap.
+ * Every redemption row written since `sinceIso` (an ISO-8601 UTC instant), newest first.
+ * Runs on every Claude wall: an index seek on the timestamp, no row cap.
  */
 export function readBankedResetAuditRows(sinceIso: string): BankedResetAuditRow[] {
-  return getAuditLogByActionSince(BANKED_RESET_AUDIT_ACTION, sinceIso).map((entry) => ({
-    action: entry.action ?? null,
-    target: entry.target ?? null,
-    status: entry.status,
-    creditType: detailString(entry.details, "creditType"),
-    timestamp: entry.timestamp,
+  return listBankedResetRedemptionsSince(sinceIso).map((row) => ({
+    target: row.connectionId,
+    status: row.status,
+    creditType: row.creditType,
+    timestamp: row.timestamp,
   }));
 }
 
@@ -324,31 +338,23 @@ export interface BankedResetHistoryResult {
   counts24h: { success: number; failed: number; dryRun: number };
 }
 
-function detailString(details: unknown, key: string): string | null {
-  if (!details || typeof details !== "object") return null;
-  const value = (details as Record<string, unknown>)[key];
-  return typeof value === "string" ? value : null;
-}
-
-/** Recent `bankedReset.redeem` rows for the dashboard, plus the last 24 h counts. */
+/** Recent redemption rows for the dashboard, plus the last 24 h counts. */
 export function readBankedResetHistory(options: {
   limit: number;
   now?: number;
 }): BankedResetHistoryResult {
   const now = options.now ?? Date.now();
-  const entries = getAuditLog({ action: BANKED_RESET_AUDIT_ACTION, limit: options.limit })
-    .filter((entry) => entry.action === BANKED_RESET_AUDIT_ACTION)
-    .map((entry) => ({
-      id: typeof entry.id === "number" ? entry.id : null,
-      timestamp: entry.timestamp,
-      connectionId: entry.target ?? null,
-      status: entry.status,
-      provider: detailString(entry.details, "provider"),
-      creditType: detailString(entry.details, "creditType"),
-      mode: detailString(entry.details, "mode"),
-      trigger: detailString(entry.details, "trigger"),
-      reason: detailString(entry.details, "reason"),
-    }));
+  const entries = listRecentBankedResetRedemptions(options.limit).map((row) => ({
+    id: row.id,
+    timestamp: row.timestamp,
+    connectionId: row.connectionId,
+    status: row.status,
+    provider: row.provider,
+    creditType: row.creditType,
+    mode: row.mode,
+    trigger: row.trigger,
+    reason: row.reason,
+  }));
 
   const counts24h = { success: 0, failed: 0, dryRun: 0 };
   const since = now - BANKED_RESET_HISTORY_WINDOW_MS;

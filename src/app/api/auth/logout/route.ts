@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { buildErrorBody } from "@omniroute/open-sse/utils/error.ts";
-import { getAuditRequestContext, logAuditEvent } from "@/lib/compliance/index";
 import {
   SettingsRevisionConflictError,
   getSettings,
@@ -56,8 +55,7 @@ async function persistRevokedSession(session: RevokedSession): Promise<void> {
   }
 }
 
-export async function POST(request) {
-  const auditContext = getAuditRequestContext(request);
+export async function POST() {
   const cookieStore = await logoutRouteInternals.getCookieStore();
 
   // Clearing the cookie only ends the session in this browser. A copy of the token would stay
@@ -80,16 +78,6 @@ export async function POST(request) {
         "[auth] Failed to revoke the signed-out session:",
         error instanceof Error ? error.name : typeof error
       );
-      logAuditEvent({
-        action: "auth.logout.failed",
-        actor: "admin",
-        target: "dashboard-auth",
-        resourceType: "auth_session",
-        status: "failed",
-        ipAddress: auditContext.ipAddress || undefined,
-        requestId: auditContext.requestId,
-        metadata: { reason: "revocation_not_persisted" },
-      });
       return NextResponse.json(
         buildErrorBody(503, "Sign-out could not be completed. Please try again."),
         {
@@ -104,14 +92,5 @@ export async function POST(request) {
   }
 
   cookieStore.delete("auth_token");
-  logAuditEvent({
-    action: "auth.logout.success",
-    actor: "admin",
-    target: "dashboard-auth",
-    resourceType: "auth_session",
-    status: "success",
-    ipAddress: auditContext.ipAddress || undefined,
-    requestId: auditContext.requestId,
-  });
   return NextResponse.json({ success: true });
 }

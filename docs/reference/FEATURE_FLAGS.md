@@ -46,19 +46,18 @@ A boolean flag is considered **enabled** when its effective value is `"true"`,
 
 ## Flag Catalog
 
-110 flags across 6 categories. **Default** is the definition default — the value
+109 flags across 6 categories. **Default** is the definition default — the value
 used when neither a DB override nor an environment variable is present.
 
-### Security (6)
+### Security (5)
 
-| Key                                     | Type    | Default | Description                                                                                                                                                                                                                                                                   |
-| --------------------------------------- | ------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `REQUIRE_API_KEY`                       | boolean | `false` | Require an API key for all incoming requests.                                                                                                                                                                                                                                 |
-| `OUTBOUND_SSRF_GUARD_ENABLED`           | boolean | `true`  | Legacy alias: a value saved on this flag's dashboard toggle is read before the environment; `false`, `0`, `no`, or `off` in either turns the outbound URL guard's host checks off like `OMNIROUTE_ALLOW_PRIVATE_PROVIDER_URLS`.                                               |
-| `ALLOW_API_KEY_REVEAL`                  | boolean | `false` | Allow authenticated dashboard users to reveal stored API keys instead of only seeing masked values.                                                                                                                                                                           |
-| `AUTH_LOG_INCLUDE_ACCOUNT_ID`           | boolean | `false` | Include account prefix in AUTH log lines (e.g. "Using <provider> account: abc12345..."). Disabled by default so account identifiers are redacted from shared/multi-tenant process logs. Independent from Debug Mode; flipping Debug Mode does not reveal this.                |
-| `OMNIROUTE_OIDC_DISABLE_PASSWORD_LOGIN` | boolean | `false` | When OIDC is enabled, disable password login so users can only authenticate via OIDC Single Sign-On. When disabled (default), both password login and OIDC are available.                                                                                                     |
-| `API_KEY_AUDIT_CLIENT_DETAILS_ENABLED`  | boolean | `false` | Record the caller's IP address and user-agent on the `api_key.auth.touch` audit-log rows written for successful API-key metadata and discovery reads (#17982). Off by default: those rows still record which key was used, when, and on which path, without IP or user-agent. |
+| Key                                     | Type    | Default | Description                                                                                                                                                                                                                                                    |
+| --------------------------------------- | ------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `REQUIRE_API_KEY`                       | boolean | `false` | Require an API key for all incoming requests.                                                                                                                                                                                                                  |
+| `OUTBOUND_SSRF_GUARD_ENABLED`           | boolean | `true`  | Legacy alias: a value saved on this flag's dashboard toggle is read before the environment; `false`, `0`, `no`, or `off` in either turns the outbound URL guard's host checks off like `OMNIROUTE_ALLOW_PRIVATE_PROVIDER_URLS`.                                |
+| `ALLOW_API_KEY_REVEAL`                  | boolean | `false` | Allow authenticated dashboard users to reveal stored API keys instead of only seeing masked values.                                                                                                                                                            |
+| `AUTH_LOG_INCLUDE_ACCOUNT_ID`           | boolean | `false` | Include account prefix in AUTH log lines (e.g. "Using <provider> account: abc12345..."). Disabled by default so account identifiers are redacted from shared/multi-tenant process logs. Independent from Debug Mode; flipping Debug Mode does not reveal this. |
+| `OMNIROUTE_OIDC_DISABLE_PASSWORD_LOGIN` | boolean | `false` | When OIDC is enabled, disable password login so users can only authenticate via OIDC Single Sign-On. When disabled (default), both password login and OIDC are available.                                                                                      |
 
 ### Network (30)
 

@@ -7,10 +7,10 @@
  * the per-account `autoLimitReset` toggle decides exactly as before. Otherwise the account
  * scope is the opt-in and decideBankedReset() decides with the walled window `session`:
  * `redeem` → claim (its outcome is audited once, when the claim settles), `dry-run` → no
- * claim plus a dry-run audit row, `skip` → no claim. Any error → no claim. A `redeem`
+ * claim plus a dry-run redemption row, `skip` → no claim. Any error → no claim. A `redeem`
  * reserves a slot in the same synchronous step as the decision (see
  * reserveBankedResetSlot), so concurrent walls and the background job cannot all pass the
- * caps before the first audit row exists. The executor releases it (`release`) when the
+ * caps before the first redemption row exists. The executor releases it (`release`) when the
  * attempt sends no claim. A sibling wall on an account whose claim is in flight, or was
  * just made, is allowed without a slot or a report: open-sse's in-flight / recent-reset /
  * not-before memos answer it without a second claim.
@@ -194,7 +194,7 @@ async function decideClaudeSessionReset(
   if (!connectionId) return { allow: false };
   const pool = await loadPool(deps, settings, connectionId);
 
-  // No await from here to the reservation: reading the history (audit rows + live
+  // No await from here to the reservation: reading the history (redemption rows + live
   // reservations), deciding and reserving form one synchronous step, so a concurrent wall
   // on another account, or the background job, sees this claim before it settles.
   const windows = readBankedResetWindows(deps.getQuotaWindowStatus, connectionId);

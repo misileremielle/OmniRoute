@@ -49,7 +49,7 @@ async function readJsonFile(filePath: string): Promise<unknown> {
   }
 }
 
-/** `source` is a fixed label: it lands in the audit log, which must not carry home paths. */
+/** `source` is a fixed label, never a filesystem path: it must not carry home paths. */
 async function detectFromFirstReadable(
   candidates: string[],
   source: string

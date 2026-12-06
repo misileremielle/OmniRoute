@@ -29,7 +29,6 @@ const ORIGINAL_INITIAL_PASSWORD = process.env.INITIAL_PASSWORD;
 
 const ipUtils = await import("../../src/lib/ipUtils.ts");
 const core = await import("../../src/lib/db/core.ts");
-const compliance = await import("../../src/lib/compliance/index.ts");
 const loginRoute = await import("../../src/app/api/auth/login/route.ts");
 
 const originalGetCookieStore = loginRoute.authRouteInternals.getCookieStore;
@@ -78,42 +77,15 @@ test("classifyIpScope distinguishes loopback / private / public / unknown", () =
   assert.equal(ipUtils.classifyIpScope(null), "unknown");
 });
 
-async function postWrongPassword(forwardedFor: string) {
-  return loginRoute.POST(
-    new Request("http://localhost/api/auth/login", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        // No socket peer in this fetch-style path → forwarding headers are
-        // trusted, so this stands in for the recorded client IP.
-        "x-forwarded-for": forwardedFor,
-      },
-      body: JSON.stringify({ password: "wrong-password" }),
-    })
-  );
-}
-
-test("auth.login.failed from a loopback IP is flagged internalOrigin", async () => {
-  const response = await postWrongPassword("127.0.0.1");
-  assert.equal(response.status, 401);
-
-  const [entry] = compliance.getAuditLog({ action: "auth.login.failed", limit: 1 });
-  assert.ok(entry, "expected an auth.login.failed audit entry");
-  assert.equal(entry.ip_address, "127.0.0.1");
-  const metadata = entry.metadata as Record<string, unknown>;
-  assert.equal(metadata.reason, "invalid_password");
-  assert.equal(metadata.sourceScope, "loopback");
-  assert.equal(metadata.internalOrigin, true);
-});
-
-test("auth.login.failed from a public IP is NOT flagged internalOrigin", async () => {
-  const response = await postWrongPassword("203.0.113.77");
-  assert.equal(response.status, 401);
-
-  const [entry] = compliance.getAuditLog({ action: "auth.login.failed", limit: 1 });
-  assert.ok(entry, "expected an auth.login.failed audit entry");
-  assert.equal(entry.ip_address, "203.0.113.77");
-  const metadata = entry.metadata as Record<string, unknown>;
-  assert.equal(metadata.sourceScope, "public");
-  assert.equal(metadata.internalOrigin, false);
+test("a wrong password is rejected with 401 from loopback and public IPs", async () => {
+  for (const forwardedFor of ["127.0.0.1", "203.0.113.77"]) {
+    const response = await loginRoute.POST(
+      new Request("http://localhost/api/auth/login", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-forwarded-for": forwardedFor },
+        body: JSON.stringify({ password: "wrong-password" }),
+      })
+    );
+    assert.equal(response.status, 401);
+  }
 });

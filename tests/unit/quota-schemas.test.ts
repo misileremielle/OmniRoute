@@ -7,7 +7,6 @@ import {
   PlanUpsertSchema,
   QuotaStoreSettingsSchema,
   QuotaPreviewQuerySchema,
-  AuditLogQuerySchema,
 } from "../../src/shared/schemas/quota";
 
 test("PoolCreateSchema accepts valid input", () => {
@@ -129,40 +128,4 @@ test("QuotaPreviewQuerySchema rejects empty apiKeyId", () => {
 
 test("QuotaPreviewQuerySchema rejects empty poolId", () => {
   assert.equal(QuotaPreviewQuerySchema.safeParse({ apiKeyId: "k", poolId: "" }).success, false);
-});
-
-test("AuditLogQuerySchema defaults level to 'all'", () => {
-  const r = AuditLogQuerySchema.safeParse({});
-  assert.ok(r.success);
-  assert.equal(r.data?.level, "all");
-});
-
-test("AuditLogQuerySchema accepts level=high", () => {
-  const r = AuditLogQuerySchema.safeParse({ level: "high" });
-  assert.ok(r.success);
-  assert.equal(r.data?.level, "high");
-});
-
-test("AuditLogQuerySchema rejects unknown level", () => {
-  assert.equal(AuditLogQuerySchema.safeParse({ level: "medium" }).success, false);
-});
-
-test("AuditLogQuerySchema defaults limit to 50", () => {
-  const r = AuditLogQuerySchema.safeParse({});
-  assert.ok(r.success);
-  assert.equal(r.data?.limit, 50);
-});
-
-test("AuditLogQuerySchema coerces string limit to number", () => {
-  const r = AuditLogQuerySchema.safeParse({ limit: "100" });
-  assert.ok(r.success);
-  assert.equal(r.data?.limit, 100);
-});
-
-test("AuditLogQuerySchema rejects limit=0", () => {
-  assert.equal(AuditLogQuerySchema.safeParse({ limit: "0" }).success, false);
-});
-
-test("AuditLogQuerySchema rejects limit > 500", () => {
-  assert.equal(AuditLogQuerySchema.safeParse({ limit: "501" }).success, false);
 });

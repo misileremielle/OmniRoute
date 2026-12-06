@@ -60,7 +60,6 @@ export interface DatabaseSettings {
     quotaSnapshots: number;
     compressionAnalytics: number;
     mcpAudit: number;
-    configAudit: number;
     callLogs: number;
     conversationTurnNodes: number;
     usageHistory: number;
@@ -149,7 +148,6 @@ export const DEFAULT_DATABASE_SETTINGS: Omit<DatabaseSettings, "location" | "sta
     quotaSnapshots: 7,
     compressionAnalytics: 30,
     mcpAudit: 30,
-    configAudit: 30,
     callLogs: 30,
     // Default matches callLogs (30) so merging this knob changes no behavior for
     // existing installs — operators can lower it independently if they want a

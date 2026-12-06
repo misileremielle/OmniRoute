@@ -20,11 +20,7 @@ import {
   ROUTE_HANDLER_MESSAGE_KEYS,
   renderRouteHandlerMessages,
 } from "../../scripts/i18n/generate-global-error-messages.mjs";
-import {
-  deepMergeFallback,
-  getNormalizedLocaleMessages,
-  PLACEHOLDER_PREFIX,
-} from "../../src/i18n/request.ts";
+import { deepMergeFallback, PLACEHOLDER_PREFIX } from "../../src/i18n/request.ts";
 import {
   ROUTE_HANDLER_MESSAGES,
   createRouteHandlerTranslator,
@@ -68,9 +64,9 @@ test("route-handler-messages.json is exactly what the generator derives from the
 });
 
 test("every locale renders what request.ts (deepMergeFallback over en) would give", () => {
-  const enMessages = getNormalizedLocaleMessages(english);
+  const enMessages = english;
   for (const { code } of config.locales) {
-    const own = getNormalizedLocaleMessages(readJson(join(CATALOGS, `${code}.json`)));
+    const own = readJson(join(CATALOGS, `${code}.json`));
     const merged =
       code === "en" ? enMessages : deepMergeFallback({ ...structuredClone(own) }, enMessages);
     for (const dotted of ROUTE_HANDLER_MESSAGE_KEYS) {

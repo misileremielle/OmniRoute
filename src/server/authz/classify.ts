@@ -159,7 +159,7 @@ export function classifyRoute(rawPath: string, method: string = "GET"): RouteCla
   };
 }
 
-// The CLIProxyAPI alias keeps its own reason so audit logs show which spelling was used.
+// The CLIProxyAPI alias keeps its own reason so logs show which spelling was used.
 function managementApiReason(aliasReason?: ClassificationReason): ClassificationReason {
   return aliasReason === "cliproxy_management_alias" ? aliasReason : "management_api";
 }

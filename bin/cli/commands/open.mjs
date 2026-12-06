@@ -9,7 +9,6 @@ const RESOURCES = {
   settings: "/dashboard/settings",
   logs: "/dashboard/logs",
   evals: "/dashboard/evals",
-  audit: "/dashboard/audit",
   cost: "/dashboard/cost",
   resilience: "/dashboard/resilience",
   pricing: "/dashboard/pricing",

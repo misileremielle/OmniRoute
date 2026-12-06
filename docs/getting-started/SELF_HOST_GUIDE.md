@@ -245,7 +245,7 @@ section for copy-paste reverse-proxy configs.
 ## Data, backups, and resets
 
 - **Data dir**: `./data` (bind-mounted to `/app/data`). All SQLite DBs,
-  migrations, audit trail, and encrypted provider keys live here.
+  migrations, request logs, and encrypted provider keys live here.
 - **Backups**: SQLite auto-backup is on by default
   (`DISABLE_SQLITE_AUTO_BACKUP` is unset → enabled). For a manual snapshot:
   ```bash

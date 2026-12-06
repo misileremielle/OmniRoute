@@ -4,6 +4,7 @@ export const HIDEABLE_SIDEBAR_GROUP_IDS = [
   "tools",
   "integrations",
   "logs",
+  // The Audit group was removed with the audit log page; saved settings may still name it.
   "audit",
   "system",
 ] as const;

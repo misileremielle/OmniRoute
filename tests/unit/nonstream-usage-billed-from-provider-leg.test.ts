@@ -122,7 +122,6 @@ function buildDeps(claudeBody, sinks, overrides = {}) {
     runPluginOnResponseHook: async () => undefined,
     runMemoryExtractionGate: async () => undefined,
     recordCoreOwnedAntigravityQuotaState: noop,
-    logAuditEvent: noop,
     extractSessionAffinityKey: () => null,
     executeRefreshCredentials: async () => null,
     handleCredentialsRefreshed: noop,

@@ -35,7 +35,6 @@ const apiKeysDb = await import("../../src/lib/db/apiKeys.ts");
 const accessTokensDb = await import("../../src/lib/db/accessTokens.ts");
 const settingsDb = await import("../../src/lib/db/settings.ts");
 const managementPassword = await import("../../src/lib/auth/managementPassword.ts");
-const compliance = await import("../../src/lib/compliance/index.ts");
 const route = await import("../../src/app/api/settings/require-login/route.ts");
 const loginRoute = await import("../../src/app/api/auth/login/route.ts");
 
@@ -98,12 +97,6 @@ async function keepingOperatorState(run: () => Promise<void>) {
   }
 }
 
-function failureReasons(): string[] {
-  return compliance
-    .getAuditLog({ action: "settings.update_failed", limit: 100 })
-    .map((row) => (row.details as { reason?: string } | null)?.reason ?? "");
-}
-
 async function loginWith(password: string): Promise<number> {
   // The login route sets its cookie through next/headers, which has no request scope here.
   loginRoute.authRouteInternals.getCookieStore = (async () => ({
@@ -154,16 +147,13 @@ for (const { label, token, operatorMessage } of MACHINE_CREDENTIALS) {
     }));
 }
 
-test("a refused machine credential is audited as settings.update_failed / OPERATOR_REQUIRED", () =>
+test("a refused machine credential gets 403 OPERATOR_REQUIRED", () =>
   keepingOperatorState(async () => {
-    const before = failureReasons().filter((r) => r === "OPERATOR_REQUIRED").length;
     const response = await post(
       { password: "attacker-chosen" },
       { authorization: `Bearer ${manageKey.key}` }
     );
     assert.equal(response.status, 403);
-    const after = failureReasons().filter((r) => r === "OPERATOR_REQUIRED").length;
-    assert.equal(after, before + 1);
   }));
 
 test("a dashboard session without currentPassword cannot change the password (403)", () =>
@@ -173,7 +163,6 @@ test("a dashboard session without currentPassword cannot change the password (40
     assert.equal(response.status, 403, text);
     assert.match(text, /currentPassword/);
     assert.equal(await storedPasswordHash(), CURRENT_HASH);
-    assert.ok(failureReasons().includes("PASSWORD_REQUIRED"));
   }));
 
 test("a dashboard session with a wrong currentPassword cannot change the password (403)", () =>
@@ -182,7 +171,6 @@ test("a dashboard session with a wrong currentPassword cannot change the passwor
     const text = await response.text();
     assert.equal(response.status, 403, text);
     assert.equal(await storedPasswordHash(), CURRENT_HASH);
-    assert.ok(failureReasons().includes("PASSWORD_MISMATCH"));
   }));
 
 test("a dashboard session with the current password rotates it and the new password logs in", () =>

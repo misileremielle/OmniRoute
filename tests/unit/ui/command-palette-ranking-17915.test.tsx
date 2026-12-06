@@ -85,7 +85,7 @@ describe("CommandPalette ranking (#17915)", () => {
       const expectations: Array<[string, string]> = [
         ["log", "Logs"],
         ["logs", "Logs"],
-        ["audit log", "Audit Log"],
+        ["console logs", "Console Logs"],
         ["proxy logs", "Proxy Logs"],
       ];
       for (const [query, first] of expectations) {
@@ -94,8 +94,8 @@ describe("CommandPalette ranking (#17915)", () => {
         // Weaker matches stay available, they just come later.
         if (query === "log") {
           const labels = options.map(labelOf);
-          expect(labels).toContain("Audit Log");
-          expect(labels.indexOf("Logs")).toBeLessThan(labels.indexOf("Audit Log"));
+          expect(labels).toContain("Console Logs");
+          expect(labels.indexOf("Logs")).toBeLessThan(labels.indexOf("Console Logs"));
         }
       }
     }
@@ -118,25 +118,25 @@ describe("CommandPalette ranking (#17915)", () => {
       expect(push).toHaveBeenCalledTimes(1);
       expect(push).toHaveBeenLastCalledWith("/dashboard/logs/proxy");
 
-      // Past the first section: "Audit Log" sits in a later section, after the Monitoring rows.
-      const target = labels.indexOf("Audit Log");
+      // Further down the list: walk on to "Console Logs".
+      const target = labels.indexOf("Console Logs");
       expect(target).toBeGreaterThan(1);
       for (let step = 1; step < target; step += 1) fireEvent.keyDown(input, { key: "ArrowDown" });
       expect(input.getAttribute("aria-activedescendant")).toBe(options[target].id);
       fireEvent.keyDown(input, { key: "Enter" });
       expect(push).toHaveBeenCalledTimes(2);
-      expect(push).toHaveBeenLastCalledWith("/dashboard/audit");
+      expect(push).toHaveBeenLastCalledWith("/dashboard/logs/console");
     }
   );
 
   it("ranks a label typed without its accents above a subtitle match", async () => {
     sidebarOverrides.current = {
-      auditLog: "Catálogo de Auditoria",
+      runtime: "Catálogo de Execução",
       settingsCacheSubtitle: "Catálogo de modelos e cache de respostas",
     };
     const input = await openPalette();
     const labels = (await optionsFor(input, "catalogo")).map(labelOf);
-    expect(labels).toEqual(["Catálogo de Auditoria", "Cache"]);
+    expect(labels).toEqual(["Catálogo de Execução", "Cache"]);
   });
 
   it("keeps rows the kit finds across fields even though no field holds the whole query", async () => {

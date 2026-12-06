@@ -28,7 +28,6 @@ process.env.API_KEY_SECRET = "test-quota-pools-secret";
 const core = await import("../../src/lib/db/core.ts");
 const { updateSettings } = await import("@/lib/db/settings");
 const localDb = { updateSettings };
-const compliance = await import("../../src/lib/compliance/index.ts");
 const poolsRoute = await import("../../src/app/api/quota/pools/route.ts");
 const poolIdRoute = await import("../../src/app/api/quota/pools/[id]/route.ts");
 
@@ -45,7 +44,6 @@ function resetDb() {
 
 test.beforeEach(async () => {
   resetDb();
-  compliance.initAuditLog();
 });
 
 test.after(() => {
@@ -96,26 +94,6 @@ test("POST /api/quota/pools with auth + valid body → 201 + pool returned", asy
   assert.ok(body.pool.id, "Pool should have an id");
   assert.equal(body.pool.name, "Test Pool Alpha");
   assert.equal(body.pool.connectionId, "conn-test-1");
-});
-
-test("POST /api/quota/pools → audit event logged", async () => {
-  const req = await makeManagementSessionRequest("http://localhost/api/quota/pools", {
-    method: "POST",
-    body: { connectionId: "conn-audit-check", name: "Audited Pool" },
-  });
-  await poolsRoute.POST(req);
-
-  // Verify audit event was recorded
-  const logs = compliance.getAuditLog({ action: "quota.pool.created", limit: 10 });
-  const events = Array.isArray(logs) ? logs : [];
-  assert.ok(events.length >= 1, "Should have at least one quota.pool.created audit event");
-  const evt = events.find(
-    (e) =>
-      typeof e === "object" &&
-      e !== null &&
-      (e as Record<string, unknown>).action === "quota.pool.created"
-  );
-  assert.ok(evt, "quota.pool.created audit event must be present");
 });
 
 // ---------------------------------------------------------------------------
@@ -209,18 +187,6 @@ test("PATCH /api/quota/pools/[id] → 200 updated + audit event", async () => {
   assert.equal(patchRes.status, 200);
   const body = (await patchRes.json()) as { pool: { name: string } };
   assert.equal(body.pool.name, "Updated Name");
-
-  // Audit event
-  const logs = compliance.getAuditLog({ action: "quota.pool.updated", limit: 10 });
-  const events = Array.isArray(logs) ? logs : [];
-  const evt = events.find(
-    (e) =>
-      typeof e === "object" &&
-      e !== null &&
-      (e as Record<string, unknown>).action === "quota.pool.updated" &&
-      (e as Record<string, unknown>).target === poolId
-  );
-  assert.ok(evt, "quota.pool.updated audit event must be present with correct target");
 });
 
 test("PATCH /api/quota/pools/[id] with nonexistent id → 404", async () => {
@@ -257,18 +223,6 @@ test("DELETE /api/quota/pools/[id] → 204 + audit event; subsequent GET → 404
     params: Promise.resolve({ id: poolId }),
   });
   assert.equal(deleteRes.status, 204);
-
-  // Audit event
-  const logs = compliance.getAuditLog({ action: "quota.pool.deleted", limit: 10 });
-  const events = Array.isArray(logs) ? logs : [];
-  const evt = events.find(
-    (e) =>
-      typeof e === "object" &&
-      e !== null &&
-      (e as Record<string, unknown>).action === "quota.pool.deleted" &&
-      (e as Record<string, unknown>).target === poolId
-  );
-  assert.ok(evt, "quota.pool.deleted audit event must be present");
 
   // Subsequent GET → 404
   const getReq = await makeManagementSessionRequest(`http://localhost/api/quota/pools/${poolId}`);

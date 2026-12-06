@@ -96,8 +96,8 @@ export async function validationWrite(url: string, init: RequestInit, isLocal: b
 }
 
 // A validation failure should only be flagged `securityBlocked` (which the route
-// surfaces as a `provider.validation.ssrf_blocked` audit event + a security warning in
-// the UI) when it is a GENUINE SSRF/guard block — not for every outbound-guard 503.
+// surfaces as a security warning in the UI) when it is a GENUINE SSRF/guard block — not
+// for every outbound-guard 503.
 // A blocked redirect (REDIRECT_BLOCKED) to a PUBLIC host is benign: the redirect was
 // never followed, so no SSRF occurred. Some web-cookie providers answer their probe
 // with a 307 to a public host, which used to be mislabeled as an SSRF block (#3288 /

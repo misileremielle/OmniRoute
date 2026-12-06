@@ -392,22 +392,6 @@ const COSTS_ITEMS: readonly SidebarItemDefinition[] = [
   },
 ];
 
-const AUDIT_GROUP: SidebarItemGroup = {
-  type: "group",
-  id: "audit",
-  titleKey: "auditGroup",
-  titleFallback: "Audit",
-  items: [
-    {
-      id: "audit",
-      href: "/dashboard/audit",
-      i18nKey: "auditLog",
-      subtitleKey: "auditLogSubtitle",
-      icon: "policy",
-    },
-  ],
-};
-
 const DEVTOOLS_ITEMS: readonly SidebarItemDefinition[] = [
   {
     id: "search-tools",
@@ -538,7 +522,7 @@ export const SIDEBAR_SECTIONS: readonly SidebarSectionDefinition[] = [
     id: "monitoring",
     titleKey: "monitoringSection",
     titleFallback: "Monitoring",
-    children: [LOGS_GROUP, AUDIT_GROUP, SYSTEM_GROUP],
+    children: [LOGS_GROUP, SYSTEM_GROUP],
   },
   {
     id: "devtools",

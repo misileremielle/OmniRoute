@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getAuditRequestContext, logAuditEvent } from "@/lib/compliance/index";
 import { requireManagementAuth } from "@/lib/api/requireManagementAuth";
 import { getRawProviderConnections } from "@/lib/db/providers";
 import { deleteProviderConnectionsByProvider } from "@/lib/db/providers/deletion";
@@ -38,8 +37,6 @@ export async function POST(request: Request) {
   const authError = await requireManagementAuth(request);
   if (authError) return authError;
 
-  const auditContext = getAuditRequestContext(request);
-
   let body: unknown;
   try {
     body = await request.json();
@@ -57,22 +54,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Provider is not deprecated" }, { status: 400 });
   }
 
-  const deleted = Number(await deleteProviderConnectionsByProvider(provider) || 0);
-
-  logAuditEvent({
-    action: "provider.credentials.revoked",
-    actor: "admin",
-    target: provider,
-    resourceType: "provider_credentials",
-    status: "success",
-    ipAddress: auditContext.ipAddress || undefined,
-    requestId: auditContext.requestId,
-    metadata: {
-      provider,
-      reason: "deprecated_provider_purge",
-      deleted,
-    },
-  });
+  const deleted = Number((await deleteProviderConnectionsByProvider(provider)) || 0);
 
   return NextResponse.json({ deleted });
 }

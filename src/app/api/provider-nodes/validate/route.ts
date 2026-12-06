@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { requireManagementAuth } from "@/lib/api/requireManagementAuth";
-import { getAuditRequestContext, logAuditEvent } from "@/lib/compliance/index";
 import { validateClaudeCodeCompatibleProvider } from "@/lib/providers/validation";
 import { validateTypesafeProvider } from "@/lib/providers/validation/typesafe";
 import {
@@ -119,22 +118,11 @@ async function probeChatFallback({
   });
 }
 
-function sanitizeAuditBaseUrl(baseUrl: string) {
-  if (!baseUrl) return null;
-  try {
-    const parsed = new URL(baseUrl);
-    return `${parsed.origin}${parsed.pathname}`.replace(/\/$/, "") || parsed.origin;
-  } catch {
-    return baseUrl;
-  }
-}
-
 // POST /api/provider-nodes/validate - Validate API key against base URL
 export async function POST(request) {
   const authError = await requireManagementAuth(request);
   if (authError) return authError;
 
-  const auditContext = getAuditRequestContext(request);
   let rawBody;
   try {
     rawBody = await request.json();
@@ -306,22 +294,6 @@ export async function POST(request) {
             ? error.message
             : "Validation failed";
       const message = augmentDockerLocalhostHint(error, attemptedBaseUrl, rawMessage);
-      if (error instanceof SafeOutboundFetchError && error.code === "URL_GUARD_BLOCKED") {
-        logAuditEvent({
-          action: "provider.validation.ssrf_blocked",
-          actor: "admin",
-          target: "provider-node",
-          resourceType: "provider_validation",
-          status: "blocked",
-          ipAddress: auditContext.ipAddress || undefined,
-          requestId: auditContext.requestId,
-          metadata: {
-            route: "/api/provider-nodes/validate",
-            reason: message,
-            baseUrl: sanitizeAuditBaseUrl(attemptedBaseUrl),
-          },
-        });
-      }
       return NextResponse.json({ error: message }, { status });
     }
     console.log("Error validating provider node:", error);

@@ -52,74 +52,6 @@ export function deepMergeFallback(
   return target;
 }
 
-function setNestedValue(target: Record<string, unknown>, dottedKey: string, value: unknown): void {
-  const segments = dottedKey.split(".");
-  let cursor: Record<string, unknown> = target;
-
-  for (let index = 0; index < segments.length; index += 1) {
-    const segment = segments[index];
-    if (
-      !segment ||
-      segment === "__proto__" ||
-      segment === "constructor" ||
-      segment === "prototype"
-    ) {
-      return;
-    }
-
-    if (index === segments.length - 1) {
-      cursor[segment] = value;
-      return;
-    }
-
-    const next = cursor[segment];
-    if (next && typeof next === "object" && !Array.isArray(next)) {
-      cursor = next as Record<string, unknown>;
-      continue;
-    }
-
-    const created: Record<string, unknown> = {};
-    cursor[segment] = created;
-    cursor = created;
-  }
-}
-
-export function normalizeComplianceEventTypes(
-  messages: Record<string, unknown>
-): Record<string, unknown> {
-  const compliance =
-    messages.compliance &&
-    typeof messages.compliance === "object" &&
-    !Array.isArray(messages.compliance)
-      ? (messages.compliance as Record<string, unknown>)
-      : null;
-  const eventTypes =
-    compliance?.eventTypes &&
-    typeof compliance.eventTypes === "object" &&
-    !Array.isArray(compliance.eventTypes)
-      ? (compliance.eventTypes as Record<string, unknown>)
-      : null;
-
-  if (!compliance || !eventTypes) return messages;
-
-  const normalizedEventTypes: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(eventTypes)) {
-    if (key.includes(".")) {
-      setNestedValue(normalizedEventTypes, key, value);
-    } else {
-      normalizedEventTypes[key] = value;
-    }
-  }
-
-  return {
-    ...messages,
-    compliance: {
-      ...compliance,
-      eventTypes: normalizedEventTypes,
-    },
-  };
-}
-
 /**
  * Webpack builds load each locale catalog as its raw JSON text (`asset/source`
  * rule in next.config.mjs) so the compiler does not hold every catalog as an
@@ -153,18 +85,6 @@ const loadLocaleMessages = createLocaleMessagesLoader(
   async (locale) => (await import(`./messages/${locale}.json`)).default
 );
 
-const normalizedCache = new WeakMap<Record<string, unknown>, Record<string, unknown>>();
-
-export function getNormalizedLocaleMessages(
-  messages: Record<string, unknown>
-): Record<string, unknown> {
-  const cached = normalizedCache.get(messages);
-  if (cached) return cached;
-  const normalized = normalizeComplianceEventTypes(messages);
-  normalizedCache.set(messages, normalized);
-  return normalized;
-}
-
 export default getRequestConfig(async () => {
   const cookieStore = await cookies();
   let locale: string = cookieStore.get(LOCALE_COOKIE)?.value || "";
@@ -176,8 +96,7 @@ export default getRequestConfig(async () => {
 
   locale = resolveRequestedLocale(locale, LOCALES, LOCALE_ALIASES, DEFAULT_LOCALE);
 
-  const rawLocaleMessages = await loadLocaleMessages(locale);
-  const localeMessages = getNormalizedLocaleMessages(rawLocaleMessages);
+  const localeMessages = await loadLocaleMessages(locale);
 
   // When the active locale is the fallback (EN), return immediately without cloning or merging
   if (locale === FALLBACK_LOCALE) {
@@ -189,8 +108,7 @@ export default getRequestConfig(async () => {
 
   // G1: fall back to EN for any missing key. EN is loaded only once per request
   // and only when the active locale is not EN itself (no-op).
-  const rawFallbackMessages = await loadLocaleMessages(FALLBACK_LOCALE);
-  const fallbackMessages = getNormalizedLocaleMessages(rawFallbackMessages);
+  const fallbackMessages = await loadLocaleMessages(FALLBACK_LOCALE);
   let messages = deepMergeFallback({ ...localeMessages }, fallbackMessages);
 
   // 4. Merge EN as namespace-level fallback for locales that are missing new namespaces.
@@ -201,8 +119,7 @@ export default getRequestConfig(async () => {
   //    in plan 14 F9) are displayed in English for the 39 non-EN/non-pt-BR locales until
   //    translations are shipped.
   if (locale !== DEFAULT_LOCALE && DEFAULT_LOCALE !== FALLBACK_LOCALE) {
-    const rawEnMessages = await loadLocaleMessages(DEFAULT_LOCALE);
-    const enMessages = getNormalizedLocaleMessages(rawEnMessages);
+    const enMessages = await loadLocaleMessages(DEFAULT_LOCALE);
     messages = { ...enMessages, ...messages };
   }
 

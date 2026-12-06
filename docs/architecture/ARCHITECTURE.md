@@ -51,7 +51,7 @@ Core capabilities:
 - Request telemetry with p50/p95/p99 latency aggregation
 - Combo target telemetry and historical combo target health via `combo_execution_key` / `combo_step_id`
 - Correlation ID (X-Request-Id) for end-to-end tracing
-- Compliance audit logging with opt-out per API key
+- Per-API-key and per-request opt-out of payload logging
 - Eval framework for LLM quality assurance
 - Health dashboard with real-time provider circuit breaker status
 - MCP Server (80 tools) with 3 transports (stdio/SSE/Streamable HTTP)
@@ -72,7 +72,6 @@ Core capabilities:
 - Safe outbound fetch with SSRF guard, private URL blocking, and configurable retry
 - Cooldown-aware chat retries with configurable `requestRetry` and `maxRetryIntervalSec`
 - Runtime environment validation with Zod at startup
-- Compliance audit v2 with pagination, provider CRUD events, and SSRF-blocked validation logging
 
 Primary runtime model:
 
@@ -132,7 +131,6 @@ Main pages under `src/app/(dashboard)/dashboard/`:
 - `/dashboard/context/caveman` — Caveman compression rules, language packs, preview, and output mode
 - `/dashboard/context/rtk` — RTK command-output filters, preview, and runtime safety settings
 - `/dashboard/context/combos` — named compression pipelines assigned to routing combos
-- `/dashboard/audit` — compliance audit log browser with pagination and structured metadata
 - `/dashboard/usage` — per-request usage browser tied to `usage_history`
 - `/dashboard/compression` — compression analytics, statistics, and pipeline assignment
 - `/dashboard/api-manager` — API key lifecycle and model permissions
@@ -240,7 +238,6 @@ Management domains:
 - Telemetry: `src/app/api/telemetry/summary` (GET)
 - Budget: `src/app/api/usage/budget` (GET/POST)
 - Fallback chains: `src/app/api/fallback/chains` (GET/POST/DELETE)
-- Compliance audit: `src/app/api/compliance/audit-log` (GET, with pagination + structured metadata)
 - Sync tokens: `src/app/api/sync/tokens` (GET/POST), `src/app/api/sync/tokens/[id]` (GET/DELETE)
 - Config bundle: `src/app/api/sync/bundle` (GET, ETag-versioned snapshot of settings/providers/combos/keys)
 - WebSocket: `src/app/api/v1/ws/route.ts` — Upgrade handler for OpenAI-compatible WS clients
@@ -419,7 +416,6 @@ connecting or removing them requires a separate design decision.
   Codex quota state and in Claude's saturation buckets. Partial evidence (response headers,
   stale copies) only updates the windows it carries.
 - Degradation state: `src/domain/degradation.ts`
-- Configuration audit: `src/domain/configAudit.ts`
 - OmniRoute response metadata builder: `src/domain/omnirouteResponseMeta.ts`
 - Assessment subsystem: `src/domain/assessment/` — periodic evaluation jobs
 
@@ -1066,7 +1062,7 @@ legacy compatibility. The current runtime contract uses:
 
 - `BaseExecutor.assertOutboundUrlAllowed` (`open-sse/executors/base.ts`) applies `src/shared/network/outboundUrlGuard.ts` to chat requests dispatched through `BaseExecutor.execute()`. In public-only mode (`OMNIROUTE_ALLOW_LOCAL_PROVIDER_URLS=false` with the private flag off) it blocks private and loopback hosts and 169.254.0.0/16; in every other mode it blocks cloud-metadata hosts. It checks the hostname or IP literal as written, before any DNS lookup. Built-in local providers skip it.
 - Provider model discovery and validation routes use `src/shared/network/safeOutboundFetch.ts` which applies the guard before every outbound request
-- Guard errors surface as `URL_GUARD_BLOCKED` with HTTP 503 (`getSafeOutboundFetchErrorStatus`; the model-discovery route returns 400), and genuine SSRF blocks during validation are logged to the audit trail as `provider.validation.ssrf_blocked` events
+- Guard errors surface as `URL_GUARD_BLOCKED` with HTTP 503 (`getSafeOutboundFetchErrorStatus`; the model-discovery route returns 400)
 
 ## Observability and Operational Signals
 

@@ -1,4 +1,3 @@
-import { registerAudit } from "./audit.mjs";
 import { registerOAuth } from "./oauth.mjs";
 import { registerLogin } from "./login.mjs";
 import { registerEval } from "./eval.mjs";
@@ -62,7 +61,6 @@ import { registerApiCommands } from "../api-commands/registry.mjs";
 import { registerPacks } from "./packs.mjs";
 
 export function registerCommands(program) {
-  registerAudit(program);
   registerOAuth(program);
   registerLogin(program);
   registerEval(program);

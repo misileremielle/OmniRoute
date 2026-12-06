@@ -822,11 +822,6 @@
       "count": 1
     }
   },
-  "src/lib/compliance/index.ts": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
   "src/lib/copilot/engine.ts": {
     "no-unused-vars": {
       "count": 2
@@ -1515,11 +1510,6 @@
       "count": 1
     }
   },
-  "tests/unit/admin-audit-events.test.ts": {
-    "typescript/no-explicit-any": {
-      "count": 11
-    }
-  },
   "tests/unit/admission-virtual-lanes-9654.test.ts": {
     "no-unused-vars": {
       "count": 1
@@ -1820,11 +1810,6 @@
   "tests/unit/claudeAuthImport.test.ts": {
     "no-unused-vars": {
       "count": 1
-    }
-  },
-  "tests/unit/cli-audit-commands.test.ts": {
-    "typescript/no-explicit-any": {
-      "count": 13
     }
   },
   "tests/unit/cli-chat.test.ts": {
@@ -2166,11 +2151,6 @@
   },
   "tests/unit/commandClassification.test.ts": {
     "no-unused-vars": {
-      "count": 1
-    }
-  },
-  "tests/unit/compliance-audit-route.test.ts": {
-    "typescript/no-explicit-any": {
       "count": 1
     }
   },
@@ -2629,11 +2609,6 @@
       "count": 3
     }
   },
-  "tests/unit/i18n-nest-dotted-keys.test.ts": {
-    "typescript/no-explicit-any": {
-      "count": 4
-    }
-  },
   "tests/unit/json-size-exactness.test.ts": {
     "no-unused-vars": {
       "count": 1
@@ -2666,7 +2641,7 @@
   },
   "tests/unit/log-retention.test.ts": {
     "typescript/no-explicit-any": {
-      "count": 12
+      "count": 11
     }
   },
   "tests/unit/log-rotation.test.ts": {

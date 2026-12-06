@@ -1594,12 +1594,6 @@ a manual backup (`PUT`) keep ordinary management auth.
 | --------------- | --------------- | ----------------------- |
 | `/api/policies` | GET/POST/DELETE | Manage routing policies |
 
-### Compliance
-
-| Endpoint                    | Method | Description                   |
-| --------------------------- | ------ | ----------------------------- |
-| `/api/compliance/audit-log` | GET    | Compliance audit log (last N) |
-
 ### v1beta (Gemini-Compatible)
 
 | Endpoint                   | Method | Description                       |

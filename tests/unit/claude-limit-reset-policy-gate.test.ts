@@ -439,7 +439,7 @@ function createPolicyHarness(
       return opts.rows ?? [];
     },
     sinks: {
-      logAuditEvent: (entry) => audit.push(entry),
+      recordRedemption: (entry) => audit.push(entry),
       notifyWebhookEvent: (event, data) => webhooks.push({ event, data }),
     },
   });
@@ -738,7 +738,7 @@ function registerLivePolicy(feature: Record<string, unknown> = ENABLED) {
     getQuotaWindowStatus: (_id, window) => windows[window],
     readAuditRows: () => rows,
     sinks: {
-      logAuditEvent: (entry) => {
+      recordRedemption: (entry) => {
         audit.push(entry);
         rows.push({
           action: entry.action,

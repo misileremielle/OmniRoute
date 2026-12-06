@@ -97,8 +97,7 @@ test("GET rejects an unauthenticated request with 401", async () => {
   // A fresh DB has no configured password, so a loopback/unauthenticated
   // request is treated as the pre-setup bootstrap path and allowed through
   // (see `isAuthRequired` in src/shared/utils/apiAuth.ts). Configure a
-  // password + requireLogin so this test actually exercises the auth gate,
-  // matching the pattern used by tests/unit/api/settings-audit.test.ts.
+  // password + requireLogin so this test actually exercises the auth gate.
   process.env.INITIAL_PASSWORD = "free-proxies-route-test-password";
   await settingsDb.updateSettings({ requireLogin: true });
 

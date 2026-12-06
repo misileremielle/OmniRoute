@@ -341,7 +341,7 @@ export function incrementWindowTokens(
   return toNumber(asRecord(row).tokens_used);
 }
 
-/** Append a window-reset audit log row. */
+/** Append a window-reset row to the token-limit reset log. */
 export function logTokenLimitReset(limitId: string, prevTokens: number, windowStart: string): void {
   ensureSchema();
   const db = getDbInstance();

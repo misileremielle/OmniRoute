@@ -363,5 +363,5 @@ Use `assertAuth(req, expectedClass)` inside handlers — it throws `AuthzAsserti
 ## See Also
 
 - [API_REFERENCE.md](../reference/API_REFERENCE.md) — auth marker per endpoint
-- [COMPLIANCE.md](../security/COMPLIANCE.md) — audit log for auth events
+- [COMPLIANCE.md](../security/COMPLIANCE.md) — log retention and no-log opt-outs
 - Source: `src/server/authz/`, `src/lib/api/requireManagementAuth.ts`

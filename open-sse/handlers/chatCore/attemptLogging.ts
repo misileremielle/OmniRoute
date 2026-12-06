@@ -19,10 +19,7 @@ import type {
  * call sites in the handler stay byte-identical; behaviour is unchanged.
  */
 
-import { extractProviderWarnings } from "@/lib/compliance/providerAudit";
-import { logAuditEvent } from "@/lib/compliance";
 import { emit } from "@/lib/events/eventBus";
-import { maybeLogToolCallSpecViolation } from "./toolCallSpecViolationAudit.ts";
 import type { RequestCompletedPayload, RequestFailedPayload } from "@/lib/events/types";
 import { saveCallLog, saveUpstreamHttpAttempt } from "@/lib/usageDb";
 import { captureReasoningSnapshotMeta } from "@/lib/usage/callLogs";
@@ -289,7 +286,6 @@ export function persistAttemptLogs(args: PersistAttemptLogsArgs, ctx: PersistAtt
     provider,
     connectionId,
     model,
-    skillRequestId,
     detailedLoggingEnabled,
     reqLogger,
     clientRawRequest,
@@ -323,34 +319,6 @@ export function persistAttemptLogs(args: PersistAttemptLogsArgs, ctx: PersistAtt
   const noLogReasoningSnapshot = noLogEnabled
     ? captureReasoningSnapshotMeta(retainedResponse)
     : null;
-
-  const providerWarnings = extractProviderWarnings(providerResponse, clientResponse, responseBody);
-  if (providerWarnings.length > 0) {
-    logAuditEvent({
-      action: "provider.warning",
-      actor: "system",
-      target: [provider, finalConnectionId].filter(Boolean).join(":") || provider || model,
-      resourceType: "provider_warning",
-      status: "warning",
-      requestId: skillRequestId,
-      details: {
-        provider,
-        model,
-        connectionId: finalConnectionId,
-        httpStatus: status,
-        warnings: providerWarnings,
-      },
-    });
-  }
-
-  maybeLogToolCallSpecViolation({
-    responseBody,
-    provider,
-    model,
-    connectionId: finalConnectionId,
-    httpStatus: status,
-    requestId: skillRequestId,
-  });
 
   const capturedPipeline = reqLogger?.getPipelinePayloads?.() ?? null;
   const pipelinePayloads = detailedLoggingEnabled ? (capturedPipeline ?? {}) : null;

@@ -59,7 +59,7 @@ export interface BankedResetPoolMember {
   weeklyRemainingPercent: number | null;
 }
 
-/** Redemptions counted from the audit log over the last 24 h. */
+/** Redemptions counted from banked_reset_redemptions over the last 24 h. */
 export interface BankedResetHistory {
   accountRedemptions24h: number;
   poolRedemptions24h: number;

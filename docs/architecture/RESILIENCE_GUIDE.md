@@ -291,8 +291,8 @@ per-account toggles: an in-scope account may claim only when the policy allows i
 skipped account is never listed), uses idempotency keys
 `auto-reset:<connectionId>:<yyyy-mm-dd>:<n>`, and backs an account off for 1 h after a
 failed listing or redemption. Every redemption, failure and dry-run decision is written to
-`audit_log` (`action: "bankedReset.redeem"`, no tokens or credit ids); the caps are counted
-from those rows, so they survive restarts. Successful redemptions also fire the
+`banked_reset_redemptions` (`src/lib/db/bankedResetRedemptions.ts`; no tokens or credit ids);
+the caps are counted from those rows, so they survive restarts. Successful redemptions also fire the
 `provider.reset_redeemed` webhook.
 
 Regression guards: `tests/unit/banked-reset-policy.test.ts`,

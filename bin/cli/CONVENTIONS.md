@@ -184,7 +184,6 @@ await withRuntime(async ({ kind, api, db }) => {
 Commands that mutate state (delete, reset, `--force`) **must**:
 
 - Ask for interactive confirmation (skipped with `--yes`).
-- POST to `/api/compliance/audit-log` when the server is up.
 - Support `--dry-run` (preview without effect).
 
 ## 10. Secrets

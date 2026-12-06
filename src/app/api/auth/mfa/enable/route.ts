@@ -7,7 +7,6 @@ import {
   NO_STORE_HEADERS,
   beginMfaAttempt,
   checkCurrentManagementPassword,
-  logMfaEvent,
   mfaErrorResponse,
   recordMfaFailure,
   type MfaAttempt,
@@ -52,7 +51,7 @@ export async function POST(request: Request) {
       return mfaErrorResponse(409, "Two-factor authentication is already enabled.");
     }
 
-    const started = await beginMfaAttempt(request, "auth.mfa.enable");
+    const started = await beginMfaAttempt(request);
     if (started.blocked) return started.blocked;
     attempt = started.attempt;
 
@@ -61,11 +60,7 @@ export async function POST(request: Request) {
       return mfaErrorResponse(403, "No password configured. Set a password first.");
     }
     if (passwordCheck === "invalid") {
-      return recordMfaFailure(attempt, {
-        action: "auth.mfa.enable_failed",
-        reason: "invalid_password",
-        message: "Invalid password.",
-      });
+      return recordMfaFailure(attempt, "Invalid password.");
     }
 
     const enrolled = await completeMfaEnrollment(
@@ -73,14 +68,11 @@ export async function POST(request: Request) {
       validation.data.code
     );
     if (!enrolled) {
-      return recordMfaFailure(attempt, {
-        action: "auth.mfa.enable_failed",
-        reason: "invalid_code",
-        message: "Invalid verification code. Check the authenticator app and try again.",
-      });
+      return recordMfaFailure(
+        attempt,
+        "Invalid verification code. Check the authenticator app and try again."
+      );
     }
-
-    logMfaEvent(attempt, "auth.mfa.enabled", { backupCodes: enrolled.backupCodes.length });
     return NextResponse.json(
       { success: true, backupCodes: enrolled.backupCodes },
       { headers: NO_STORE_HEADERS }

@@ -33,7 +33,6 @@ import type {
   ListKeyTemplatesResponse,
   TemplateReferenceIssue,
   TemplateWarning,
-  TemplateWarningCode,
 } from "@/shared/types/keyTemplates";
 import * as log from "@/sse/utils/logger";
 
@@ -92,15 +91,6 @@ function validatePolicy(policy: unknown, prefix = "policy"): KeyTemplatePolicy {
     });
   }
   return parsed.data as KeyTemplatePolicy;
-}
-
-async function audit(action: string, target: string, details: Record<string, unknown>) {
-  try {
-    const { logAuditEvent } = await import("@/lib/compliance");
-    logAuditEvent({ action, target, resourceType: "key_template", details });
-  } catch {
-    // Audit must never turn a committed write into a failure.
-  }
 }
 
 /** A corrupt policy does not hide other templates or prevent deleting its row by id. */
@@ -168,7 +158,6 @@ export async function createKeyTemplate(input: {
 }): Promise<KeyTemplate> {
   const policy = validatePolicy(input.policy);
   const template = storeTemplate(input.name, input.description ?? "", policy);
-  await audit("keyTemplate.create", template.id, { name: template.name, source: "policy" });
   backupDbFile("pre-write");
   return template;
 }
@@ -236,14 +225,6 @@ export async function createKeyTemplateFromKey(
     );
   }
   const template = storeTemplate(input.name, input.description ?? "", preview.policy);
-  await audit("keyTemplate.create", template.id, {
-    name: template.name,
-    source: "key",
-    sourceKeyId: input.fromKeyId,
-    acknowledged: preview.warnings
-      .filter((w) => w.requiresAcknowledgement)
-      .map((w) => w.code) as TemplateWarningCode[],
-  });
   backupDbFile("pre-write");
   return { template, warnings: preview.warnings };
 }
@@ -279,10 +260,6 @@ export async function updateKeyTemplate(
       `The template changed (current revision ${result.currentRevision}); reload and reapply your edits`
     );
   }
-  await audit("keyTemplate.update", id, {
-    revision: result.template.revision,
-    fields: Object.keys(input).filter((field) => field !== "revision"),
-  });
   backupDbFile("pre-write");
   return toTemplate(result.template);
 }
@@ -290,7 +267,6 @@ export async function updateKeyTemplate(
 export async function deleteKeyTemplate(id: string): Promise<boolean> {
   const deleted = deleteStoredTemplate(db(), id);
   if (deleted) {
-    await audit("keyTemplate.delete", id, {});
     backupDbFile("pre-write");
   }
   return deleted;

@@ -40,7 +40,7 @@ import { fileURLToPath } from "node:url";
 // `registerNodejs()` (src/instrumentation-node.ts) now calls
 // `ensureDbReadyForBoot()` — which pre-initializes sql.js when needed —
 // BEFORE any other startup step (ensureSecrets(), clearStaleCrashCooldowns(),
-// getSettings(), initAuditLog()) can reach `getDbInstance()`. No top-level
+// getSettings()) can reach `getDbInstance()`. No top-level
 // await anywhere in core.ts.
 
 async function importFreshCore() {
@@ -83,8 +83,8 @@ test("src/lib/db/core.ts has no top-level await (breaks esbuild's CJS require() 
 
 test(
   "registerNodejs() calls ensureDbReadyForBoot() before any startup step that " +
-    "reaches getDbInstance() (ensureSecrets/clearStaleCrashCooldowns/getSettings/" +
-    "initAuditLog) — closes the #7288/#7494 ordering gap at the real entrypoint",
+    "reaches getDbInstance() (ensureSecrets/clearStaleCrashCooldowns/getSettings) — " +
+    "closes the #7288/#7494 ordering gap at the real entrypoint",
   () => {
     const instrumentationPath = fileURLToPath(
       new URL("../../src/instrumentation-node.ts", import.meta.url)
@@ -105,7 +105,6 @@ test(
       "await ensureSecrets();",
       "clearStaleCrashCooldowns()",
       "await getSettings();",
-      "initAuditLog();",
     ]) {
       const touchIndex = source.indexOf(laterDbTouch, registerStart);
       assert.ok(touchIndex >= 0, `expected to find \`${laterDbTouch}\` in registerNodejs()`);
@@ -142,7 +141,7 @@ test(
     // awaits ensureDbReadyForBoot() -> ensureDbInitialized() (which itself
     // calls preInitSqlJs() when the sync drivers can't open the file) BEFORE
     // any other startup step (ensureSecrets() / clearStaleCrashCooldowns() /
-    // getSettings() / initAuditLog()) reaches getDbInstance().
+    // getSettings()) reaches getDbInstance().
     const { ensureDbReadyForBoot } = await import("../../src/instrumentation-node");
     try {
       await ensureDbReadyForBoot(coreModule.ensureDbInitialized);

@@ -3,7 +3,6 @@ import {
   CREDENTIAL_EXPORT_FORBIDDEN_MESSAGE,
   requireOperatorCredential,
 } from "@/lib/api/operatorCredential";
-import { getAuditRequestContext, logAuditEvent } from "@/lib/compliance/index";
 import { exportProviderTransferBundle } from "@/lib/transfer/providerTransfer";
 import { transferErrorResponse } from "@/lib/transfer/transferRouteErrors";
 import { isValidationFailure, validateBody } from "@/shared/validation/helpers";
@@ -34,17 +33,6 @@ export async function POST(request: Request) {
 
   try {
     const bundle = await exportProviderTransferBundle(validation.data);
-    const auditContext = getAuditRequestContext(request);
-    logAuditEvent({
-      action: "provider.credentials.exported",
-      actor: "admin",
-      target: "provider-transfer",
-      resourceType: "provider_credentials",
-      status: "success",
-      ipAddress: auditContext.ipAddress || undefined,
-      requestId: auditContext.requestId,
-      metadata: { via: "transfer", connectionIds: validation.data.connectionIds },
-    });
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
     return new NextResponse(JSON.stringify(bundle, null, 2), {
       status: 200,

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { getAuditRequestContext, logAuditEvent } from "@/lib/compliance/index";
+import { getClientIpFromRequest } from "@/lib/ipUtils";
 import { getCachedSettings } from "@/lib/db/settings";
 import { cookies } from "next/headers";
 import {
@@ -19,7 +19,6 @@ import {
   endLoginAttempt,
   recordLoginFailure,
 } from "@/server/auth/loginGuard";
-import { AUTHZ_HEADER_TRUSTED_PEER_IP } from "@/server/authz/headers";
 import {
   MFA_PENDING_COOKIE,
   getDashboardJwtSecret,
@@ -28,12 +27,7 @@ import {
 } from "@/shared/utils/dashboardSessionToken";
 import { isMfaRequiredForRequest } from "@/server/auth/dashboardMfa";
 import { mfaPendingCookieOptions } from "@/server/auth/mfaRouteSupport";
-import {
-  getLoginLockoutKey,
-  getLoginSourceScope,
-  isHostOperatorRequest,
-} from "@/server/auth/loginPeer";
-import { getRequestPeerLocality } from "@/shared/utils/apiAuth";
+import { getLoginLockoutKey, isHostOperatorRequest } from "@/server/auth/loginPeer";
 
 /**
  * Whether the module-level missing-JWT_SECRET warning should fire. It is
@@ -59,7 +53,7 @@ export const authRouteInternals = {
 };
 
 export async function POST(request: NextRequest) {
-  const auditContext = getAuditRequestContext(request);
+  const requestIp = getClientIpFromRequest(request);
   // Slot reserved by the guard while the password is verified; released on every exit.
   let heldSlotKey: string | null | undefined;
   let holdsSlot = false;
@@ -67,16 +61,6 @@ export async function POST(request: NextRequest) {
   try {
     // Fail-fast if JWT_SECRET is not configured
     if (!process.env.JWT_SECRET) {
-      logAuditEvent({
-        action: "auth.login.misconfigured",
-        actor: "system",
-        target: "dashboard-auth",
-        resourceType: "auth_session",
-        status: "failed",
-        ipAddress: auditContext.ipAddress || undefined,
-        requestId: auditContext.requestId,
-        metadata: { reason: "missing_jwt_secret" },
-      });
       return NextResponse.json(
         { error: "Server misconfigured: JWT_SECRET not set. Contact administrator." },
         { status: 500 }
@@ -108,11 +92,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid password payload" }, { status: 400 });
     }
     const settings = await getCachedSettings();
-    const trustedPeerIp = process.env.OMNIROUTE_PEER_STAMP_TOKEN
-      ? request.headers.get(AUTHZ_HEADER_TRUSTED_PEER_IP)
-      : null;
-    const clientIp = trustedPeerIp || auditContext.ipAddress || null;
-    const lockoutKey = getLoginLockoutKey(request, auditContext.ipAddress);
+    const lockoutKey = getLoginLockoutKey(request, requestIp);
     const oidcDisabledPassword =
       settings.oidcEnabled === true &&
       (settings.oidcDisablePasswordLogin === true ||
@@ -121,16 +101,6 @@ export async function POST(request: NextRequest) {
         process.env.OIDC_DISABLE_PASSWORD_LOGIN === "true");
 
     if (oidcDisabledPassword) {
-      logAuditEvent({
-        action: "auth.login.password_disabled_by_oidc",
-        actor: "anonymous",
-        target: "dashboard-auth",
-        resourceType: "auth_session",
-        status: "failed",
-        ipAddress: clientIp || undefined,
-        requestId: auditContext.requestId,
-        metadata: { reason: "password_login_disabled_when_oidc_active" },
-      });
       return NextResponse.json(
         { error: "Password login is disabled when OIDC is active. Please sign in with OIDC." },
         { status: 403 }
@@ -141,16 +111,6 @@ export async function POST(request: NextRequest) {
 
     const guardCheck = beginLoginAttempt(lockoutKey, { enabled: bruteForceEnabled });
     if (!guardCheck.allowed) {
-      logAuditEvent({
-        action: "auth.login.locked",
-        actor: "anonymous",
-        target: "dashboard-auth",
-        resourceType: "auth_session",
-        status: "failed",
-        ipAddress: clientIp || undefined,
-        requestId: auditContext.requestId,
-        metadata: { retryAfterSeconds: guardCheck.retryAfterSeconds || 0 },
-      });
       return NextResponse.json(
         { error: "Too many failed attempts. Try again later." },
         {
@@ -170,16 +130,6 @@ export async function POST(request: NextRequest) {
     const storedHash = getStoredManagementPassword(passwordState.settings);
 
     if (!storedHash) {
-      logAuditEvent({
-        action: "auth.login.setup_required",
-        actor: "anonymous",
-        target: "dashboard-auth",
-        resourceType: "auth_session",
-        status: "failed",
-        ipAddress: auditContext.ipAddress || undefined,
-        requestId: auditContext.requestId,
-        metadata: { reason: "missing_persisted_password" },
-      });
       return NextResponse.json(
         { error: "No password configured. Complete onboarding first.", needsSetup: true },
         { status: 403 }
@@ -187,11 +137,6 @@ export async function POST(request: NextRequest) {
     }
 
     const isValid = await verifyManagementPassword(password, storedHash);
-
-    // #8336: tag the origin scope so the audit view can distinguish a mistyped
-    // password from the host itself / the LAN (loopback / private) from a
-    // genuinely external attempt, instead of every failure reading as intrusion.
-    const sourceScope = getLoginSourceScope(request, auditContext.ipAddress);
 
     // #13679 (PR D, item #5): the well-known INITIAL_PASSWORD placeholder shipped
     // in .env.example / contrib/podman/omniroute.container / docker deploy
@@ -204,20 +149,6 @@ export async function POST(request: NextRequest) {
     // from the socket peer the authz pipeline stamped, not from forwarding
     // headers: a remote caller can send `X-Forwarded-For: 127.0.0.1` at will.
     if (isValid && isKnownInsecureManagementPassword(password) && !isHostOperatorRequest(request)) {
-      logAuditEvent({
-        action: "auth.login.insecure_default_blocked",
-        actor: "anonymous",
-        target: "dashboard-auth",
-        resourceType: "auth_session",
-        status: "failed",
-        ipAddress: auditContext.ipAddress || undefined,
-        requestId: auditContext.requestId,
-        metadata: {
-          reason: "well_known_default_password_non_loopback",
-          sourceScope,
-          peerLocality: getRequestPeerLocality(request),
-        },
-      });
       return NextResponse.json(
         {
           error:
@@ -247,16 +178,6 @@ export async function POST(request: NextRequest) {
           pendingToken,
           mfaPendingCookieOptions(useSecureCookie)
         );
-        logAuditEvent({
-          action: "auth.login.mfa_required",
-          actor: "anonymous",
-          target: "dashboard-auth",
-          resourceType: "auth_session",
-          status: "pending",
-          ipAddress: auditContext.ipAddress || undefined,
-          requestId: auditContext.requestId,
-          metadata: { sourceScope },
-        });
         return NextResponse.json({ success: false, mfaRequired: true });
       }
 
@@ -273,42 +194,11 @@ export async function POST(request: NextRequest) {
         maxAge: 60 * 60 * 24 * 30,
       });
 
-      logAuditEvent({
-        action: "auth.login.success",
-        actor: "admin",
-        target: "dashboard-auth",
-        resourceType: "auth_session",
-        status: "success",
-        ipAddress: auditContext.ipAddress || undefined,
-        requestId: auditContext.requestId,
-        metadata: {
-          hasStoredPassword: Boolean(storedHash),
-          passwordMigrated: passwordState.migrated,
-          secureCookie: useSecureCookie,
-        },
-      });
-
       clearLoginAttempts(lockoutKey);
       return NextResponse.json({ success: true });
     }
 
     const failureDecision = recordLoginFailure(lockoutKey, { enabled: bruteForceEnabled });
-
-    logAuditEvent({
-      action: "auth.login.failed",
-      actor: "anonymous",
-      target: "dashboard-auth",
-      resourceType: "auth_session",
-      status: "failed",
-      ipAddress: auditContext.ipAddress || undefined,
-      requestId: auditContext.requestId,
-      metadata: {
-        reason: "invalid_password",
-        lockedOut: failureDecision.allowed === false,
-        sourceScope,
-        internalOrigin: sourceScope === "loopback" || sourceScope === "private",
-      },
-    });
 
     if (!failureDecision.allowed) {
       return NextResponse.json(
@@ -323,18 +213,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid password" }, { status: 401 });
   } catch (error) {
     console.error("[AUTH] Login failed:", error);
-    logAuditEvent({
-      action: "auth.login.error",
-      actor: "system",
-      target: "dashboard-auth",
-      resourceType: "auth_session",
-      status: "failed",
-      ipAddress: auditContext.ipAddress || undefined,
-      requestId: auditContext.requestId,
-      metadata: {
-        message: error instanceof Error ? error.message : "unknown_error",
-      },
-    });
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   } finally {
     if (holdsSlot) endLoginAttempt(heldSlotKey);

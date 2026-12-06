@@ -4,7 +4,7 @@
  * The deployment-time environment key (`OMNIROUTE_API_KEY` / `ROUTER_API_KEY`)
  * is authenticated without ever being persisted: `getApiKeyMetadata()`
  * synthesizes its metadata and tags it with {@link SYNTHETIC_ENV_API_KEY_ID},
- * so downstream emitters (audit log, budgets, cost history, usage history)
+ * so downstream emitters (budgets, cost history, usage history)
  * can attribute its traffic to a stable id.
  *
  * Anything that decides whether an `api_key_id` is still owned MUST consult

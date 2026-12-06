@@ -1,7 +1,6 @@
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages } from "next-intl/server";
 
-import { normalizeComplianceEventTypes } from "@/i18n/request";
 import { pickMessages } from "@/i18n/pickMessages";
 
 /**
@@ -26,8 +25,6 @@ interface SectionI18nProviderProps {
 }
 
 export async function SectionI18nProvider({ namespaces, children }: SectionI18nProviderProps) {
-  const messages = normalizeComplianceEventTypes(
-    pickMessages((await getMessages()) as Record<string, unknown>, namespaces)
-  );
+  const messages = pickMessages((await getMessages()) as Record<string, unknown>, namespaces);
   return <NextIntlClientProvider messages={messages}>{children}</NextIntlClientProvider>;
 }

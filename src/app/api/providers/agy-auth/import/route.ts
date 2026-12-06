@@ -6,8 +6,6 @@ import {
   enrichWithAntigravityBackend,
   createConnectionFromAgyToken,
 } from "@/lib/oauth/utils/agyAuthImport";
-import { getAuditRequestContext, logAuditEvent } from "@/lib/compliance/index";
-import { getProviderAuditTarget } from "@/lib/compliance/providerAudit";
 import { sanitizeErrorMessage } from "@omniroute/open-sse/utils/error";
 import { importAgyAuthSchema } from "@/shared/validation/schemas";
 import { validateBody, isValidationFailure } from "@/shared/validation/helpers";
@@ -28,8 +26,6 @@ function sanitizeConnectionForResponse(connection: Record<string, unknown>) {
 export async function POST(request: Request) {
   const authError = await requireManagementAuth(request);
   if (authError) return authError;
-
-  const auditContext = getAuditRequestContext(request);
 
   let body: unknown;
   try {
@@ -64,29 +60,16 @@ export async function POST(request: Request) {
       overwriteExisting,
     });
 
-    logAuditEvent({
-      action: "provider.credentials.imported",
-      actor: "admin",
-      target: getProviderAuditTarget(connection),
-      resourceType: "provider_credentials",
-      status: "success",
-      ipAddress: auditContext.ipAddress || undefined,
-      requestId: auditContext.requestId,
-      metadata: {
-        provider: "agy",
-        created,
-        email: enriched.email || email,
-        hasProjectId: !!enriched.projectId,
-      },
-    });
-
     return NextResponse.json({
       connection: sanitizeConnectionForResponse(connection as Record<string, unknown>),
       created,
     });
   } catch (error) {
     if (error instanceof AgyAuthFileError) {
-      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+      return NextResponse.json(
+        { error: error.message, code: error.code },
+        { status: error.status }
+      );
     }
     return NextResponse.json(
       { error: sanitizeErrorMessage(error) || "Failed to import Antigravity CLI auth" },

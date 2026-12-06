@@ -119,7 +119,6 @@ Custom guardrails register via `registerGuardrail(new MyGuardrail())`. The model
 | ------------------ | ----------------------------------------------------------- |
 | **Log Retention**  | Automatic cleanup after `CALL_LOG_RETENTION_DAYS`           |
 | **No-Log Opt-out** | Per API key `noLog` flag disables request logging           |
-| **Audit Log**      | Administrative actions tracked in `audit_log` table         |
 | **Zod Validation** | All API inputs validated with Zod v4 schemas at module load |
 
 ---
@@ -226,7 +225,7 @@ for the publishing recipe.
 
 - [`docs/architecture/AUTHZ_GUIDE.md`](docs/architecture/AUTHZ_GUIDE.md) — authorization pipeline
 - [`docs/security/GUARDRAILS.md`](docs/security/GUARDRAILS.md) — guardrails framework
-- [`docs/security/COMPLIANCE.md`](docs/security/COMPLIANCE.md) — audit log and retention
+- [`docs/security/COMPLIANCE.md`](docs/security/COMPLIANCE.md) — log retention and no-log opt-outs
 - [`docs/security/PUBLIC_CREDS.md`](docs/security/PUBLIC_CREDS.md) — **mandatory** pattern for public upstream credentials
 - [`docs/security/ERROR_SANITIZATION.md`](docs/security/ERROR_SANITIZATION.md) — **mandatory** pattern for error responses
 - [`docs/security/SOCKET_DEV_FINDINGS.md`](docs/security/SOCKET_DEV_FINDINGS.md) — maintainer attestation for supply-chain scanner findings

@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { getAuditRequestContext, logAuditEvent } from "@/lib/compliance/index";
 import { createErrorResponse, createErrorResponseFromUnknown } from "@/lib/api/errorResponse";
 import { requireManagementAuth } from "@/lib/api/requireManagementAuth";
 import { createSyncTokenSchema, parseSyncTokenTtlMs } from "@/shared/validation/schemas";
@@ -32,8 +31,6 @@ export async function POST(request: Request) {
   // dashboard session or the local CLI — the `manage` scope of an API key is not enough.
   const issuerVerdict = await authorizeSyncTokenIssuer(request);
   if (issuerVerdict.ok === false) return issuerVerdict.response;
-
-  const auditContext = getAuditRequestContext(request);
 
   let rawBody;
   try {
@@ -71,17 +68,6 @@ export async function POST(request: Request) {
       createdAt: issued.record.createdAt,
       updatedAt: issued.record.updatedAt,
     };
-
-    logAuditEvent({
-      action: "sync.token.created",
-      actor: "admin",
-      target: issued.record.name,
-      resourceType: "sync_token",
-      status: "success",
-      ipAddress: auditContext.ipAddress || undefined,
-      requestId: auditContext.requestId,
-      metadata: tokenSummary,
-    });
 
     return NextResponse.json(
       {

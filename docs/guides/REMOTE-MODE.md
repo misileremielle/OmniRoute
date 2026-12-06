@@ -431,7 +431,7 @@ omniroute contexts remove 192-168-0-15 --yes   # drop the local context (even if
 ## Security notes
 
 - Token plaintext is shown once; only the SHA-256 hash is persisted (same as API keys).
-- `omniroute connect` reuses the login brute-force lockout + audit logging.
+- `omniroute connect` reuses the login brute-force lockout.
 - Prefer HTTPS or a Tailnet for the transport; a bare host defaults to `http://`
   for LAN/Tailscale convenience — pass a full `https://…` URL for TLS.
 - The preferred local context file is `~/.omniroute/config.json` (`chmod 600`)

@@ -3,7 +3,7 @@
  *
  * Once a minute, for every active, in-scope Codex / Claude OAuth account whose credit type
  * is on, decideBankedReset() (src/lib/usage/bankedResetPolicy.ts) decides from the quota
- * cache and the audit history whether a banked reset credit should be redeemed, only
+ * cache and the redemption history whether a banked reset credit should be redeemed, only
  * recorded (dry-run), or left alone. The decision runs before any upstream call, so a skip
  * never lists credits:
  *   - walled accounts come first and are listed only when the policy would act;
@@ -15,8 +15,8 @@
  * history is re-read and the decision re-made, and the slot is reserved in that same
  * synchronous step (reserveBankedResetSlot, shared with the Claude request-path gate), so
  * a claim made while the listing was in flight is respected. A failed listing or
- * redemption backs the account off for 1 h. Outcomes go to the audit log (and the webhook
- * on success) through bankedResetAudit.ts; skip decisions are only logged at debug level.
+ * redemption backs the account off for 1 h. Outcomes go to banked_reset_redemptions (and the
+ * webhook on success) through bankedResetAudit.ts; skip decisions are only logged at debug level.
  *
  * Every external effect is behind an injectable `deps` object and the tick takes an
  * injectable `now()` clock, so tests run without timers, DB or network (same shape as
@@ -318,7 +318,7 @@ function isListingMemoised(
   return decide(ctx, candidate, history, memo.credit.expiresAt ?? null).action === "skip";
 }
 
-/** List the account's credits; on error back the account off (no audit row). */
+/** List the account's credits; on error back the account off (no redemption row). */
 async function listCredit(
   ctx: TickContext,
   candidate: BankedResetCandidate
@@ -338,7 +338,7 @@ async function listCredit(
 }
 
 /**
- * Record a dry-run, or redeem and record its outcome. Exactly one audit row either way.
+ * Record a dry-run, or redeem and record its outcome. Exactly one redemption row either way.
  * Runs synchronously up to the redemption call, so the reservation is taken in the same
  * step as the caller's re-decision; it is released once the outcome row is written.
  */

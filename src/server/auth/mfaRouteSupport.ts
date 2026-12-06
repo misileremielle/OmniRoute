@@ -8,8 +8,8 @@
  */
 import { NextResponse } from "next/server";
 import { buildErrorBody } from "@omniroute/open-sse/utils/error.ts";
-import { getAuditRequestContext, logAuditEvent } from "@/lib/compliance/index";
 import { getCachedSettings } from "@/lib/db/readCache";
+import { getClientIpFromRequest } from "@/lib/ipUtils";
 import {
   ensurePersistentManagementPasswordHash,
   getStoredManagementPassword,
@@ -89,8 +89,6 @@ export function mfaPendingCookieOptions(secure: boolean, maxAge = MFA_PENDING_MA
 export interface MfaAttempt {
   lockoutKey: string | null;
   bruteForceEnabled: boolean;
-  ipAddress: string | null;
-  requestId: string;
   release(): void;
 }
 
@@ -99,28 +97,16 @@ export interface MfaAttempt {
  * caller returns it as-is; otherwise it MUST call `attempt.release()` once done.
  */
 export async function beginMfaAttempt(
-  request: Request,
-  auditAction: string
+  request: Request
 ): Promise<
   { attempt: MfaAttempt; blocked?: undefined } | { attempt?: undefined; blocked: Response }
 > {
-  const audit = getAuditRequestContext(request);
   const settings = await getCachedSettings();
   const bruteForceEnabled = settings.bruteForceProtection !== false;
-  const lockoutKey = getLoginLockoutKey(request, audit.ipAddress || null);
+  const lockoutKey = getLoginLockoutKey(request, getClientIpFromRequest(request) || null);
 
   const decision = beginLoginAttempt(lockoutKey, { enabled: bruteForceEnabled });
   if (!decision.allowed) {
-    logAuditEvent({
-      action: `${auditAction}.locked`,
-      actor: "anonymous",
-      target: "dashboard-auth",
-      resourceType: "auth_session",
-      status: "failed",
-      ipAddress: audit.ipAddress || undefined,
-      requestId: audit.requestId,
-      metadata: { retryAfterSeconds: decision.retryAfterSeconds || 0 },
-    });
     return { blocked: tooManyAttempts(decision.retryAfterSeconds) };
   }
 
@@ -129,8 +115,6 @@ export async function beginMfaAttempt(
     attempt: {
       lockoutKey,
       bruteForceEnabled,
-      ipAddress: audit.ipAddress || null,
-      requestId: audit.requestId,
       release() {
         if (released) return;
         released = true;
@@ -141,23 +125,10 @@ export async function beginMfaAttempt(
 }
 
 /** Count a wrong password or code against the peer and answer 401 (or 429 once locked). */
-export function recordMfaFailure(
-  attempt: MfaAttempt,
-  failure: { action: string; reason: string; message: string }
-): Response {
+export function recordMfaFailure(attempt: MfaAttempt, message: string): Response {
   const decision = recordLoginFailure(attempt.lockoutKey, { enabled: attempt.bruteForceEnabled });
-  logAuditEvent({
-    action: failure.action,
-    actor: "anonymous",
-    target: "dashboard-auth",
-    resourceType: "auth_session",
-    status: "failed",
-    ipAddress: attempt.ipAddress || undefined,
-    requestId: attempt.requestId,
-    metadata: { reason: failure.reason, lockedOut: decision.allowed === false },
-  });
   if (!decision.allowed) return tooManyAttempts(decision.retryAfterSeconds);
-  return mfaErrorResponse(401, failure.message);
+  return mfaErrorResponse(401, message);
 }
 
 /** Re-authenticate with the current management password (enrollment and disable need it). */
@@ -168,21 +139,4 @@ export async function checkCurrentManagementPassword(
   const hash = getStoredManagementPassword(state.settings);
   if (!hash) return "missing";
   return (await verifyManagementPassword(password, hash)) ? "ok" : "invalid";
-}
-
-export function logMfaEvent(
-  attempt: Pick<MfaAttempt, "ipAddress" | "requestId">,
-  action: string,
-  metadata: Record<string, unknown> = {}
-): void {
-  logAuditEvent({
-    action,
-    actor: "admin",
-    target: "dashboard-auth",
-    resourceType: "auth_session",
-    status: "success",
-    ipAddress: attempt.ipAddress || undefined,
-    requestId: attempt.requestId,
-    metadata,
-  });
 }

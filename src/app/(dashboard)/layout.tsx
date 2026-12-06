@@ -3,7 +3,6 @@ import { NextIntlClientProvider } from "next-intl";
 import { getMessages } from "next-intl/server";
 
 import routeNamespaces from "@/i18n/routeNamespaces.generated.json";
-import { normalizeComplianceEventTypes } from "@/i18n/request";
 import { pickMessages } from "@/i18n/pickMessages";
 import { resolveDashboardLocalAccess } from "@/lib/security/dashboardLocalAccess";
 import { DashboardLayout } from "@/shared/components";
@@ -23,8 +22,9 @@ import { LocalOnlyAccessProvider } from "@/shared/hooks/useLocalOnlyAccess";
  * features to replace with a notice (`useLocalOnlyBlocked`).
  */
 export default async function DashboardRootLayout({ children }: { children: React.ReactNode }) {
-  const messages = normalizeComplianceEventTypes(
-    pickMessages((await getMessages()) as Record<string, unknown>, routeNamespaces.chrome)
+  const messages = pickMessages(
+    (await getMessages()) as Record<string, unknown>,
+    routeNamespaces.chrome
   );
   const sidebarDefaultOpen = (await cookies()).get("ci_sidebar_state")?.value !== "0";
   const localOnlyAccess = resolveDashboardLocalAccess(await headers());

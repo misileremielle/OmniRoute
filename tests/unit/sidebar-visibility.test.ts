@@ -14,7 +14,7 @@ function sectionItems(sectionId: string) {
   return sidebarVisibility.getSectionItems(section);
 }
 
-test("system sidebar items: monitoring has the logs/audit/system groups", () => {
+test("system sidebar items: monitoring has the logs/system groups", () => {
   const items = sectionItems("monitoring");
   assert.deepEqual(
     items.map((item) => item.id),
@@ -23,7 +23,6 @@ test("system sidebar items: monitoring has the logs/audit/system groups", () => 
       "logs-proxy",
       "logs-console",
       "logs-timeline",
-      "audit",
       "health",
       "runtime",
       "resilience-connections",

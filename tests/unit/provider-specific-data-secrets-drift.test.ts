@@ -1,8 +1,7 @@
 // ONE allowlist — PROVIDER_SPECIFIC_SECRET_FIELDS — names the credential-bearing
-// `providerSpecificData` fields. Three consumers read it and must not drift from each
-// other: the at-rest encryptor (encryptConnectionFields, #16863), the API response
-// sanitizer (strips them, masks the list-valued pool like `apiKey`) and the compliance audit
-// summary. Every assertion below iterates
+// `providerSpecificData` fields. Two consumers read it and must not drift from each
+// other: the at-rest encryptor (encryptConnectionFields, #16863) and the API response
+// sanitizer (strips them, masks the list-valued pool like `apiKey`). Every assertion below iterates
 // the live constant, so a field added to the list is automatically checked on every side.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -15,8 +14,6 @@ const { encryptConnectionFields, decryptConnectionFields, looksEncrypted } =
   await import("../../src/lib/db/encryption.ts");
 const { sanitizeProviderSpecificDataForResponse, PROVIDER_SPECIFIC_DATA_MASKED_LIST_FIELDS } =
   await import("../../src/lib/providers/requestDefaults.ts");
-const { summarizeProviderConnectionForAudit } =
-  await import("../../src/lib/compliance/providerAudit.ts");
 const apiKeyMask = await import("../../src/shared/utils/apiKeyMask.ts");
 const apiKeyExposure = await import("../../src/lib/apiKeyExposure.ts");
 
@@ -132,17 +129,6 @@ test("encryptConnectionFields envelopes every declared field — each string of 
     assert.deepEqual(psdOf(twice), atRest, `${key}: double encryption`);
 
     assert.deepEqual(psdOf(decryptConnectionFields(stored)), input, `${key}: round-trip mismatch`);
-  }
-});
-
-test("the compliance audit strips every declared field, ciphertext or legacy plaintext", () => {
-  for (const key of PROVIDER_SPECIFIC_SECRET_FIELDS) {
-    const row = { id: "audit-drift", provider: "openai", providerSpecificData: fixtureFor(key) };
-    for (const candidate of [row, encryptConnectionFields({ ...row })]) {
-      const audit = summarizeProviderConnectionForAudit(candidate);
-      assert.deepEqual(audit?.providerSpecificData, { workspaceId: "ws-visible", count: 2 }, key);
-      assert.ok(!JSON.stringify(audit).includes(SECRET), `${key}: secret reached the audit record`);
-    }
   }
 });
 

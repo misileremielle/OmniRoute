@@ -3,7 +3,6 @@ import {
   CREDENTIAL_EXPORT_FORBIDDEN_MESSAGE,
   requireOperatorCredential,
 } from "@/lib/api/operatorCredential";
-import { getAuditRequestContext, logAuditEvent } from "@/lib/compliance/index";
 import { applyProviderTransfer } from "@/lib/transfer/providerTransfer";
 import { transferErrorResponse } from "@/lib/transfer/transferRouteErrors";
 import { isValidationFailure, validateBody } from "@/shared/validation/helpers";
@@ -34,29 +33,11 @@ export async function POST(request: Request) {
 
   try {
     const { bundle, passphrase, decisions } = validation.data;
-    const { writes, ...result } = await applyProviderTransfer(bundle, passphrase, decisions);
-    const auditContext = getAuditRequestContext(request);
-    for (const write of writes) {
-      const connection = write.connection;
-      logAuditEvent({
-        action:
-          write.outcome === "created"
-            ? "provider.credentials.created"
-            : "provider.credentials.updated",
-        actor: "admin",
-        target: typeof connection.provider === "string" ? connection.provider : "provider",
-        resourceType: "provider_credentials",
-        status: "success",
-        ipAddress: auditContext.ipAddress || undefined,
-        requestId: auditContext.requestId,
-        metadata: {
-          via: "transfer",
-          connectionId: connection.id ?? null,
-          provider: connection.provider ?? null,
-          authType: connection.authType ?? null,
-        },
-      });
-    }
+    const { writes: _writes, ...result } = await applyProviderTransfer(
+      bundle,
+      passphrase,
+      decisions
+    );
     return NextResponse.json(result);
   } catch (error) {
     return transferErrorResponse(error, "Failed to import the transfer file");

@@ -48,7 +48,7 @@ makes them discoverable without navigating through observability tooling.
 
 ## Monitoring section (reorganized)
 
-The Monitoring section has **3 subgroups**:
+The Monitoring section has **2 subgroups**:
 
 ```
 Monitoring
@@ -56,10 +56,6 @@ Monitoring
 │   ├── Logs (all)
 │   ├── Proxy Logs
 │   └── Console Logs
-├── Audit group
-│   ├── Audit Log
-│   ├── MCP Audit
-│   └── A2A Audit
 └── System group
     ├── Health
     └── Runtime
@@ -70,37 +66,23 @@ Monitoring
 | Before                                                                           | After                                        |
 | -------------------------------------------------------------------------------- | -------------------------------------------- |
 | Costs Parameters group in Monitoring                                             | Moved to Costs section                       |
-| Flat list: Logs, Activity (logs), Audit, Health, Runtime, Pricing, Budget, Quota | Structured 3-group + dedicated Costs section |
+| Flat list: Logs, Activity (logs), Audit, Health, Runtime, Pricing, Budget, Quota | Structured 2-group + dedicated Costs section |
 
 ---
 
 ## Removed: Activity feed
 
 The fork removed the Activity feed page (`/dashboard/activity`) and its
-`/dashboard/logs/activity` redirect. Audit events remain in the Audit Log
-(`/dashboard/audit`). The sidebar ids `activity` and `logs-activity` stay in
+`/dashboard/logs/activity` redirect. The sidebar ids `activity` and `logs-activity` stay in
 `HIDEABLE_SIDEBAR_ITEM_IDS` so saved sidebar settings that name them still validate.
 
-### High-Level Actions allowlist
+## Removed: Audit Log
 
-Defined in `src/lib/audit/highLevelActions.ts`. It marks the high-level audit
-events (`GET /api/compliance/audit-log?level=high`). The allowlist includes:
-
-- Provider add/remove/test events
-- Combo create/update/delete
-- API key lifecycle (create, revoke, rotate)
-- Budget threshold reached
-- Auth login/logout
-- Cloud agent session creation
-- Webhook create/delete
-- Quota pool/plan changes (`quota.*` actions, Group B)
-- Platform events (update, deploy)
-- Skill install/remove
-
-### Adding a new high-level action
-
-Edit `src/lib/audit/highLevelActions.ts` and add the action string to
-`HIGH_LEVEL_ACTIONS`. This requires a PR (the list is code, not DB-configurable).
+The fork removed the admin audit log: the `/dashboard/audit` page, the Audit
+sidebar group, `GET /api/compliance/audit-log`, the high-level actions allowlist
+and the `audit_log` table. The sidebar id `audit` stays in
+`HIDEABLE_SIDEBAR_ITEM_IDS`, and the group id `audit` in the sidebar group list,
+so saved sidebar settings that name them still validate.
 
 ---
 

@@ -1,9 +1,8 @@
 /**
  * Where a login attempt comes from, judged from the socket peer the authz pipeline stamps
  * on the request. X-Forwarded-For, X-Real-IP and CF-Connecting-IP are chosen by the caller,
- * so they may end up in the audit log but never decide a lockout key or a locality gate.
+ * so they never decide a lockout key or a locality gate.
  */
-import { classifyIpScope, type IpScope } from "@/lib/ipUtils";
 import { AUTHZ_HEADER_TRUSTED_PEER_IP } from "@/server/authz/headers";
 import { classifyHostLocality } from "@/server/authz/routeGuard";
 import { getRequestPeerLocality } from "@/shared/utils/apiAuth";
@@ -19,13 +18,6 @@ const UNKNOWN_PEER_KEY = "__unknown_peer__";
 export function getLoginLockoutKey(request: Request, forwardedIp: string | null): string | null {
   if (!process.env.OMNIROUTE_PEER_STAMP_TOKEN) return forwardedIp;
   return request.headers.get(AUTHZ_HEADER_TRUSTED_PEER_IP) || UNKNOWN_PEER_KEY;
-}
-
-/** Origin tag for audit rows, from the stamped peer rather than a forwarded address. */
-export function getLoginSourceScope(request: Request, forwardedIp: string | null): IpScope {
-  if (!process.env.OMNIROUTE_PEER_STAMP_TOKEN) return classifyIpScope(forwardedIp);
-  const locality = getRequestPeerLocality(request);
-  return locality === "loopback" ? "loopback" : locality === "lan" ? "private" : "public";
 }
 
 /**

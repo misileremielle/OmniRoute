@@ -105,13 +105,3 @@ export const QuotaPreviewQuerySchema = z.object({
   estimatedUsd: z.coerce.number().nonnegative().optional(),
   estimatedRequests: z.coerce.number().int().nonnegative().optional(),
 });
-
-export const AuditLogQuerySchema = z.object({
-  action: z.string().optional(),
-  actor: z.string().optional(),
-  level: z.enum(["high", "all"]).default("all"),
-  from: z.string().datetime().optional(),
-  to: z.string().datetime().optional(),
-  limit: z.coerce.number().int().min(1).max(500).default(50),
-  offset: z.coerce.number().int().min(0).max(10_000).default(0),
-});

@@ -24,7 +24,6 @@ const STAMP_TOKEN = "default-pw-peer-stamp-token";
 process.env.OMNIROUTE_PEER_STAMP_TOKEN = STAMP_TOKEN;
 
 const core = await import("../../src/lib/db/core.ts");
-const compliance = await import("../../src/lib/compliance/index.ts");
 const pipeline = await import("../../src/server/authz/pipeline.ts");
 const { PEER_IP_HEADER, VIA_PROXY_HEADER, AUTHZ_HEADER_TRUSTED_PEER_IP } =
   await import("../../src/server/authz/headers.ts");
@@ -152,46 +151,13 @@ test("a same-host proxy that adds no forwarding headers is refused when it passe
   assert.equal((await connect("CHANGEME", silentProxy)).status, 403);
 });
 
-test("the blocked-login audit row describes the peer, not the forwarded address", async () => {
-  const remote: Caller = {
-    peerIp: "203.0.113.9",
-    forwardedFor: "127.0.0.1",
-    host: "omniroute.example",
-  };
-  await login("CHANGEME", remote);
-  const [entry] = compliance.getAuditLog({
-    action: "auth.login.insecure_default_blocked",
-    limit: 1,
-  });
-  assert.ok(entry, "expected an insecure_default_blocked audit entry");
-  const metadata = entry.metadata as Record<string, unknown>;
-  assert.equal(metadata.sourceScope, "public");
-  assert.equal(metadata.peerLocality, "remote");
-});
-
-test("a wrong password from a remote peer forging X-Forwarded-For is not tagged internal", async () => {
+test("a wrong password from a remote peer forging X-Forwarded-For gets 401", async () => {
   const remote: Caller = {
     peerIp: "203.0.113.10",
     forwardedFor: "127.0.0.1",
     host: "omniroute.example",
   };
   assert.equal((await login("wrong-password", remote)).status, 401);
-  const [entry] = compliance.getAuditLog({ action: "auth.login.failed", limit: 1 });
-  const metadata = entry.metadata as Record<string, unknown>;
-  assert.equal(metadata.sourceScope, "public");
-  assert.equal(metadata.internalOrigin, false);
-});
-
-test("the cli/connect audit rows keep the forwarded client address", async () => {
-  const remote: Caller = {
-    peerIp: "127.0.0.1",
-    viaProxy: true,
-    forwardedFor: "198.51.100.77",
-    host: "omniroute.example",
-  };
-  assert.equal((await connect("wrong-password", remote)).status, 401);
-  const [entry] = compliance.getAuditLog({ action: "cli.connect.failed", limit: 1 });
-  assert.equal(entry.ip_address, "198.51.100.77");
 });
 
 async function lockoutStatuses(

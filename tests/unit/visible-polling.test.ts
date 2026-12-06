@@ -2,10 +2,6 @@ import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
 
 import { isTabVisible, startVisiblePolling } from "../../src/shared/utils/visiblePolling.ts";
-import {
-  getNormalizedLocaleMessages,
-  normalizeComplianceEventTypes,
-} from "../../src/i18n/request.ts";
 
 type Listener = () => void;
 
@@ -74,12 +70,4 @@ test("does not poll if stopped before the first tick", async () => {
   stop();
   await flush();
   assert.equal(calls, 0);
-});
-
-test("normalized catalogs are computed once per loaded catalog", () => {
-  const catalog = { compliance: { eventTypes: { "auth.login": "Login" } } };
-  const first = getNormalizedLocaleMessages(catalog);
-  assert.equal(getNormalizedLocaleMessages(catalog), first, "second read must reuse the result");
-  assert.deepEqual(first, normalizeComplianceEventTypes(catalog));
-  assert.notEqual(getNormalizedLocaleMessages({ ...catalog }), first);
 });

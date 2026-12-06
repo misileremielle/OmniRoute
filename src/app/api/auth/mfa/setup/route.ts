@@ -46,7 +46,7 @@ export async function POST(request: Request) {
       return mfaErrorResponse(409, "Two-factor authentication is already enabled.");
     }
 
-    const started = await beginMfaAttempt(request, "auth.mfa.setup");
+    const started = await beginMfaAttempt(request);
     if (started.blocked) return started.blocked;
     attempt = started.attempt;
 
@@ -55,11 +55,7 @@ export async function POST(request: Request) {
       return mfaErrorResponse(403, "No password configured. Set a password first.");
     }
     if (passwordCheck === "invalid") {
-      return recordMfaFailure(attempt, {
-        action: "auth.mfa.setup_failed",
-        reason: "invalid_password",
-        message: "Invalid password.",
-      });
+      return recordMfaFailure(attempt, "Invalid password.");
     }
 
     const enrollment = await createMfaEnrollment();

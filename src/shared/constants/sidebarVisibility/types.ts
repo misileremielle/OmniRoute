@@ -52,8 +52,6 @@ export const HIDEABLE_SIDEBAR_ITEM_IDS = [
   "costs-free-tiers",
   "costs-quota-share",
   "costs-teams",
-  // Monitoring > Audit
-  "audit",
   // Dev Tools
   "search-tools",
   // Configuration
@@ -76,6 +74,7 @@ export const HIDEABLE_SIDEBAR_ITEM_IDS = [
   "analytics-utilization",
   "conversations",
   "discovery",
+  "audit",
 ] as const;
 
 export type HideableSidebarItemId = (typeof HIDEABLE_SIDEBAR_ITEM_IDS)[number];

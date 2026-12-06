@@ -136,7 +136,7 @@ function createWorld(options: WorldOptions = {}) {
       return world.rows;
     },
     sinks: {
-      logAuditEvent: (entry: AuditEntry) => {
+      recordRedemption: (entry: AuditEntry) => {
         audit.push(entry);
         world.rows.push({
           action: entry.action,

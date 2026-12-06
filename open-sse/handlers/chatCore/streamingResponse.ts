@@ -84,8 +84,6 @@ import { getExecutionConnectionId } from "../chatCore/executionCredentials.ts";
 
 import { prepareUpstreamBody } from "../chatCore/upstreamBody.ts";
 
-import { logAuditEvent } from "@/lib/compliance";
-
 import { trackPendingRequest, appendRequestLog } from "@/lib/usageDb";
 import { updatePendingScope } from "@/lib/usage/pendingRequestScope";
 
@@ -330,19 +328,6 @@ async function runStreamingResponseInner(deps: StreamingDeps) {
             null;
           if (!key) return;
           deleteSessionAccountAffinityBestEffort(key, "codex");
-        },
-        onAuditAccountRotation: (params) => {
-          logAuditEvent({
-            action: params.action,
-            actor: apiKeyInfo?.name || "system",
-            target: params.newConnectionId,
-            details: {
-              failed_connection_id: params.failedConnectionId,
-              new_connection_id: params.newConnectionId,
-              attempt: params.attempt,
-              retry_after_ms: params.retryAfterMs,
-            },
-          });
         },
       },
       sendProviderAttempt: (modelToCall, allowDedup, rejected) =>

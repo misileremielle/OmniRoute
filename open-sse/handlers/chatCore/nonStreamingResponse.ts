@@ -143,7 +143,6 @@ export async function runNonStreamingResponse(deps: NonStreamingDeps) {
     isSemaphoreCapacityError,
     isServerOwnedToolLoopEnabled,
     log,
-    logAuditEvent,
     managedLease,
     managedLeaseFenceErrorResult,
     markAccountSemaphoreBlocked,
@@ -329,19 +328,6 @@ export async function runNonStreamingResponse(deps: NonStreamingDeps) {
               null;
             if (!key) return;
             deleteSessionAccountAffinityBestEffort(key, "codex");
-          },
-          onAuditAccountRotation: (params) => {
-            logAuditEvent({
-              action: params.action,
-              actor: apiKeyInfo?.name || "system",
-              target: params.newConnectionId,
-              details: {
-                failed_connection_id: params.failedConnectionId,
-                new_connection_id: params.newConnectionId,
-                attempt: params.attempt,
-                retry_after_ms: params.retryAfterMs,
-              },
-            });
           },
         },
         sendProviderAttempt: (modelToCall, allowDedup, rejection) =>

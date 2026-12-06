@@ -33,8 +33,6 @@ import { requireManagementAuth } from "@/lib/api/requireManagementAuth";
 import { maskSecretSettings, unchangedSecretSettingKeys } from "@/lib/api/settingsSecrets";
 import { requireOperatorCredential } from "@/lib/api/operatorCredential";
 import { isPaidModelTarget } from "@/shared/utils/freeModels";
-import { getAuditRequestContext, logAuditEvent } from "@/lib/compliance";
-import { deriveSettingsAuditActor, emitSettingsFailureAudit } from "@/lib/api/settingsAudit";
 import {
   DASHBOARD_SESSION_COOKIE,
   REVOKED_SESSIONS_SETTING,
@@ -130,31 +128,19 @@ function touchesOperatorOnlySettings(body: Record<string, unknown>): boolean {
   );
 }
 
-/** 403 (audited as OPERATOR_REQUIRED) when a machine credential touches security policy. */
+/** 403 when a machine credential touches security policy. */
 async function rejectMachineSecurityPolicyWrite(
   request: Request,
-  body: Record<string, unknown>,
-  actor: string,
-  attemptedKeys: string[]
+  body: Record<string, unknown>
 ): Promise<Response | null> {
   if (!touchesOperatorOnlySettings(body)) return null;
   const verdict = await requireOperatorCredential(request, {
     forbiddenMessage: SECURITY_POLICY_FORBIDDEN_MESSAGE,
   });
   if (verdict.ok === false) {
-    emitSettingsFailureAudit(request, actor, "OPERATOR_REQUIRED", attemptedKeys);
     return verdict.response;
   }
   return null;
-}
-
-/** List of top-level body keys the operator attempted to change (audit context). */
-function attemptedKeysOf(body: Record<string, unknown> | null | undefined): string[] {
-  if (!body || typeof body !== "object") return [];
-  return Object.keys(body).filter(
-    (k) =>
-      k !== "currentPassword" && k !== "newPassword" && k !== "password" && k !== "expectedRevision"
-  );
 }
 
 export async function GET(request: Request) {
@@ -333,15 +319,11 @@ export async function PATCH(request: Request) {
   const authError = await requireManagementAuth(request);
   if (authError) return authError;
 
-  // Derive actor + raw body once so the rejection paths can audit consistently.
-  const actor = await deriveSettingsAuditActor(request);
   let rawBody: Record<string, unknown> = {};
   try {
     rawBody = (await request.json()) as Record<string, unknown>;
   } catch {
-    // Malformed JSON — surface a zod-style failure path so the rejection
-    // is auditable like every other 400.
-    emitSettingsFailureAudit(request, actor, "INVALID_JSON", []);
+    // Malformed JSON: answer like every other 400.
     return NextResponse.json(
       { error: { code: "INVALID_JSON", message: "Request body is not valid JSON" } },
       { status: 400 }
@@ -349,31 +331,17 @@ export async function PATCH(request: Request) {
   }
   if (!rawBody || typeof rawBody !== "object" || Array.isArray(rawBody)) {
     // Valid JSON that is not an object (`null`, a string, a number): nothing to read keys from.
-    emitSettingsFailureAudit(request, actor, "INVALID_BODY", []);
     return NextResponse.json(
       { error: { code: "INVALID_BODY", message: "Request body must be a JSON object" } },
       { status: 400 }
     );
   }
-  const attemptedKeys = attemptedKeysOf(rawBody);
   const expectedRevision = parseExpectedRevision(request, rawBody);
 
   try {
     // Zod validation
     const validation = validateBody(updateSettingsSchema, rawBody);
     if (isValidationFailure(validation)) {
-      // Detect spawn-capable prefix rejection (spec AC-8) so the audit row
-      // names the correct error code; otherwise fall back to the generic
-      // validation-failure label.
-      const isBypassPrefixRejection = (validation.error.details || []).some(
-        (d) => typeof d.message === "string" && d.message.includes("BYPASS_PREFIX_NOT_ALLOWED")
-      );
-      emitSettingsFailureAudit(
-        request,
-        actor,
-        isBypassPrefixRejection ? "BYPASS_PREFIX_NOT_ALLOWED" : "VALIDATION_FAILED",
-        attemptedKeys
-      );
       return NextResponse.json({ error: validation.error }, { status: 400 });
     }
     const body: typeof validation.data & { password?: string } = { ...validation.data };
@@ -388,9 +356,7 @@ export async function PATCH(request: Request) {
 
     const operatorOnly = await rejectMachineSecurityPolicyWrite(
       request,
-      validation.data as Record<string, unknown>,
-      actor,
-      attemptedKeys
+      validation.data as Record<string, unknown>
     );
     if (operatorOnly) return operatorOnly;
 
@@ -403,13 +369,11 @@ export async function PATCH(request: Request) {
 
     const oidcPolicyError = await validateOidcPolicyPatch(body);
     if (oidcPolicyError) {
-      emitSettingsFailureAudit(request, actor, oidcPolicyError.code, attemptedKeys);
       return NextResponse.json({ error: oidcPolicyError }, { status: 400 });
     }
 
     const entraPolicyError = await validateEntraSsoPatch(body);
     if (entraPolicyError) {
-      emitSettingsFailureAudit(request, actor, entraPolicyError.code, attemptedKeys);
       return NextResponse.json({ error: entraPolicyError }, { status: 400 });
     }
 
@@ -441,7 +405,6 @@ export async function PATCH(request: Request) {
         (passwordState.settings.requireLogin === false || Boolean(body.newPassword));
       if (!isColdBoot) {
         if (!body.currentPassword) {
-          emitSettingsFailureAudit(request, actor, "PASSWORD_REQUIRED", attemptedKeys);
           return NextResponse.json(
             {
               error: {
@@ -455,7 +418,6 @@ export async function PATCH(request: Request) {
         }
         const isValid = await verifyManagementPassword(body.currentPassword, storedPasswordHash);
         if (!isValid) {
-          emitSettingsFailureAudit(request, actor, "PASSWORD_MISMATCH", attemptedKeys);
           return NextResponse.json(
             {
               error: {
@@ -478,7 +440,6 @@ export async function PATCH(request: Request) {
       const currentSettings = await getSettings();
       if ((currentSettings as Record<string, unknown>)?.hidePaidModels === true) {
         if (isPaidModelTarget(body.webSearchRouteModel) === "paid") {
-          emitSettingsFailureAudit(request, actor, "PAID_MODEL_TARGET_BLOCKED", attemptedKeys);
           return NextResponse.json(
             {
               error: {
@@ -502,7 +463,6 @@ export async function PATCH(request: Request) {
     if (typeof ocsUrl === "string" && ocsUrl.trim() !== "") {
       const urlValidation = validateProxyUrl(ocsUrl.trim());
       if (urlValidation.valid === false) {
-        emitSettingsFailureAudit(request, actor, "OPENCODE_SERVER_URL_INVALID", attemptedKeys);
         return NextResponse.json(
           { error: `Invalid opencode server URL: ${urlValidation.error}` },
           { status: 400 }
@@ -535,7 +495,6 @@ export async function PATCH(request: Request) {
       settings = await updateSettings(body, { expectedRevision });
     } catch (error) {
       if (error instanceof SettingsRevisionConflictError) {
-        emitSettingsFailureAudit(request, actor, "SETTINGS_REVISION_CONFLICT", attemptedKeys);
         return NextResponse.json(
           {
             error: {
@@ -556,7 +515,6 @@ export async function PATCH(request: Request) {
     if (cpaUrl && typeof cpaUrl === "string") {
       const urlValidation = validateProxyUrl(cpaUrl);
       if (urlValidation.valid === false) {
-        emitSettingsFailureAudit(request, actor, "CLIPROXY_URL_INVALID", attemptedKeys);
         return NextResponse.json(
           { error: `Invalid CLIProxyAPI URL: ${urlValidation.error}` },
           { status: 400 }
@@ -615,17 +573,6 @@ export async function PATCH(request: Request) {
       const candidateKeys = Object.keys(body);
       const diff = computeSettingsDiff(beforeSnapshot, afterSnapshot, candidateKeys);
       if (Object.keys(diff).length > 0) {
-        const { ipAddress, requestId } = getAuditRequestContext(request);
-        logAuditEvent({
-          action: "settings.update",
-          actor,
-          target: "settings",
-          resourceType: "settings",
-          status: "success",
-          ipAddress: ipAddress || undefined,
-          requestId: requestId || undefined,
-          details: { diff },
-        });
       }
     } catch {
       // Audit failure must never break the write — swallow.

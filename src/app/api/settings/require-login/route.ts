@@ -15,7 +15,6 @@ import {
   requireOperatorCredential,
   type OperatorCredentialKind,
 } from "@/lib/api/operatorCredential";
-import { deriveSettingsAuditActor, emitSettingsFailureAudit } from "@/lib/api/settingsAudit";
 import { BOOTSTRAP_TOKEN_HEADER } from "@/server/authz/headers";
 import {
   getDashboardJwtSecret,
@@ -117,7 +116,7 @@ type LoginSettingsWriter = { operator: OperatorCredentialKind | null } | { respo
  * Who may write. Inside the bootstrap window (no password configured yet) the first-run path
  * stays open exactly as before (`operator: null`). Outside it, only an operator credential —
  * dashboard session, local CLI, open instance — may change login settings; machine
- * credentials get 403 and an audit row, and a missing credential keeps the historical 401.
+ * credentials get 403, and a missing credential keeps the historical 401.
  */
 async function authorizeLoginSettingsWrite(
   request: Request,
@@ -132,10 +131,6 @@ async function authorizeLoginSettingsWrite(
     if (verdict.response.status === 401) {
       return { response: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
     }
-    if (verdict.response.status === 403) {
-      const actor = await deriveSettingsAuditActor(request);
-      emitSettingsFailureAudit(request, actor, "OPERATOR_REQUIRED", []);
-    }
     return { response: verdict.response };
   }
   return { operator: verdict.operator };
@@ -149,7 +144,6 @@ async function authorizeLoginSettingsWrite(
  * host that already owns the data directory, which is how a forgotten password is reset.
  */
 async function rejectPasswordChangeWithoutReauth(
-  request: Request,
   operator: OperatorCredentialKind | null,
   settings: Record<string, unknown>,
   currentPassword: string | undefined
@@ -169,7 +163,6 @@ async function rejectPasswordChangeWithoutReauth(
       : "PASSWORD_MISMATCH";
   if (!reason) return null;
 
-  emitSettingsFailureAudit(request, "dashboard", reason, ["password"]);
   return createErrorResponse({
     status: 403,
     message:
@@ -215,7 +208,6 @@ export async function POST(request: Request) {
 
     if (password) {
       const denied = await rejectPasswordChangeWithoutReauth(
-        request,
         writer.operator,
         settings,
         currentPassword

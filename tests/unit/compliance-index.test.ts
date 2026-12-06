@@ -29,127 +29,6 @@ test.after(() => {
   fs.rmSync(TEST_DATA_DIR, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 });
 
-test("compliance audit log initialization, writes and filtered reads work end to end", () => {
-  compliance.initAuditLog();
-  compliance.logAuditEvent({
-    action: "settings.update",
-    actor: "admin",
-    target: "system-settings",
-    details: { changed: ["theme"] },
-    resourceType: "settings",
-    status: "success",
-    requestId: "req-123",
-    ipAddress: "127.0.0.1",
-  });
-  compliance.logAuditEvent({
-    action: "apiKey.create",
-    details: '"manual note"',
-  });
-
-  const all = compliance.getAuditLog();
-  const filtered = compliance.getAuditLog({
-    action: "settings.update",
-    actor: "admin",
-    limit: 1,
-    offset: 0,
-  });
-
-  assert.equal(all.length, 2);
-  assert.equal(all[0].action, "apiKey.create");
-  assert.equal(all[0].actor, "system");
-  assert.equal(all[0].details, "manual note");
-  assert.equal(filtered[0].resourceType, "settings");
-  assert.equal(filtered[0].resource_type, "settings");
-  assert.equal(filtered[0].status, "success");
-  assert.equal(filtered[0].requestId, "req-123");
-  assert.equal(filtered[0].request_id, "req-123");
-  assert.equal(filtered[0].ip, "127.0.0.1");
-  assert.deepEqual(filtered[0].metadata, { changed: ["theme"] });
-  assert.deepEqual(filtered, [
-    {
-      ...filtered[0],
-      action: "settings.update",
-      actor: "admin",
-      target: "system-settings",
-      details: { changed: ["theme"] },
-      ip_address: "127.0.0.1",
-    },
-  ]);
-});
-
-test("compliance audit log supports structured filters, totals and secret redaction", () => {
-  compliance.initAuditLog();
-
-  compliance.logAuditEvent({
-    action: "provider.credentials.updated",
-    actor: "admin",
-    target: "openai:primary",
-    resourceType: "provider_credentials",
-    status: "success",
-    requestId: "req-provider-1",
-    details: {
-      apiKey: "sk-secret",
-      nested: {
-        refreshToken: "refresh-secret",
-      },
-      providerSpecificData: {
-        extraApiKeys: ["sk-extra-1", "sk-extra-2"],
-        token: "token-secret",
-        userToken: "user-token-secret",
-        cookie: "cookie-secret",
-      },
-      changedFields: ["defaultModel"],
-    },
-    ipAddress: "10.0.0.4",
-    createdAt: "2026-04-14T10:00:00.000Z",
-  });
-  compliance.logAuditEvent({
-    action: "provider.validation.ssrf_blocked",
-    actor: "admin",
-    target: "provider-node",
-    resourceType: "provider_validation",
-    status: "blocked",
-    requestId: "req-provider-2",
-    metadata: {
-      reason: "Blocked private or local provider URL",
-      baseUrl: "http://127.0.0.1:11434/v1",
-    },
-    createdAt: "2026-04-14T11:00:00.000Z",
-  });
-
-  const filtered = compliance.getAuditLog({
-    resourceType: "provider_validation",
-    status: "blocked",
-    requestId: "req-provider-2",
-    from: "2026-04-14T10:30:00.000Z",
-    to: "2026-04-14T12:00:00.000Z",
-  });
-
-  assert.equal(compliance.countAuditLog({ actor: "admin" }), 2);
-  assert.equal(filtered.length, 1);
-  assert.equal(filtered[0].action, "provider.validation.ssrf_blocked");
-  assert.deepEqual(filtered[0].metadata, {
-    reason: "Blocked private or local provider URL",
-    baseUrl: "http://127.0.0.1:11434/v1",
-  });
-
-  const updatedEntry = compliance.getAuditLog({ action: "provider.credentials.updated" })[0];
-  assert.deepEqual(updatedEntry.details, {
-    apiKey: "[redacted]",
-    nested: {
-      refreshToken: "[redacted]",
-    },
-    providerSpecificData: {
-      extraApiKeys: "[redacted]",
-      token: "[redacted]",
-      userToken: "[redacted]",
-      cookie: "[redacted]",
-    },
-    changedFields: ["defaultModel"],
-  });
-  assert.deepEqual(updatedEntry.metadata, updatedEntry.details);
-});
-
 test("compliance noLog helpers cover missing ids, in-memory overrides and persisted DB values", () => {
   const db = core.getDbInstance();
   const now = new Date().toISOString();
@@ -169,8 +48,7 @@ test("compliance noLog helpers cover missing ids, in-memory overrides and persis
   assert.deepEqual(compliance.getRetentionDays(), { app: 10, call: 5 });
 });
 
-test("cleanupExpiredLogs removes stale rows across all log tables and records an audit entry", async () => {
-  compliance.initAuditLog();
+test("cleanupExpiredLogs removes stale rows across all log tables", async () => {
   const db = core.getDbInstance();
 
   const oldCallTs = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString();
@@ -234,16 +112,6 @@ test("cleanupExpiredLogs removes stale rows across all log tables and records an
     freshTs
   );
 
-  compliance.logAuditEvent({
-    action: "admin.cleanup.seed",
-    actor: "admin",
-    details: { seeded: true },
-  });
-  db.prepare("UPDATE audit_log SET timestamp = ? WHERE action = ?").run(
-    oldAppTs,
-    "admin.cleanup.seed"
-  );
-
   const result = await compliance.cleanupExpiredLogs();
   const usageCount = (db.prepare("SELECT COUNT(*) as count FROM usage_history").get() as any).count;
   const callCount = (db.prepare("SELECT COUNT(*) as count FROM call_logs").get() as any).count;
@@ -253,15 +121,12 @@ test("cleanupExpiredLogs removes stale rows across all log tables and records an
   ).get().count;
   const mcpAuditCount = (db.prepare("SELECT COUNT(*) as count FROM mcp_tool_audit").get() as any)
     .count;
-  const auditEntries = compliance.getAuditLog();
-  const auditActions = auditEntries.map((entry) => entry.action);
 
   assert.deepEqual(result, {
     deletedUsage: 1,
     deletedCallLogs: 1,
     deletedProxyLogs: 1,
     deletedRequestDetailLogs: 1,
-    deletedAuditLogs: 1,
     deletedMcpAuditLogs: 1,
     trimmedCallLogs: 0,
     trimmedProxyLogs: 0,
@@ -275,15 +140,9 @@ test("cleanupExpiredLogs removes stale rows across all log tables and records an
   assert.equal(proxyCount, 1);
   assert.equal(requestDetailCount, 1);
   assert.equal(mcpAuditCount, 1);
-  assert.ok(auditActions.includes("compliance.cleanup"));
-  const cleanupEntry = auditEntries.find((entry) => entry.action === "compliance.cleanup");
-  assert.equal(cleanupEntry.resourceType, "maintenance");
-  assert.equal(cleanupEntry.status, "success");
-  assert.equal(cleanupEntry.target, "log-retention");
 });
 
-test("cleanupExpiredLogs tolerates missing tables and logAuditEvent failures without breaking", async () => {
-  compliance.initAuditLog();
+test("cleanupExpiredLogs tolerates missing tables without breaking", async () => {
   const db = core.getDbInstance();
 
   db.exec(`
@@ -291,14 +150,8 @@ test("cleanupExpiredLogs tolerates missing tables and logAuditEvent failures wit
     DROP TABLE call_logs;
     DROP TABLE proxy_logs;
     DROP TABLE request_detail_logs;
-    DROP TABLE audit_log;
     DROP TABLE mcp_tool_audit;
   `);
-
-  compliance.logAuditEvent({
-    action: "will.fail.silently",
-    details: { reason: "table dropped" },
-  });
 
   const result = await compliance.cleanupExpiredLogs();
 
@@ -307,7 +160,6 @@ test("cleanupExpiredLogs tolerates missing tables and logAuditEvent failures wit
     deletedCallLogs: 0,
     deletedProxyLogs: 0,
     deletedRequestDetailLogs: 0,
-    deletedAuditLogs: 0,
     deletedMcpAuditLogs: 0,
     trimmedCallLogs: 0,
     trimmedProxyLogs: 0,

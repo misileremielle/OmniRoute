@@ -54,7 +54,7 @@ function createWorld(feature: Record<string, unknown>) {
   const rows: Row[] = [];
   const entries: Entry[] = [];
   const sinks = {
-    logAuditEvent: (entry: Entry) => {
+    recordRedemption: (entry: Entry) => {
       entries.push(entry);
       rows.push({
         action: entry.action,

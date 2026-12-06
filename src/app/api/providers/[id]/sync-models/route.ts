@@ -38,7 +38,6 @@ import {
   isStaleComboAutoPruneEnabled,
   pruneStaleComboModelRefs,
 } from "@/lib/combos/staleModelPrune";
-import { logAuditEvent } from "@/lib/compliance/index";
 import { recordSyncedModelsForInbox } from "@/lib/newModelsInbox";
 
 type JsonRecord = Record<string, unknown>;
@@ -743,15 +742,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         prunedComboRefs = await timings.measure("stale-combo-prune", () =>
           pruneStaleComboModelRefs(staleComboRefs)
         );
-        for (const ref of prunedComboRefs) {
-          logAuditEvent({
-            action: "combo.stale_model_ref.pruned",
-            actor: "system",
-            target: ref.comboName,
-            resourceType: "combo",
-            details: { connectionId: id, provider: logProvider, ...ref },
-          });
-        }
         staleComboRefs = staleComboRefs.filter((ref) => !prunedComboRefs.includes(ref));
       }
       if (staleComboRefs.length > 0) {
@@ -760,16 +750,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
             "SYNC",
             `${staleComboRefs.length} combo step(s) pin models missing from the ${logProvider} catalog: ${staleComboRefs.map((ref) => `${ref.comboName} -> ${ref.model}`).join(", ")}`
           );
-        }
-        // Audit only when the catalog changed, so periodic syncs don't repeat it.
-        if (shouldLog) {
-          logAuditEvent({
-            action: "combo.stale_model_refs.flagged",
-            actor: "system",
-            target: logProvider,
-            resourceType: "combo",
-            details: { connectionId: id, staleComboRefs },
-          });
         }
       }
     } catch (error) {

@@ -6,7 +6,7 @@ import { readBankedResetHistory } from "@/lib/usage/bankedResetAudit";
 
 /**
  * GET /api/settings/banked-reset-auto/history?limit=50 — the most recent
- * `bankedReset.redeem` audit rows (newest first) plus the last 24 h counts, for the
+ * banked_reset_redemptions rows (newest first) plus the last 24 h counts, for the
  * "auto-apply banked resets" settings card. Settings themselves go through PATCH
  * /api/settings.
  */
