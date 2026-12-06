@@ -238,13 +238,14 @@ test("a write oma_ access token is refused on PATCH /api/settings (scope), secur
     assert.equal(ordinary.status, 403, await ordinary.text());
   }));
 
-test("a refused machine credential gets 403 OPERATOR_REQUIRED", () =>
+test("a refused machine credential gets 403 with the security-policy message", () =>
   keepingSeededPolicy(async () => {
     const response = await patch(
       { bruteForceProtection: false, currentPassword: PASSWORD },
       { authorization: `Bearer ${manageKey.key}` }
     );
     assert.equal(response.status, 403);
+    assert.match(await response.text(), /security-policy settings/);
   }));
 
 // ─── Positive controls: ordinary settings keep working for machine credentials ─────────

@@ -147,13 +147,14 @@ for (const { label, token, operatorMessage } of MACHINE_CREDENTIALS) {
     }));
 }
 
-test("a refused machine credential gets 403 OPERATOR_REQUIRED", () =>
+test("a refused machine credential gets 403 with the login-settings message", () =>
   keepingOperatorState(async () => {
     const response = await post(
       { password: "attacker-chosen" },
       { authorization: `Bearer ${manageKey.key}` }
     );
     assert.equal(response.status, 403);
+    assert.match(await response.text(), /Changing login settings requires/);
   }));
 
 test("a dashboard session without currentPassword cannot change the password (403)", () =>

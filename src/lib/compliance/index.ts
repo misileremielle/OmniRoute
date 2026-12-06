@@ -54,6 +54,7 @@ export function getRetentionDays() {
  *   deletedProxyLogs: number,
  *   deletedRequestDetailLogs: number,
  *   deletedMcpAuditLogs: number,
+ *   deletedBankedResetRedemptions: number,
  *   trimmedCallLogs: number,
  *   trimmedProxyLogs: number,
  *   appRetentionDays: number,
@@ -76,6 +77,7 @@ export async function cleanupExpiredLogs() {
       deletedProxyLogs: 0,
       deletedRequestDetailLogs: 0,
       deletedMcpAuditLogs: 0,
+      deletedBankedResetRedemptions: 0,
       trimmedCallLogs: 0,
       trimmedProxyLogs: 0,
       appRetentionDays,
@@ -114,12 +116,14 @@ export async function cleanupExpiredLogs() {
   const usageCutoff = new Date(Date.now() - usageHistoryRetentionDays * day).toISOString();
   const callCutoff = new Date(Date.now() - callLogRetentionDays * day).toISOString();
   const mcpCutoff = new Date(Date.now() - mcpAuditRetentionDays * day).toISOString();
+  const appCutoff = new Date(Date.now() - appRetentionDays * day).toISOString();
 
   let deletedUsage = 0;
   let deletedCallLogs = 0;
   let deletedProxyLogs = 0;
   let deletedRequestDetailLogs = 0;
   let deletedMcpAuditLogs = 0;
+  let deletedBankedResetRedemptions = 0;
   let trimmedCallLogs = 0;
   let trimmedProxyLogs = 0;
 
@@ -187,6 +191,13 @@ export async function cleanupExpiredLogs() {
     /* table may not exist */
   }
 
+  try {
+    const { deleteBankedResetRedemptionsBefore } = await import("../db/bankedResetRedemptions");
+    deletedBankedResetRedemptions = deleteBankedResetRedemptionsBefore(appCutoff);
+  } catch {
+    /* table may not exist */
+  }
+
   // Enforce row count limits to prevent unbounded DB growth (batched to avoid long locks)
   const BATCH_SIZE = 5000;
   if (callLogsMaxRows > 0) {
@@ -228,6 +239,7 @@ export async function cleanupExpiredLogs() {
     deletedProxyLogs,
     deletedRequestDetailLogs,
     deletedMcpAuditLogs,
+    deletedBankedResetRedemptions,
     trimmedCallLogs,
     trimmedProxyLogs,
     appRetentionDays,

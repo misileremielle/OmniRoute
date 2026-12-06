@@ -805,7 +805,8 @@ export async function registerNodejs(): Promise<void> {
       cleanup.deletedCallLogs ||
       cleanup.deletedProxyLogs ||
       cleanup.deletedRequestDetailLogs ||
-      cleanup.deletedMcpAuditLogs
+      cleanup.deletedMcpAuditLogs ||
+      cleanup.deletedBankedResetRedemptions
     ) {
       console.log("[COMPLIANCE] Expired log cleanup:", cleanup);
     }

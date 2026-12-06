@@ -112,6 +112,13 @@ test("cleanupExpiredLogs removes stale rows across all log tables", async () => 
     freshTs
   );
 
+  db.prepare(
+    "INSERT INTO banked_reset_redemptions (timestamp, connection_id, status) VALUES (?, ?, ?)"
+  ).run(oldAppTs, "conn-old", "success");
+  db.prepare(
+    "INSERT INTO banked_reset_redemptions (timestamp, connection_id, status) VALUES (?, ?, ?)"
+  ).run(freshTs, "conn-new", "success");
+
   const result = await compliance.cleanupExpiredLogs();
   const usageCount = (db.prepare("SELECT COUNT(*) as count FROM usage_history").get() as any).count;
   const callCount = (db.prepare("SELECT COUNT(*) as count FROM call_logs").get() as any).count;
@@ -128,6 +135,7 @@ test("cleanupExpiredLogs removes stale rows across all log tables", async () => 
     deletedProxyLogs: 1,
     deletedRequestDetailLogs: 1,
     deletedMcpAuditLogs: 1,
+    deletedBankedResetRedemptions: 1,
     trimmedCallLogs: 0,
     trimmedProxyLogs: 0,
     appRetentionDays: 10,
@@ -140,6 +148,14 @@ test("cleanupExpiredLogs removes stale rows across all log tables", async () => 
   assert.equal(proxyCount, 1);
   assert.equal(requestDetailCount, 1);
   assert.equal(mcpAuditCount, 1);
+  assert.equal(
+    (
+      db.prepare("SELECT COUNT(*) as count FROM banked_reset_redemptions").get() as {
+        count: number;
+      }
+    ).count,
+    1
+  );
 });
 
 test("cleanupExpiredLogs tolerates missing tables without breaking", async () => {
@@ -151,6 +167,7 @@ test("cleanupExpiredLogs tolerates missing tables without breaking", async () =>
     DROP TABLE proxy_logs;
     DROP TABLE request_detail_logs;
     DROP TABLE mcp_tool_audit;
+    DROP TABLE banked_reset_redemptions;
   `);
 
   const result = await compliance.cleanupExpiredLogs();
@@ -161,6 +178,7 @@ test("cleanupExpiredLogs tolerates missing tables without breaking", async () =>
     deletedProxyLogs: 0,
     deletedRequestDetailLogs: 0,
     deletedMcpAuditLogs: 0,
+    deletedBankedResetRedemptions: 0,
     trimmedCallLogs: 0,
     trimmedProxyLogs: 0,
     appRetentionDays: 10,

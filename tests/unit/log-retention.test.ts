@@ -105,6 +105,13 @@ test("cleanupExpiredLogs uses separate APP and CALL retention windows", async ()
     freshAppTs
   );
 
+  db.prepare(
+    "INSERT INTO banked_reset_redemptions (timestamp, connection_id, status) VALUES (?, ?, ?)"
+  ).run(oldAppTs, "old-conn", "success");
+  db.prepare(
+    "INSERT INTO banked_reset_redemptions (timestamp, connection_id, status) VALUES (?, ?, ?)"
+  ).run(freshAppTs, "fresh-conn", "success");
+
   const result = await compliance.cleanupExpiredLogs();
 
   assert.equal(result.deletedUsage, 1);
@@ -112,6 +119,7 @@ test("cleanupExpiredLogs uses separate APP and CALL retention windows", async ()
   assert.equal(result.deletedProxyLogs, 1);
   assert.equal(result.deletedRequestDetailLogs, 1);
   assert.equal(result.deletedMcpAuditLogs, 1);
+  assert.equal(result.deletedBankedResetRedemptions, 1);
   assert.deepEqual(compliance.getRetentionDays(), { app: 2, call: 1 });
 
   assert.equal((db.prepare("SELECT COUNT(*) AS cnt FROM usage_history").get() as any).cnt, 1);
@@ -119,6 +127,11 @@ test("cleanupExpiredLogs uses separate APP and CALL retention windows", async ()
   assert.equal((db.prepare("SELECT COUNT(*) AS cnt FROM proxy_logs").get() as any).cnt, 1);
   assert.equal((db.prepare("SELECT COUNT(*) AS cnt FROM request_detail_logs").get() as any).cnt, 1);
   assert.equal((db.prepare("SELECT COUNT(*) AS cnt FROM mcp_tool_audit").get() as any).cnt, 1);
+  assert.equal(
+    (db.prepare("SELECT COUNT(*) AS cnt FROM banked_reset_redemptions").get() as { cnt: number })
+      .cnt,
+    1
+  );
 });
 
 test("cleanupExpiredLogs honors the dashboard usageHistory retention when env is unset (#4354)", async () => {

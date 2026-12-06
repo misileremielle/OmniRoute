@@ -93,6 +93,17 @@ export function listBankedResetRedemptionsSince(sinceIso: string): BankedResetRe
   return rows.map(toRow);
 }
 
+/**
+ * Delete rows older than `cutoffIso` (ISO-8601 UTC, compared as text). Run by the startup
+ * retention pass with the app-log cutoff, the window the removed audit_log rows had; that
+ * window is at least one day, so the 24 h caps never lose a row they count.
+ */
+export function deleteBankedResetRedemptionsBefore(cutoffIso: string): number {
+  return getDbInstance()
+    .prepare(`DELETE FROM banked_reset_redemptions WHERE timestamp < ?`)
+    .run(cutoffIso).changes;
+}
+
 /** The newest `limit` rows (1-500), newest first. */
 export function listRecentBankedResetRedemptions(limit: number): BankedResetRedemptionRow[] {
   const bounded = Number.isFinite(limit) ? Math.max(1, Math.min(500, Math.trunc(limit))) : 50;

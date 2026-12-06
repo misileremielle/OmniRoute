@@ -21,10 +21,16 @@ migration that dropped `audit_log` also dropped the config-change table
 
 ## What Gets Logged
 
-### MCP tool calls (`mcp_tool_audit`)
+### MCP tool audit table (`mcp_tool_audit`)
 
-MCP tool invocations are recorded in `mcp_tool_audit` (tool name, success and
-timestamp). This table is pruned by the app retention window below.
+The `mcp_tool_audit` table still exists (migration 002), but no code writes to
+it, so it holds no new MCP tool-call records. Only the retention pass below
+touches it, pruning any old rows.
+
+### Banked-reset redemptions (`banked_reset_redemptions`)
+
+Every banked-reset redemption, failure and dry-run decision is one row here.
+The auto-apply caps count these rows over the last 24 hours.
 
 ### Request / usage logs
 
@@ -41,7 +47,7 @@ Two separate retention windows are honoured:
 
 | Env var                     | Default  | Applies to                                                        |
 | --------------------------- | -------- | ----------------------------------------------------------------- |
-| `APP_LOG_RETENTION_DAYS`    | `7`      | `mcp_tool_audit`                                                  |
+| `APP_LOG_RETENTION_DAYS`    | `7`      | `mcp_tool_audit`, `banked_reset_redemptions`                      |
 | `CALL_LOG_RETENTION_DAYS`   | `7`      | `usage_history`, `call_logs`, `proxy_logs`, `request_detail_logs` |
 | `CALL_LOGS_TABLE_MAX_ROWS`  | `100000` | Row-cap trim for `call_logs`                                      |
 | `PROXY_LOGS_TABLE_MAX_ROWS` | `100000` | Row-cap trim for `proxy_logs`                                     |
