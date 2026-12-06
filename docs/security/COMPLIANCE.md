@@ -29,7 +29,9 @@ touches it, pruning any old rows.
 
 ### Banked-reset redemptions (`banked_reset_redemptions`)
 
-Every banked-reset redemption, failure and dry-run decision is one row here.
+Every attempted redemption (success, failed or unknown outcome) and every
+dry-run action is one row here. Skipped decisions and credit-listing failures
+are not recorded.
 The auto-apply caps count these rows over the last 24 hours.
 
 ### Request / usage logs

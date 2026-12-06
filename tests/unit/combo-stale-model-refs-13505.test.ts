@@ -116,7 +116,7 @@ test("#13505 flags nothing without an authoritative catalog", async () => {
   assert.deepEqual(await findStaleComboModelRefs(PROVIDER), []);
 });
 
-test("#13505 successful sync returns staleComboRefs and writes one audit entry", async () => {
+test("#13505 successful sync returns staleComboRefs", async () => {
   const connectionId = await seedConnection([{ id: "kept-model" }, { id: "dropped-model" }]);
   await combosDb.createCombo({
     name: "sync-13505",

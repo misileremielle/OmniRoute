@@ -136,7 +136,7 @@ src/
 | `app/api/v1beta/`                                                            | Gemini-style API endpoints                                                                                                                                                                                                                                |
 | `app/api/` (non-v1)                                                          | Management/admin routes (providers, combos, settings, evals, memory, skills, webhooks, compliance, resilience, monitoring, logs, etc.)                                                                                                                    |
 | `app/.well-known/agent.json/`                                                | A2A Agent Card (discovery)                                                                                                                                                                                                                                |
-| `app/(dashboard)/dashboard/`                                                 | Dashboard UI pages (50+ sections, ~75 page.tsx files: providers, combos, settings, memory, skills, webhooks, evals, audit, cache, costs, health, system, etc.)                                                                                            |
+| `app/(dashboard)/dashboard/`                                                 | Dashboard UI pages (50+ sections, ~75 page.tsx files: providers, combos, settings, memory, skills, webhooks, evals, cache, costs, health, system, etc.)                                                                                                   |
 | `app/(dashboard)/dashboard/search-tools/`                                    | Search Tools Studio UI (3 tabs: Search/Scrape/Compare + SearchConceptCard + ProviderCatalog) — see `docs/frameworks/SEARCH_TOOLS_STUDIO.md`                                                                                                               |
 | `app/(dashboard)/dashboard/costs/quota-share/`                               | Quota Sharing page (Group B): `QuotaSharePageClient.tsx` + `components/{PoolCard,DimensionBar,AllocationTable,BurnRateChart,QuotaConceptCard,CreatePoolModal,EditAllocationsModal}.tsx` + `hooks/{usePools,usePoolUsage,useLocalStoragePoolMigration}.ts` |
 | `app/(dashboard)/dashboard/costs/quota-share/plans/`                         | Provider plan config page (Group B): `page.tsx` + `ProviderPlanConfigClient.tsx` — quota dimensions per connection override                                                                                                                               |
@@ -177,12 +177,12 @@ src/
 
 ### `src/lib/db/` — Database (147 modules + 208 migrations)
 
-| Subdir            | Purpose                                                                                                                                                                    |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `db/core.ts`      | `getDbInstance()` singleton with WAL journaling                                                                                                                            |
-| `db/migrations/`  | Versioned SQL files (idempotent, transactional). `073_memory_vec.sql` adds `memory_vec_meta` + `needs_reindex` column (plan 21).                                           |
-| `db/memoryVec.ts` | CRUD for `memory_vec_meta` (active_dim, embedding_signature, last_reset_at, vec_loaded) + `markMemoryNeedsReindex`, `getMemoryReindexQueue`, etc. (plan 21)                |
-| `db/<domain>.ts`  | One module per domain: providers, combos, apiKeys, users, sessions, usage, audit*log, webhooks, skills, memory_entries, cloud_agent_tasks, evals*\*, reasoning_cache, etc. |
+| Subdir            | Purpose                                                                                                                                                          |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `db/core.ts`      | `getDbInstance()` singleton with WAL journaling                                                                                                                  |
+| `db/migrations/`  | Versioned SQL files (idempotent, transactional). `073_memory_vec.sql` adds `memory_vec_meta` + `needs_reindex` column (plan 21).                                 |
+| `db/memoryVec.ts` | CRUD for `memory_vec_meta` (active_dim, embedding_signature, last_reset_at, vec_loaded) + `markMemoryNeedsReindex`, `getMemoryReindexQueue`, etc. (plan 21)      |
+| `db/<domain>.ts`  | One module per domain: providers, combos, apiKeys, users, sessions, usage, webhooks, skills, memory_entries, cloud_agent_tasks, `evals_*`, reasoning_cache, etc. |
 
 ### `src/domain/`
 

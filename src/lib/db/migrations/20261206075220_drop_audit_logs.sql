@@ -73,4 +73,6 @@ DROP TABLE IF EXISTS audit_log;
 
 -- config_audit_log (migration 161) had no writer or reader left in the app.
 DROP TABLE IF EXISTS config_audit_log;
-DELETE FROM key_value WHERE namespace = 'databaseSettings' AND key = 'configAudit';
+-- The settings writer saves it as 'retention.configAudit'; 'configAudit' is the legacy flat key.
+DELETE FROM key_value
+WHERE namespace = 'databaseSettings' AND key IN ('configAudit', 'retention.configAudit');
