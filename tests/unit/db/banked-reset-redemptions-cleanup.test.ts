@@ -4,6 +4,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+const ORIGINAL_DATA_DIR = process.env.DATA_DIR;
+const ORIGINAL_APP_LOG_RETENTION_DAYS = process.env.APP_LOG_RETENTION_DAYS;
 const TEST_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "omniroute-banked-cleanup-"));
 process.env.DATA_DIR = TEST_DATA_DIR;
 process.env.APP_LOG_RETENTION_DAYS = "2";
@@ -41,8 +43,16 @@ test.beforeEach(() => {
   resetStorage();
 });
 
+function restoreEnv(name: string, value: string | undefined) {
+  if (value === undefined) delete process.env[name];
+  else process.env[name] = value;
+}
+
 test.after(() => {
-  resetStorage();
+  core.resetDbInstance();
+  fs.rmSync(TEST_DATA_DIR, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  restoreEnv("DATA_DIR", ORIGINAL_DATA_DIR);
+  restoreEnv("APP_LOG_RETENTION_DAYS", ORIGINAL_APP_LOG_RETENTION_DAYS);
 });
 
 test("cleanupBankedResetRedemptions deletes rows past the app-log window and keeps the last 24 h", async () => {

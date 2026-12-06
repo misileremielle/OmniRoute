@@ -29,10 +29,14 @@ touches it, pruning any old rows.
 
 ### Banked-reset redemptions (`banked_reset_redemptions`)
 
-Every attempted redemption (success, failed or unknown outcome) and every
-dry-run action is one row here. Skipped decisions and credit-listing failures
-are not recorded.
-The auto-apply caps count these rows over the last 24 hours.
+Every auto-apply or Claude session-reset-gate attempt (success, failed or
+unknown outcome) and every dry-run action is one row here. Manual redemptions
+through `POST /api/usage/codex-reset-credit`, skipped decisions and
+credit-listing failures are not recorded.
+
+The caps count `success` and `unknown` rows from the last 24 hours, plus
+`dry-run` rows while the mode is dry-run. `failed` rows are kept for the
+history panel but do not count.
 
 ### Request / usage logs
 
