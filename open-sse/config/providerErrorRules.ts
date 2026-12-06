@@ -436,6 +436,10 @@ export const providerRuleRegistry = new Map<string, ProviderErrorRule[]>([
   ["minimax-passthrough", buildMinimaxRules()],
   ["cloudflare-ai", buildCloudflareAiRules()],
   ["openrouter", buildOpenrouterRules()],
+  ...CODEBUDDY_CN_RULE_FAMILY.map((id): [string, ProviderErrorRule[]] => [
+    id,
+    [codeBuddyRestrictionRule],
+  ]),
   ...CODEBUDDY_INTL_RULE_FAMILY.map((id): [string, ProviderErrorRule[]] => [
     id,
     [codeBuddyRestrictionRule, ...buildCodebuddyIntlRules()],

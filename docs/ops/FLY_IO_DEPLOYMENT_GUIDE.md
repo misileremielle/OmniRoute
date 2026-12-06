@@ -91,7 +91,7 @@ flyctl version
 ### 4.1 Clone the Code and Enter the Directory
 
 ```powershell
-git clone https://github.com/cheaper-inference/OmniRoute.git
+git clone https://github.com/misileremielle/omniroute.git
 cd OmniRoute
 ```
 
