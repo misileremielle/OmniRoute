@@ -12133,7 +12133,7 @@
       },
       "cli-mcp": {
         "name": "CLI: MCP",
-        "description": "Inspect the MCP server status, list registered tools and scopes, run tool invocations, and manage MCP audit logs from the CLI."
+        "description": "Inspect the MCP server status, list registered tools and scopes, and run tool invocations from the CLI."
       },
       "cli-a2a": {
         "name": "CLI: A2A Protocol",
@@ -12149,7 +12149,7 @@
       },
       "cli-policy-audit": {
         "name": "CLI: Policy & Audit",
-        "description": "Inspect audit logs, manage access policies, view telemetry data, and review request history from the CLI. Filter by event type, user, or time range for compliance workflows."
+        "description": "Manage access policies, view telemetry data, and review request history from the CLI."
       },
       "cli-eval": {
         "name": "CLI: Evals",

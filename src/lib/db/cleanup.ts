@@ -33,6 +33,8 @@ import {
   type DeleteByPeriodTarget,
 } from "./cleanup/usagePurge";
 import { ensureCompressionRunTelemetryTable } from "./compressionRunTelemetry";
+import { deleteBankedResetRedemptionsBefore } from "./bankedResetRedemptions";
+import { getAppLogRetentionDays } from "../logEnv";
 import { WINDOW_MS } from "@/lib/quota/dimensions";
 import { getBudgetWindow } from "@/domain/costRules";
 import { loadAllBudgets } from "./domainState";
@@ -248,6 +250,29 @@ export async function cleanupCompressionEngineBreakdown(): Promise<CleanupResult
     );
   } catch (err: unknown) {
     console.error("[Cleanup] Error cleaning compression_engine_breakdown:", err);
+    result.errors++;
+  }
+
+  return result;
+}
+
+/**
+ * Clean up old banked_reset_redemptions rows with the app-log retention window
+ * (APP_LOG_RETENTION_DAYS, at least one day), the same cutoff the startup pass in
+ * cleanupExpiredLogs() uses. The auto-apply caps only read the last 24 h of rows.
+ */
+export async function cleanupBankedResetRedemptions(): Promise<CleanupResult> {
+  const retentionDays = getAppLogRetentionDays();
+  const cutoffISO = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000).toISOString();
+  const result: CleanupResult = { deleted: 0, errors: 0 };
+
+  try {
+    result.deleted = deleteBankedResetRedemptionsBefore(cutoffISO);
+    console.log(
+      `[Cleanup] Deleted ${result.deleted} banked_reset_redemptions older than ${retentionDays} days`
+    );
+  } catch (err: unknown) {
+    console.error("[Cleanup] Error cleaning banked_reset_redemptions:", err);
     result.errors++;
   }
 
@@ -533,6 +558,7 @@ export async function runAutoCleanup(): Promise<{
     compressionAnalytics: await cleanupCompressionAnalytics(),
     compressionEngineBreakdown: await cleanupCompressionEngineBreakdown(),
     mcpAudit: await cleanupMcpAudit(),
+    bankedResetRedemptions: await cleanupBankedResetRedemptions(),
     domainCostHistory: await cleanupDomainCostHistory(),
     compressionCacheStats: await cleanupCompressionCacheStats(),
     compressionRunTelemetry: await cleanupCompressionRunTelemetry(),
