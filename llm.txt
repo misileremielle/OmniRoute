@@ -80,7 +80,6 @@ OmniRoute solves the problem of managing multiple AI provider subscriptions, quo
 │   │   ├── modelAvailability.ts  # Model availability checks
 │   │   ├── providerExpiration.ts # Provider credential expiration
 │   │   ├── quotaCache.ts         # Quota caching layer
-│   │   ├── configAudit.ts        # Configuration auditing
 │   │   └── responses.ts          # Domain response types
 │   ├── i18n/                     # Internationalization
 │   │   └── messages/             # 67 language JSON files
@@ -352,7 +351,7 @@ OmniRoute solves the problem of managing multiple AI provider subscriptions, quo
 
 11. **Memory/Skills cross-cutting systems:** Memory and Skills affect the request pipeline and A2A skills. Memory provides persistent context across sessions; Skills provide extensible tool execution with sandbox isolation.
 
-12. **Domain policy engine:** `src/domain/` contains policy engine modules (policyEngine, comboResolver, costRules, degradation, fallbackPolicy, lockoutPolicy, modelAvailability, providerExpiration, quotaCache, configAudit) that govern routing decisions independently from the pipeline.
+12. **Domain policy engine:** `src/domain/` contains policy engine modules (policyEngine, comboResolver, costRules, degradation, fallbackPolicy, lockoutPolicy, modelAvailability, providerExpiration, quotaCache) that govern routing decisions independently from the pipeline.
 
 13. **Provider constants validated at load:** All provider definitions validated via Zod schemas at module load time (`src/shared/validation/providerSchema.ts`). Invalid providers fail fast.
 
