@@ -4,9 +4,34 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-const TEST_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "omniroute-stt-route-"));
+// audio-transcode.test.ts counts `omniroute-stt-*` folders in the OS temp dir as leaked
+// conversions, and test files run in parallel. This file's conversions, its database and its
+// scratch folders go to a private temp dir instead: os.tmpdir() reads TMPDIR on every call.
+const PRIVATE_TMP = fs.mkdtempSync(path.join(os.tmpdir(), "omniroute-test-route-azure-"));
+process.env.TMPDIR = PRIVATE_TMP;
+const TEST_DATA_DIR = fs.mkdtempSync(path.join(PRIVATE_TMP, "data-"));
 process.env.DATA_DIR = TEST_DATA_DIR;
 process.env.API_KEY_SECRET = process.env.API_KEY_SECRET || "stt-route-test-secret";
+
+// The route spawns `ffmpeg` from PATH, so OMNIROUTE_TEST_FFMPEG (CI's unit job sets it, so a
+// missing binary fails instead of skipping) must name a file called `ffmpeg`, and its folder
+// goes first on PATH. Without it, `ffmpeg` on PATH is used, else the real-ffmpeg test skips.
+const explicitFfmpeg = process.env.OMNIROUTE_TEST_FFMPEG;
+if (explicitFfmpeg) {
+  // Executable too: PATH lookup skips a file it cannot run and would fall through to another.
+  if (path.basename(explicitFfmpeg) !== "ffmpeg") {
+    throw new Error("OMNIROUTE_TEST_FFMPEG must name a file called ffmpeg");
+  }
+  fs.accessSync(explicitFfmpeg, fs.constants.X_OK);
+  process.env.PATH = `${path.dirname(explicitFfmpeg)}${path.delimiter}${process.env.PATH ?? ""}`;
+}
+const ffmpegOnPath = (process.env.PATH ?? "")
+  .split(path.delimiter)
+  .some((dir) => dir && fs.existsSync(path.join(dir, "ffmpeg")));
+const realFfmpeg = {
+  skip:
+    explicitFfmpeg || ffmpegOnPath ? false : "ffmpeg is not on PATH (set OMNIROUTE_TEST_FFMPEG)",
+};
 
 const route = await import("../../src/app/api/v1/audio/transcriptions/route.ts");
 const { MAX_BODY_BYTES_TRANSCRIPTION } =
@@ -21,10 +46,29 @@ const OGG = new Uint8Array(
   fs.readFileSync(new URL("../fixtures/audio/sine-440hz-3s-opus.ogg", import.meta.url))
 );
 
+const AZURE_ENDPOINT = "https://eastus.api.cognitive.microsoft.com";
+const AZURE_KEY = "speech-key";
+let azureConnected: Promise<unknown> | null = null;
+
+/** One Azure Speech connection for every test that needs it. */
+function connectAzure() {
+  azureConnected ??= providersDb.createProviderConnection({
+    provider: "azure-speech",
+    authType: "apikey",
+    name: "azure-speech-conn",
+    apiKey: AZURE_KEY,
+    isActive: true,
+    testStatus: "active",
+    providerSpecificData: { baseUrl: AZURE_ENDPOINT },
+  });
+  return azureConnected;
+}
+
 test.after(() => {
   route.__setUploadTimeoutsForTest();
+  route.__setUpstreamFetchForTest();
   core.resetDbInstance();
-  fs.rmSync(TEST_DATA_DIR, { recursive: true, force: true });
+  fs.rmSync(PRIVATE_TMP, { recursive: true, force: true });
 });
 
 async function apiKey(permissions: Record<string, unknown> = {}) {
@@ -215,15 +259,7 @@ test("each request is charged once, before its upload; a spent key is refused un
 });
 
 test("conversion needs an API key: keyless Ogg is refused, a valid key reaches ffmpeg", async () => {
-  await providersDb.createProviderConnection({
-    provider: "azure-speech",
-    authType: "apikey",
-    name: "azure-speech-conn",
-    apiKey: "speech-key",
-    isActive: true,
-    testStatus: "active",
-    providerSpecificData: { baseUrl: "https://eastus.api.cognitive.microsoft.com" },
-  });
+  await connectAzure();
   const ogg = () => {
     const form = nomilyForm({ model: "azure-speech/mai-transcribe-2" }, false);
     form.append("file", new File([OGG], "memo.ogg", { type: "audio/ogg" }));
@@ -272,6 +308,105 @@ test("stalled uploads hold the four slots; a timed-out upload gives its slot bac
     assert.equal(await errorMessage(after), PAST_MODEL_POLICY, "a released slot was taken");
   } finally {
     route.__setUploadTimeoutsForTest();
+  }
+});
+
+/** Upstream calls the route makes, answered by `answer` instead of the network. */
+function mockUpstream(answer: () => Response) {
+  const calls: { url: string; init: RequestInit }[] = [];
+  route.__setUpstreamFetchForTest((async (input: RequestInfo | URL, init?: RequestInit) => {
+    calls.push({ url: String(input), init: init ?? {} });
+    return answer();
+  }) as typeof fetch);
+  return calls;
+}
+
+test(
+  "a Nomily Ogg upload reaches Azure MAI as FLAC with a bare locale and an audio type",
+  realFfmpeg,
+  async () => {
+    await connectAzure();
+    const key = await apiKey();
+    const calls = mockUpstream(() =>
+      Response.json({
+        durationMilliseconds: 3000,
+        combinedPhrases: [{ text: "안녕하세요" }],
+        phrases: [
+          { offsetMilliseconds: 0, durationMilliseconds: 3000, text: "안녕하세요", locale: "ko" },
+        ],
+      })
+    );
+    try {
+      // What Nomily's Custom ASR sends: iOS labels every non-WAV recording audio/ogg.
+      const form = nomilyForm({ model: "azure-speech/mai-transcribe-2", language: "ko-KR" }, false);
+      form.append("file", new File([OGG], "recording.ogg", { type: "audio/ogg" }));
+      const response = await post(form, { Authorization: `Bearer ${key}` });
+
+      assert.equal(response.status, 200, await response.clone().text());
+      const body = (await response.json()) as { text: string; language: string };
+      assert.equal(body.text, "안녕하세요");
+      assert.equal(body.language, "ko");
+
+      assert.equal(calls.length, 1);
+      assert.ok(calls[0].url.startsWith(`${AZURE_ENDPOINT}/`), calls[0].url);
+      assert.equal(new Headers(calls[0].init.headers).get("Ocp-Apim-Subscription-Key"), AZURE_KEY);
+      const sent = calls[0].init.body as FormData;
+      const audio = sent.get("audio") as File;
+      assert.equal(audio.type, "audio/flac");
+      assert.equal(audio.name, "audio.flac");
+      const magic = new Uint8Array(await audio.slice(0, 4).arrayBuffer());
+      assert.equal(Buffer.from(magic).toString("latin1"), "fLaC", "converted, not the Ogg bytes");
+      const definition = JSON.parse(await (sent.get("definition") as File).text());
+      assert.deepEqual(definition.locales, ["ko"]);
+      assert.equal(definition.enhancedMode.model, "MAI-Transcribe-2");
+    } finally {
+      route.__setUpstreamFetchForTest();
+    }
+  }
+);
+
+test("Azure refusing MAI for the resource is a 400 naming the nine MAI regions", async () => {
+  await connectAzure();
+  const calls = mockUpstream(
+    () =>
+      new Response(
+        JSON.stringify({
+          code: "InvalidArgument",
+          message: "Enhanced mode with model is currently not supported yet.",
+        }),
+        { status: 400 }
+      )
+  );
+  try {
+    // WAV needs no conversion, so this runs without ffmpeg.
+    const form = nomilyForm({ model: "azure-speech/mai-transcribe-2", language: "ko" }, false);
+    form.append(
+      "file",
+      new File([new TextEncoder().encode("RIFF\0\0\0\0WAVEfmt \x10\0\0\0")], "a.wav", {
+        type: "audio/wav",
+      })
+    );
+    const response = await post(form);
+    assert.equal(response.status, 400);
+    const message = await errorMessage(response);
+    assert.match(message, /MAI-Transcribe/);
+    // The exact list: a substring check would let westus2 stand in for a missing westus.
+    const listed = message.match(/resources in ([a-z0-9, ]+);/)?.[1]?.split(", ");
+    assert.deepEqual(listed, [
+      "centralindia",
+      "centralus",
+      "eastus",
+      "northeurope",
+      "southeastasia",
+      "swedencentral",
+      "westeurope",
+      "westus",
+      "westus2",
+    ]);
+    assert.equal(calls.length, 1);
+    assert.equal(((calls[0].init.body as FormData).get("audio") as File).type, "audio/wav");
+  } finally {
+    route.__setUpstreamFetchForTest();
   }
 });
 

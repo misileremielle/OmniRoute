@@ -600,11 +600,12 @@ test("validateApiKeyModelPolicy adds the model's token limit and authorization t
   );
   assert.equal(forbidden?.status, 403);
 
+  // Another model under the same wildcard is not held to the first model's token limit.
   assert.equal(
     await policy.validateApiKeyModelPolicy(
       makePolicyRequest(key.key),
       admission,
-      "azure-speech/mai-transcribe-1.5"
+      "azure-speech/another-model"
     ),
     null
   );

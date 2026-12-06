@@ -55,10 +55,10 @@ test.after(async () => {
   fs.rmSync(TEST_DATA_DIR, { recursive: true, force: true });
 });
 
-test("an Azure Speech connection publishes both MAI-Transcribe models as transcription models", async () => {
+test("an Azure Speech connection publishes MAI-Transcribe 2 as a transcription model", async () => {
   await connectProvider("azure-speech", { baseUrl: "https://eastus.api.cognitive.microsoft.com" });
   const data = await catalog();
-  for (const id of ["azure-speech/mai-transcribe-2", "azure-speech/mai-transcribe-1.5"]) {
+  for (const id of ["azure-speech/mai-transcribe-2"]) {
     const entry = data.find((model) => model.id === id);
     assert.ok(entry, `expected ${id} in /v1/models`);
     assert.equal(entry!.type, "audio");

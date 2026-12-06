@@ -149,6 +149,17 @@ export function __setUploadTimeoutsForTest(timeouts?: {
     totalTimeoutMs: UPLOAD_TOTAL_TIMEOUT_MS,
   };
 }
+
+/** Undefined in production: the handler then uses its guarded upstream fetch. */
+let upstreamFetchForTest: typeof fetch | undefined;
+
+/**
+ * Test hook: send upstream requests to `fetchImpl` instead of the network, skipping the outbound
+ * URL guard (tested on its own); call with no argument to restore the guarded fetch.
+ */
+export function __setUpstreamFetchForTest(fetchImpl?: typeof fetch): void {
+  upstreamFetchForTest = fetchImpl;
+}
 let inFlightTranscriptions = 0;
 
 async function transcribe(
@@ -238,6 +249,7 @@ async function transcribe(
       accessToken: typeof record.accessToken === "string" ? record.accessToken : undefined,
       baseUrl: connectionBaseUrl(record),
     },
+    fetchImpl: upstreamFetchForTest,
     signal: request.signal,
     // Proxy approved ffmpeg for callers with a valid API key; a keyless request
     // (REQUIRE_API_KEY off) may still send formats that need no conversion.

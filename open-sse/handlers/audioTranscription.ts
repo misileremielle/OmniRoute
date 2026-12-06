@@ -327,10 +327,67 @@ export function buildAzureDefinition(
     enhancedMode.modelOptions = modelOptions;
   }
   const definition: Record<string, unknown> = { enhancedMode };
-  if (request.language) definition.locales = [request.language];
+  const locale = maiLocale(request.language);
+  if (locale) definition.locales = [locale];
   if (request.keywords.length > 0) definition.phraseList = { phrases: request.keywords };
   if (request.responseFormat === "diarized_json") definition.diarization = { enabled: true };
   return definition;
+}
+
+/**
+ * MAI-Transcribe takes one bare language code ("en", "ko", "fil", "yue"), unlike the standard
+ * Azure model's BCP-47 locales, so `ko-KR` is sent as `ko`.
+ */
+export function maiLocale(language: string | undefined): string | null {
+  const primary = language?.trim().split("-")[0]?.toLowerCase();
+  return primary || null;
+}
+
+/**
+ * The audio part's Content-Type, labelled with the real audio type instead of
+ * `application/octet-stream`. Nomily's direct Azure client found that this part's type picks the
+ * demuxer (octet-stream got a 422 for Ogg on the standard model); the MAI case is not verified
+ * live. MAI takes only WAV, MP3 and FLAC, so other formats never reach this point.
+ */
+export const AZURE_AUDIO_TYPES: Readonly<Record<string, string>> = {
+  wav: "audio/wav",
+  mp3: "audio/mpeg",
+  flac: "audio/flac",
+};
+
+/** Regions whose Speech resources run MAI-Transcribe (Learn: "Supported regions", LLM speech). */
+export const AZURE_MAI_REGIONS = [
+  "centralindia",
+  "centralus",
+  "eastus",
+  "northeurope",
+  "southeastasia",
+  "swedencentral",
+  "westeurope",
+  "westus",
+  "westus2",
+] as const;
+
+/**
+ * Azure's answers when the resource cannot run MAI-Transcribe: "Enhanced mode is currently not
+ * supported yet", "Enhanced mode with model is currently not supported yet" and "The specified
+ * model is not supported".
+ */
+const AZURE_MAI_UNAVAILABLE =
+  /enhanced mode (with model )?is currently not supported|specified model is not supported/i;
+
+async function azureUpstreamError(
+  res: Response,
+  signal: AbortSignal | undefined
+): Promise<Response> {
+  const rawBody = await readUpstreamText(res, signal);
+  if (res.status === 400 && AZURE_MAI_UNAVAILABLE.test(rawBody)) {
+    return errorResponse(
+      400,
+      `Azure Speech refused MAI-Transcribe for this resource. MAI-Transcribe runs only on Speech resources in ${AZURE_MAI_REGIONS.join(", ")}; connect a resource in one of those regions.`
+    );
+  }
+  return upstreamError(res, signal, rawBody);
 }
 
 async function transcribeWithAzure({
@@ -358,12 +415,12 @@ async function transcribeWithAzure({
     );
   }
   const form = new FormData();
-  // Azure infers the container from the file name; the part type stays neutral.
-  form.append(
-    "audio",
-    new Blob([audio.bytes], { type: "application/octet-stream" }),
-    `audio.${audio.format}`
-  );
+  const audioType = AZURE_AUDIO_TYPES[audio.format];
+  if (!audioType) {
+    // prepareAudio only passes the provider's accepted formats, so this is a registry mistake.
+    return errorResponse(500, `No audio type for ${audio.format} uploads to Azure Speech`);
+  }
+  form.append("audio", new Blob([audio.bytes], { type: audioType }), `audio.${audio.format}`);
   // The definition part must be application/json; Azure rejects text/plain.
   form.append(
     "definition",
@@ -378,7 +435,7 @@ async function transcribeWithAzure({
     redirect: "error",
     signal,
   });
-  if (!res.ok) return upstreamError(res, signal);
+  if (!res.ok) return azureUpstreamError(res, signal);
   const data = (await readUpstreamJson(res, signal)) as AzureTranscribeResult | null;
   if (!isAzureTranscribeResult(data)) {
     return errorResponse(502, "Transcription provider returned an unreadable response");
@@ -550,13 +607,22 @@ async function transcribeWithOpenRouter({
 
 // ── Client response ─────────────────────────────────────────────────────────
 
-async function upstreamError(res: Response, signal: AbortSignal | undefined): Promise<Response> {
+/** An error body as text; an abort while reading is rethrown, any other failure reads as "". */
+async function readUpstreamText(res: Response, signal: AbortSignal | undefined): Promise<string> {
+  return res.text().catch((error) => {
+    if (signal?.aborted) throw error;
+    return "";
+  });
+}
+
+async function upstreamError(
+  res: Response,
+  signal: AbortSignal | undefined,
+  rawBody?: string
+): Promise<Response> {
   return buildSanitizedUpstreamErrorResponse({
     status: res.status,
-    rawBody: await res.text().catch((error) => {
-      if (signal?.aborted) throw error;
-      return "";
-    }),
+    rawBody: rawBody ?? (await readUpstreamText(res, signal)),
     fallbackMessage: `Transcription provider returned HTTP ${res.status}`,
     headers: CORS_HEADERS,
   });
