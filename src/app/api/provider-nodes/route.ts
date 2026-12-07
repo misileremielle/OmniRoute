@@ -6,18 +6,19 @@ import {
   OPENAI_COMPATIBLE_PREFIX,
   ANTHROPIC_COMPATIBLE_PREFIX,
   CLAUDE_CODE_COMPATIBLE_PREFIX,
-  SYSTEMONE_COMPATIBLE_PREFIX,
 } from "@/shared/constants/providers";
-import {
-  SYSTEMONE_COMPATIBLE_DEFAULT_BASE_URL,
-  sanitizeSystemOneBaseUrl,
-} from "@omniroute/open-sse/config/systemOneRegistry.ts";
 import { generateId } from "@/shared/utils";
 import { isCcCompatibleProviderEnabled } from "@/shared/utils/featureFlags";
 import { createProviderNodeSchema, paginationSchema } from "@/shared/validation/schemas";
 import { isValidationFailure, validateBody } from "@/shared/validation/helpers";
 import { validateProviderNodeBaseUrl } from "./urlGuard";
 import { resolveCustomJsonNodeConfig } from "./customJsonNode";
+import {
+  SYSTEM_ONE_NODE_DEFAULT_BASE_URL,
+  SYSTEM_ONE_NODE_ID_PREFIX,
+  SYSTEM_ONE_NODE_TYPE,
+} from "@/shared/constants/systemOneProvider";
+import { validateSystemOneNode } from "./systemOneNode";
 
 const OPENAI_COMPATIBLE_DEFAULTS = {
   baseUrl: "https://api.openai.com/v1",
@@ -119,8 +120,35 @@ export async function GET(request?: Request) {
   }
 }
 
+async function createSystemOneNode(
+  request: Request,
+  data: { name?: string; prefix?: string; baseUrl?: string; iconUrl?: string | null },
+  idSuffix: string
+): Promise<Response> {
+  const { name, prefix, iconUrl } = data;
+  // Fork: a node created without a base URL uses OpenRouter's System One root.
+  const baseUrl = data.baseUrl?.trim() || SYSTEM_ONE_NODE_DEFAULT_BASE_URL;
+  if (!name || !prefix) {
+    return NextResponse.json(
+      { error: { message: "Name and prefix are required" } },
+      { status: 400 }
+    );
+  }
+  const rejection = await validateSystemOneNode(request, prefix, baseUrl);
+  if (rejection) return rejection;
+  const node = await createProviderNode({
+    id: `${SYSTEM_ONE_NODE_ID_PREFIX}${idSuffix}`,
+    type: SYSTEM_ONE_NODE_TYPE,
+    name,
+    prefix,
+    baseUrl,
+    iconUrl: iconUrl || null,
+  });
+  return NextResponse.json({ node }, { status: 201 });
+}
+
 // POST /api/provider-nodes - Create provider node
-export async function POST(request) {
+export async function POST(request: Request) {
   let rawBody;
   try {
     rawBody = await request.json();
@@ -161,6 +189,10 @@ export async function POST(request) {
     // Optional operator-chosen id suffix (schema-validated charset); blank keeps the UUID.
     // Presets always get a UUID.
     const idSuffix = providerIdSuffix?.trim() || generateId();
+
+    if (type === SYSTEM_ONE_NODE_TYPE) {
+      return await createSystemOneNode(request, validation.data, idSuffix);
+    }
 
     if (preset === "vibeproxy-openai") {
       // Schema guarantees baseUrl is non-empty for this preset.
@@ -253,32 +285,6 @@ export async function POST(request) {
           dailyQuotaResetHour === 0 || dailyQuotaResetHour != null ? dailyQuotaResetHour : null,
       });
       await registerMoonshotFetchersForCreatedNode(node);
-      return NextResponse.json({ node }, { status: 201 });
-    }
-
-    if (nodeType === "systemone-compatible") {
-      // System One (Jev) decision endpoint: POST <root>/v1/systemone only — no chat,
-      // models path, api type or custom chat path. The initial root is OpenRouter's.
-      const sanitizedBaseUrl = sanitizeSystemOneBaseUrl(
-        baseUrl || SYSTEMONE_COMPATIBLE_DEFAULT_BASE_URL
-      );
-      const baseUrlError = validateProviderNodeBaseUrl(sanitizedBaseUrl);
-      if (baseUrlError) return baseUrlError;
-
-      const node = await createProviderNode({
-        id: `${SYSTEMONE_COMPATIBLE_PREFIX}${idSuffix}`,
-        type: "systemone-compatible",
-        prefix: (prefix || "").trim(),
-        baseUrl: sanitizedBaseUrl,
-        name: (name || "").trim(),
-        chatPath: null,
-        modelsPath: null,
-        iconUrl: iconUrl?.trim() || null,
-        customHeaders: customHeaders || null,
-        dailyQuotaResetTimezone: dailyQuotaResetTimezone?.trim() || null,
-        dailyQuotaResetHour:
-          dailyQuotaResetHour === 0 || dailyQuotaResetHour != null ? dailyQuotaResetHour : null,
-      });
       return NextResponse.json({ node }, { status: 201 });
     }
 

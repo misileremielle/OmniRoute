@@ -44,20 +44,14 @@ export async function HEAD() {
 export async function GET(request: Request) {
   // TypeSafe SDK pointed at OmniRoute (baseURL): it expects { models: [...] }.
   if (isTypeSafeSdkRequest(request)) return typeSafeSdkModelsResponse(request);
-  if (hasCatalogDiscoveryParams(new URL(request.url).searchParams)) {
-    return getFilteredCatalogResponse(request, (catalogRequest) =>
-      getUnifiedModelsResponse(
-        catalogRequest,
-        {},
-        { scheduleBackgroundRefresh: (task) => after(task) }
-      )
+  const params = new URL(request.url).searchParams;
+  const loadCatalog = (catalogRequest: Request) =>
+    getUnifiedModelsResponse(
+      catalogRequest,
+      {},
+      { scheduleBackgroundRefresh: (task) => after(task) }
     );
-  }
-  return getUnifiedModelsResponse(
-    request,
-    {},
-    {
-      scheduleBackgroundRefresh: (task) => after(task),
-    }
-  );
+  return hasCatalogDiscoveryParams(params)
+    ? getFilteredCatalogResponse(request, loadCatalog)
+    : loadCatalog(request);
 }

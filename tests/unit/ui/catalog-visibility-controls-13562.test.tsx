@@ -40,7 +40,12 @@ const { default: SettingsRoutingPage } =
   await import("@/app/(dashboard)/dashboard/settings/routing/page");
 const { NextIntlClientProvider } = await import("next-intl");
 const fetchMock = vi.fn<typeof fetch>();
-let stored = { hideAutoCombos: false, hideNoThinkVariants: false, exposeCombosOnly: false };
+let stored = {
+  hideAutoCombos: false,
+  hideNoThinkVariants: false,
+  exposeCombosOnly: false,
+  leanCatalog: false,
+};
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const mount = (locale = "en") =>
   render(
@@ -57,7 +62,12 @@ const noThinkSwitch = () => screen.getByRole("switch", { name: "Hide no-think/*"
 const SETTLED = { timeout: 5_000 };
 
 beforeEach(() => {
-  stored = { hideAutoCombos: false, hideNoThinkVariants: false, exposeCombosOnly: false };
+  stored = {
+    hideAutoCombos: false,
+    hideNoThinkVariants: false,
+    exposeCombosOnly: false,
+    leanCatalog: false,
+  };
   fetchMock.mockReset();
   fetchMock.mockImplementation(async (_url, options) => {
     if (options?.method === "PATCH") stored = { ...stored, ...JSON.parse(String(options.body)) };
@@ -87,6 +97,7 @@ test.each([
   ["hideAutoCombos", "Hide auto/*"],
   ["hideNoThinkVariants", "Hide no-think/*"],
   ["exposeCombosOnly", "List only combos in /v1/models"],
+  ["leanCatalog", "Lean catalog in /v1/models"],
 ] as const)("saves only %s and keeps it after a page reload", async (key, label) => {
   const view = mount();
   await waitFor(

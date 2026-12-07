@@ -148,6 +148,7 @@ test("agnes-cn free catalog three rows agnes-cn-free pool with agnes-3.0-flash",
   const rows = FREE_MODEL_BUDGETS.filter((model) => model.provider === "agnes-cn");
   assert.equal(rows.length, 3);
   assert.ok(rows.every((model) => model.poolKey === "agnes-cn-free"));
+  assert.ok(rows.every((model) => model.freeType === "discontinued"));
   assert.equal(
     rows.some((model) => model.modelId === "agnes-3.0-flash"),
     true
@@ -211,7 +212,8 @@ test("agnes-cn dashboard card name includes China and is not hidden", () => {
   assert.equal(typeof entry.name, "string");
   assert.match(entry.name, /China/);
   assert.notEqual(entry.hiddenFromDashboard, true);
-  assert.equal(typeof entry.freeNote, "string", "agnes-cn hasFree card must explain the free tier");
+  assert.equal(entry.hasFree, false);
+  assert.equal(typeof entry.freeNote, "string", "the card must explain the trial pricing");
   assert.ok((entry.freeNote as string).length > 0);
 });
 

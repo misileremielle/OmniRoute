@@ -26,15 +26,17 @@ test("each new provider is both routable and canonically registered", () => {
 });
 
 test("providers with no published token quota never inflate the headline", () => {
-  // ainative ("claimed"), aion (per-day request cap), sealion (RPM only),
-  // routeway (RPD): real free access, no verifiable monthly token figure.
+  // sealion (RPM only): real free access, no verifiable monthly token figure.
+  // ainative, aion and routeway were removed from the fork (docs/reference/REMOVED_PROVIDERS.md).
   for (const id of ["sealion"]) {
     const rows = byProvider(id);
     assert.ok(
       rows.every((m) => m.monthlyTokens === 0 && m.creditTokens === 0),
       `${id} has no published token quota — it must not carry invented numbers`
     );
-    assert.ok(rows.every((m) => m.freeType === "recurring-uncapped"));
+    assert.ok(
+      rows.every((m) => m.freeType === "recurring-uncapped" || m.freeType === "discontinued")
+    );
   }
   const totals = computeFreeModelTotals();
   for (const id of ["sealion"]) {

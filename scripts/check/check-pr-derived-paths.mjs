@@ -37,7 +37,8 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
+import { isMainModule } from "../lib/is-main-module.mjs";
 
 import {
   describeGateMode,
@@ -333,7 +334,7 @@ export function main(argv = process.argv.slice(2), env = process.env, cwd = ROOT
     files = readFileList(opts.files);
     baseLabel = `--files=${opts.files}`;
   } else {
-    const base = resolvePrDiffBase({ env, cwd });
+    const base = resolvePrDiffBase({ env, cwd, usePrMergeParent: true });
     if (!base) {
       emit(opts, { ok: true, skipped: true, reason: "base-unresolved", mode: info }, [
         `${TAG} SKIP reason=base-unresolved — no merge base (shallow clone or unknown base ref); set BASE_SHA or fetch the base branch.`,
@@ -419,7 +420,7 @@ export function main(argv = process.argv.slice(2), env = process.env, cwd = ROOT
   return opts.warn ? 0 : 1;
 }
 
-const isDirectRun = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+const isDirectRun = isMainModule(import.meta.url);
 if (isDirectRun) {
   try {
     process.exitCode = main();

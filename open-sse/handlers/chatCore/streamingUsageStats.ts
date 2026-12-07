@@ -22,6 +22,7 @@ export type RecordStreamingUsageStatsContext = {
   provider: string | null | undefined;
   model: string | null | undefined;
   streamStatus: number;
+  billFailedModelUsage?: boolean;
   startTime: number;
   ttft: number;
   streamErrorCode: string | null | undefined;
@@ -38,6 +39,11 @@ export type RecordStreamingUsageStatsContext = {
   /** Whether the stream carried output, so a combo cannot have failed over from it. */
   emittedOutput?: boolean;
 };
+
+/** Agent attribution for the usage row (session identity, optional). */
+function streamingUsageAgentFields(ctx: RecordStreamingUsageStatsContext) {
+  return { agentContext: ctx.agentContext ?? null };
+}
 
 function persistStreamingUsageRow(usage: object, ctx: RecordStreamingUsageStatsContext): void {
   const { provider, model, streamStatus, startTime, ttft, streamErrorCode } = ctx;
@@ -58,7 +64,7 @@ function persistStreamingUsageRow(usage: object, ctx: RecordStreamingUsageStatsC
     comboStrategy: ctx.isCombo ? ctx.comboStrategy || undefined : undefined,
     endpoint: ctx.endpoint || undefined,
     cpaAuthIndex: ctx.cpaAuthIndex || undefined,
-    agentContext: ctx.agentContext ?? null,
+    ...streamingUsageAgentFields(ctx),
   }).catch((err) => {
     console.error("Failed to save usage stats:", err.message);
   });
@@ -75,7 +81,7 @@ function recordStreamingBillableTokens(
     // provider already generated the partial tokens, and the apiKeyPolicy gate
     // must see the request, or a key that aborts after the first token is never counted.
     recordKeyQuotaUsage(ctx.apiKeyInfo.id, billable);
-    if (ctx.streamStatus === 200 && billable > 0)
+    if ((ctx.streamStatus === 200 || ctx.billFailedModelUsage) && billable > 0)
       recordTokenUsage(
         ctx.apiKeyInfo.id,
         ctx.provider || "unknown",

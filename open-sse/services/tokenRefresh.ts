@@ -10,12 +10,13 @@
 // reuse of that diff. Supported provider refresh exports are re-exported below so
 // importers (open-sse/index.ts, executors, src/sse/services/tokenRefresh.ts,
 // tests) keep a stable surface.
+import { getRegisteredRefreshFailureNotifier } from "../utils/registeredRefreshFailureNotifier.ts";
 import { AsyncLocalStorage } from "node:async_hooks";
 export { isPassiveCodex } from "./tokenRefresh/passiveCodex.ts";
 import { isPassiveCodex, resolvePassiveCodex } from "./tokenRefresh/passiveCodex.ts";
 import { PROVIDERS } from "../config/constants.ts";
 import { getCodexAuthIdentityHeaders } from "../config/codexClient.ts";
-import { runWithProxyContext } from "../utils/proxyFetch.ts";
+import { runCommittedWithProxyContext } from "../utils/proxyFetch.ts";
 import { sanitizeErrorMessage } from "../utils/errorSanitization.ts";
 import { serializeRefresh, rotationGroupFor } from "./refreshSerializer.ts";
 import { parseTokenExpiryMs } from "@/lib/tokenHealthCheckExpiry";
@@ -292,7 +293,7 @@ async function refreshActiveAccessToken(
     if (config.clientId) params.set("client_id", config.clientId);
     if (config.clientSecret) params.set("client_secret", config.clientSecret);
 
-    const response = await runWithProxyContext(proxyConfig, () =>
+    const response = await runCommittedWithProxyContext(proxyConfig, () =>
       fetch(refreshEndpoint, {
         method: "POST",
         headers: {
@@ -665,7 +666,10 @@ export async function getAccessToken(
   }
 
   // ── Layer 2: token-hash fallback (no connectionId) ─────────────────────────
-  const cacheKey = getRefreshCacheKey(provider, credentials.refreshToken);
+  const cacheKey = getRefreshCacheKey(
+    refreshIdentity(provider, credentials),
+    credentials.refreshToken
+  );
 
   if (refreshPromiseCache.has(cacheKey)) {
     log?.info?.("TOKEN_REFRESH", `Reusing in-flight refresh for ${provider}`);
@@ -764,8 +768,102 @@ function rememberRejectedRefresh(key: string, provider: string, result) {
   rejectedRefreshTokens.set(key, { result, until: Date.now() + REJECTED_REFRESH_TTL_MS });
 }
 
+/** Key for refresh caches; every provider the fork keeps refreshes one token family per id. */
+function refreshIdentity(
+  provider: string,
+  _credentials: { providerSpecificData?: Record<string, unknown> }
+) {
+  return provider;
+}
+
+/**
+ * Reuse a newer token persisted for this connection (another instance may have refreshed it).
+ * Returns { result } when the caller must return it, or undefined to continue refreshing.
+ */
+async function resolveFromDbConnection(
+  provider,
+  credentials,
+  log
+): Promise<{ result: unknown } | undefined> {
+  if (!credentials.connectionId) return undefined;
+  try {
+    const { getProviderConnectionById } = await import("@/lib/db/providers");
+    const dbConnection = await getProviderConnectionById(credentials.connectionId);
+    if (dbConnection && dbConnection.refreshToken) {
+      const now = Date.now();
+      const dbExpiresAt = parseTokenExpiryMs(dbConnection.expiresAt);
+
+      if (dbConnection.refreshToken !== credentials.refreshToken) {
+        log?.info?.(
+          "TOKEN_REFRESH",
+          `Stale token detected in memory for ${provider}. Using refreshed token from DB.`
+        );
+
+        if (dbExpiresAt > now + 60000) {
+          log?.info?.("TOKEN_REFRESH", `DB token is still valid. Skipping OAuth refresh.`);
+          return {
+            result: {
+              accessToken: dbConnection.accessToken,
+              refreshToken: dbConnection.refreshToken,
+              expiresAt: dbConnection.expiresAt,
+              ...(provider === "chatgpt"
+                ? { providerSpecificData: dbConnection.providerSpecificData }
+                : {}),
+            },
+          };
+        }
+        credentials.refreshToken = dbConnection.refreshToken;
+        credentials.accessToken = dbConnection.accessToken;
+        if (provider === "chatgpt") {
+          credentials.expiresAt = dbConnection.expiresAt;
+          credentials.providerSpecificData = dbConnection.providerSpecificData;
+        }
+      }
+    }
+  } catch (e) {
+    log?.warn?.(
+      "TOKEN_REFRESH",
+      `Failed to check DB for stale token: ${e instanceof Error ? e.message : String(e)}`
+    );
+  }
+  return undefined;
+}
+
+function notifyRefreshFailure(provider: string, connectionId: unknown): void {
+  const safeId = /^[a-z\d][a-z\d_.-]{0,127}$/i;
+  if (typeof connectionId !== "string" || !safeId.test(connectionId) || !safeId.test(provider))
+    return;
+  if (!supportsTokenRefresh(provider)) return;
+
+  try {
+    getRegisteredRefreshFailureNotifier()?.(provider, connectionId);
+  } catch {
+    // Alert delivery must never change the refresh outcome.
+  }
+}
+
+async function observeRefreshOutcome(
+  refresh: ReturnType<typeof _getAccessTokenInternal>,
+  provider: string,
+  connectionId: unknown
+) {
+  let result: Awaited<ReturnType<typeof _getAccessTokenInternal>>;
+  try {
+    result = await refresh;
+  } catch (error) {
+    notifyRefreshFailure(provider, connectionId);
+    throw error;
+  }
+  const token = result as { accessToken?: string } | null;
+  if (result !== NO_REFRESH_NEEDED && !token?.accessToken) {
+    notifyRefreshFailure(provider, connectionId);
+  }
+  return result;
+}
+
 async function _refreshWithFreshCredentials(provider, credentials, log, proxyConfig) {
-  const rotated = lookupRotation(provider, credentials.refreshToken);
+  const identity = refreshIdentity(provider, credentials);
+  const rotated = lookupRotation(identity, credentials.refreshToken);
   if (rotated) {
     log?.info?.(
       "TOKEN_REFRESH",
@@ -774,54 +872,20 @@ async function _refreshWithFreshCredentials(provider, credentials, log, proxyCon
     return rotated.result;
   }
 
-  if (credentials.connectionId) {
-    try {
-      const { getProviderConnectionById } = await import("@/lib/db/providers");
-      const dbConnection = await getProviderConnectionById(credentials.connectionId);
-      if (dbConnection && dbConnection.refreshToken) {
-        const now = Date.now();
-        const dbExpiresAt = parseTokenExpiryMs(dbConnection.expiresAt);
-
-        if (dbConnection.refreshToken !== credentials.refreshToken) {
-          log?.info?.(
-            "TOKEN_REFRESH",
-            `Stale token detected in memory for ${provider}. Using refreshed token from DB.`
-          );
-
-          if (dbExpiresAt > now + 60000) {
-            log?.info?.("TOKEN_REFRESH", `DB token is still valid. Skipping OAuth refresh.`);
-            return {
-              accessToken: dbConnection.accessToken,
-              refreshToken: dbConnection.refreshToken,
-              expiresAt: dbConnection.expiresAt,
-              ...(provider === "chatgpt"
-                ? { providerSpecificData: dbConnection.providerSpecificData }
-                : {}),
-            };
-          }
-          credentials.refreshToken = dbConnection.refreshToken;
-          credentials.accessToken = dbConnection.accessToken;
-          if (provider === "chatgpt") {
-            credentials.expiresAt = dbConnection.expiresAt;
-            credentials.providerSpecificData = dbConnection.providerSpecificData;
-          }
-        }
-      }
-    } catch (e) {
-      log?.warn?.(
-        "TOKEN_REFRESH",
-        `Failed to check DB for stale token: ${e instanceof Error ? e.message : String(e)}`
-      );
-    }
-  }
+  const fromDb = await resolveFromDbConnection(provider, credentials, log);
+  if (fromDb) return fromDb.result as Awaited<ReturnType<typeof _getAccessTokenInternal>>;
 
   // The server already rejected this exact refresh token as dead; do not present it again.
-  const rejectedKey = getRefreshCacheKey(provider, credentials.refreshToken);
+  const rejectedKey = getRefreshCacheKey(identity, credentials.refreshToken);
   const skipped = skipRejectedRefresh(rejectedKey, provider, log);
   if (skipped) return skipped;
 
   const oldRefreshToken = credentials.refreshToken;
-  const result = await _getAccessTokenInternal(provider, credentials, log, proxyConfig);
+  const result = await observeRefreshOutcome(
+    _getAccessTokenInternal(provider, credentials, log, proxyConfig),
+    provider,
+    credentials.connectionId
+  );
   rememberRejectedRefresh(rejectedKey, provider, result);
 
   if (
@@ -832,7 +896,7 @@ async function _refreshWithFreshCredentials(provider, credentials, log, proxyCon
     (result as { refreshToken?: string }).refreshToken
   ) {
     recordRotation(
-      provider,
+      identity,
       oldRefreshToken,
       result as {
         accessToken: string;

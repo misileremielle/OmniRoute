@@ -42,15 +42,19 @@ describe("#17028 SiliconFlow pay-as-you-go model protection", () => {
     // 466 → 465: #19334 drops ollama-cloud/qwen3.5:397b when Ollama's free tier ended.
     // 465 → 245, 34 → 24 pools: this fork removed the web-cookie, cloud-agent and
     // router/gateway providers (migrations 240–242).
+    // 245 → 260, 24 → 10 pools: the v3.8.55 merge brings the November 2026 re-audit (retired
+    // offers stay as discontinued rows and leave the live pools) minus the fork-removed providers.
+    // 260 → 264, pools stay 10: the v3.8.56 merge adds Typhoon's free research model and the
+    // three Z.AI Flash models (uncapped, no recurring pool); W07-W09 rows for removed providers stay out.
     // Pin identities as well as the total so unrelated replacement is visible.
     const identities = FREE_MODEL_BUDGETS.map((row) => `${row.provider}/${row.modelId}`).sort();
-    assert.equal(new Set(identities).size, 245);
+    assert.equal(new Set(identities).size, 264);
     assert.equal(
       createHash("sha256").update(identities.join("\n")).digest("hex"),
-      "56f91a0529b82e34ea145227e4dbadb7e5065cf6ae5485233e967aee088bb4d9"
+      "10991d149da59b6e586c154e2ad9e3d73890413652211a4ffb8f5866016e00e6"
     );
-    assert.equal(totals.modelCount, 245);
-    assert.equal(totals.poolCount, 24);
+    assert.equal(totals.modelCount, 264);
+    assert.equal(totals.poolCount, 10);
     assert.equal(totals.uncappedProviders.includes("siliconflow"), false);
   });
 

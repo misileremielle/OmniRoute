@@ -31,6 +31,7 @@ const providerNodesRoute = await import("../../src/app/api/provider-nodes/route.
 const systemOneRoute = await import("../../src/app/api/v1/systemone/route.ts");
 const modelsRoute = await import("../../src/app/api/v1/models/route.ts");
 const registry = await import("../../open-sse/config/systemOneRegistry.ts");
+const { updateSettings } = await import("../../src/lib/db/settings.ts");
 
 test.after(() => {
   core.resetDbInstance();
@@ -80,40 +81,21 @@ test("System One base URLs normalize to the server root the SDK appends /v1/syst
   );
 });
 
-test("custom nodes resolve <prefix>/<model>; OpenRouter gets its documented Jev ids", () => {
-  const nodes = [
-    {
-      id: "systemone-compatible-or",
-      prefix: "sys1",
-      baseUrl: "https://openrouter.ai/api",
-      type: "systemone-compatible",
-    },
-    {
-      id: "systemone-compatible-self",
-      prefix: "jevlab",
-      baseUrl: "https://jev.example.com",
-      type: "systemone-compatible",
-    },
-  ];
-  const latest = registry.resolveSystemOneTarget("sys1/jev-latest", nodes)!;
-  assert.equal(latest.provider, "systemone-compatible-or");
-  assert.equal(latest.upstreamUrl, "https://openrouter.ai/api/v1/systemone");
-  assert.equal(latest.upstreamModel, "~typesafe/jev-latest");
+test("OpenRouter gets its documented Jev ids; other servers get the model verbatim", () => {
+  const or = "https://openrouter.ai/api";
+  assert.equal(registry.normalizeSystemOneModelForBase(or, "jev-latest"), "~typesafe/jev-latest");
+  assert.equal(registry.normalizeSystemOneModelForBase(or, ""), "~typesafe/jev-latest");
+  assert.equal(registry.normalizeSystemOneModelForBase(or, "jev-1.13"), "typesafe/jev-1.13");
   assert.equal(
-    registry.resolveSystemOneTarget("sys1/jev-1.13", nodes)!.upstreamModel,
-    "typesafe/jev-1.13"
-  );
-  assert.equal(
-    registry.resolveSystemOneTarget("sys1/inception/mercury-decide:free", nodes)!.upstreamModel,
+    registry.normalizeSystemOneModelForBase(or, "inception/mercury-decide:free"),
     "inception/mercury-decide:free"
   );
-  // Other servers get the model verbatim; the bare prefix means the server default.
-  const self = registry.resolveSystemOneTarget("jevlab", nodes)!;
-  assert.equal(self.upstreamUrl, "https://jev.example.com/v1/systemone");
-  assert.equal(self.upstreamModel, "jev-latest");
+  const self = "https://jev.example.com";
+  assert.equal(registry.normalizeSystemOneModelForBase(self, ""), "jev-latest");
+  assert.equal(registry.normalizeSystemOneModelForBase(self, "jev-1.13"), "jev-1.13");
   // Built-in routing is unchanged.
-  assert.equal(registry.resolveSystemOneTarget("jev-latest", nodes)!.backend, "typesafe");
-  assert.equal(registry.resolveSystemOneTarget("gpt-4o", nodes), null);
+  assert.equal(registry.resolveSystemOneTarget("jev-latest")!.backend, "typesafe");
+  assert.equal(registry.resolveSystemOneTarget("gpt-4o"), null);
 });
 
 // ─── node creation ─────────────────────────────────────────────────────────
@@ -122,6 +104,7 @@ let nodeId = "";
 let apiKey = "";
 
 test("POST /api/provider-nodes creates a System One node with OpenRouter as the initial endpoint", async () => {
+  await updateSettings({ requireLogin: false });
   const response = await providerNodesRoute.POST(
     new Request("http://localhost/api/provider-nodes", {
       method: "POST",
@@ -240,6 +223,29 @@ test("a multipart SDK request keeps its image parts byte-for-byte", async () => 
     const image = form.get("asset-0") as File;
     assert.equal(image.type, "image/png");
     assert.deepEqual(new Uint8Array(await image.arrayBuffer()), png);
+  } finally {
+    upstream.restore();
+  }
+});
+
+test("the bare node prefix asks the node's server for its default model", async () => {
+  const upstream = stubUpstream();
+  try {
+    const response = await systemOneRoute.POST(
+      new Request("http://localhost/v1/systemone", {
+        method: "POST",
+        headers: sdkHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({
+          model: "sys1",
+          state: "Refund request",
+          questions: { billing: { type: "noul", instructions: "Is this about billing?" } },
+        }),
+      })
+    );
+    assert.equal(response.status, 200, await response.clone().text());
+    const [call] = upstream.calls;
+    assert.equal(call.url, "https://openrouter.ai/api/v1/systemone");
+    assert.equal(JSON.parse(new TextDecoder().decode(call.body)).model, "~typesafe/jev-latest");
   } finally {
     upstream.restore();
   }

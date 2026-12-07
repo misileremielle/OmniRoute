@@ -19,9 +19,12 @@ test("ovhcloud and aihorde are keyless (no API key required)", () => {
   for (const id of ["ovhcloud", "aihorde"]) {
     const rows = byProvider(id);
     assert.ok(rows.length > 0, `${id} must be in the free catalog`);
+    // https://oai.aihorde.net/v1/models (2026-12-02): the worker feed dropped the old IDs.
+    const live = rows.filter(({ freeType }) => freeType !== "discontinued");
+    assert.ok(live.length > 0, `${id} has live offers`);
     assert.ok(
-      rows.every((m) => m.freeType === "keyless"),
-      `${id} free access needs no API key, so every row must be keyless`
+      live.every((m) => m.freeType === "keyless"),
+      `${id} uses keyless access`
     );
   }
 });
@@ -36,16 +39,21 @@ test("providers without a published TOKEN quota never inflate the headline", () 
       rows.every((m) => m.monthlyTokens === 0 && m.creditTokens === 0),
       `${id} has no published token quota — it must not carry invented numbers`
     );
-    assert.ok(rows.every((m) => m.freeType === "recurring-uncapped"));
+    assert.ok(
+      rows.every((m) => m.freeType === "recurring-uncapped" || m.freeType === "discontinued")
+    );
+    assert.ok(
+      id === "agnes"
+        ? rows.every((m) => m.freeType === "discontinued")
+        : rows.some((m) => m.freeType === "recurring-uncapped"),
+      `${id} recurring access agrees with the published pricing`
+    );
   }
 
   const totals = computeFreeModelTotals();
-  for (const id of ["agnes", "glm"]) {
-    assert.ok(
-      totals.uncappedProviders.includes(id),
-      `${id} must still be surfaced as an uncapped provider`
-    );
-  }
+  // https://wiki.agnes-ai.com/en/docs/pricing.md (2026-12-02): free pricing is for trials.
+  assert.equal(totals.uncappedProviders.includes("agnes"), false);
+  assert.equal(totals.uncappedProviders.includes("glm"), true);
 });
 
 test("new providers are routable and canonically registered", () => {

@@ -8,8 +8,8 @@ import {
   type SystemOneCredentials,
 } from "@omniroute/open-sse/handlers/systemOne.ts";
 import {
+  normalizeSystemOneModelForBase,
   resolveSystemOneTarget,
-  type SystemOneCompatibleNode,
   type SystemOneTarget,
 } from "@omniroute/open-sse/config/systemOneRegistry.ts";
 import {
@@ -22,6 +22,11 @@ import { decodeSystemOneRequest, isSystemOneDecodeFailure } from "./systemOneReq
 import { errorResponse, sanitizeErrorMessage } from "@omniroute/open-sse/utils/error.ts";
 import { HTTP_STATUS } from "@omniroute/open-sse/config/constants.ts";
 import { enforceApiKeyPolicy } from "@/shared/utils/apiKeyPolicy";
+import {
+  runWithCallLogApiKeyContext,
+  toCallLogApiKeyContext,
+} from "@/lib/usage/callLogApiKeyContext";
+import { recordSpecialtyRequestUsage } from "@/lib/usage/specialtyRequestAccounting";
 import {
   isKeyScopeBlockedCredentials,
   keyScopeBlockedResponse,
@@ -39,6 +44,11 @@ import {
   isSystemOneCloudflareBackendEnabled,
   isSystemOneOllamaLocalBackendEnabled,
 } from "@/shared/utils/featureFlags";
+import {
+  SYSTEM_ONE_NODE_ID_PREFIX,
+  SYSTEM_ONE_NODE_TYPE,
+} from "@/shared/constants/systemOneProvider";
+import { systemOneNodePrefixSchema } from "@/shared/validation/schemas/provider";
 
 function optionsResponse() {
   return new Response(null, {
@@ -49,14 +59,63 @@ function optionsResponse() {
   });
 }
 
+/** A unified-catalog row served by /v1/systemone (type "decisions"). */
+export function isSystemOneCatalogModel(model: Record<string, unknown>): boolean {
+  if (model.type === "decisions") return true;
+  const endpoints = model.supported_endpoints;
+  return Array.isArray(endpoints) && endpoints.includes("decisions");
+}
+
 /** Decisions models advertised by the unified catalog (type "decisions"). */
 export function systemOneModelsGet(pathname: string) {
   return (request?: Request) =>
-    getSpecialtyModelsResponse(request, pathname, (model) => {
-      if (model.type === "decisions") return true;
-      const endpoints = model.supported_endpoints;
-      return Array.isArray(endpoints) && endpoints.includes("decisions");
-    });
+    getSpecialtyModelsResponse(request, pathname, isSystemOneCatalogModel);
+}
+
+/** Model id travels only in the JSON body. Reject path-like or oversized ids anyway. */
+const CUSTOM_SYSTEM_ONE_MODEL = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}$/;
+
+/**
+ * `<node prefix>/<model>`, or the bare prefix for the server's default model (fork: an empty
+ * upstream model becomes the default in normalizeSystemOneModelForBase).
+ */
+function readCustomUpstreamModel(model: string): { prefix: string; upstreamModel: string } | null {
+  const trimmed = model.trim();
+  const separator = trimmed.indexOf("/");
+  const prefix = separator < 0 ? trimmed : trimmed.slice(0, separator);
+  const upstreamModel = separator < 0 ? "" : trimmed.slice(separator + 1).trim();
+  if (!systemOneNodePrefixSchema.safeParse(prefix).success) return null;
+  if (separator >= 0 && !upstreamModel) return null;
+  if (
+    upstreamModel &&
+    (upstreamModel.includes("..") || !CUSTOM_SYSTEM_ONE_MODEL.test(upstreamModel))
+  ) {
+    return null;
+  }
+  return { prefix, upstreamModel };
+}
+
+async function resolveCustomTarget(model: string): Promise<SystemOneTarget | null> {
+  const parsed = readCustomUpstreamModel(model);
+  if (!parsed) return null;
+
+  const nodes = await getCachedProviderNodes();
+  const normalizedPrefix = parsed.prefix.toLowerCase();
+  const matches = nodes.filter(
+    (node) => String(node?.prefix ?? "").toLowerCase() === normalizedPrefix
+  );
+  if (matches.length !== 1) return null;
+  const node = matches[0];
+  if (node?.type !== SYSTEM_ONE_NODE_TYPE) return null;
+  if (typeof node.id !== "string" || !node.id.startsWith(SYSTEM_ONE_NODE_ID_PREFIX)) return null;
+  if (typeof node.baseUrl !== "string" || !node.baseUrl) return null;
+  return {
+    backend: "custom",
+    provider: node.id,
+    // Fork: OpenRouter serves System One under its own ids (jev-latest -> ~typesafe/jev-latest).
+    upstreamModel: normalizeSystemOneModelForBase(node.baseUrl, parsed.upstreamModel),
+    upstreamUrl: node.baseUrl,
+  };
 }
 
 /**
@@ -64,11 +123,10 @@ export function systemOneModelsGet(pathname: string) {
  * or a Cloudflare (#16676) / local Ollama (#14667) model while that backend's
  * default-off flag is off.
  */
-function resolveEnabledTarget(
-  model: string | undefined,
-  customNodes: readonly SystemOneCompatibleNode[]
-): { target: SystemOneTarget } | { rejection: Response } {
-  const target = resolveSystemOneTarget(model, customNodes);
+async function resolveEnabledTarget(
+  model: string | undefined
+): Promise<{ target: SystemOneTarget } | { rejection: Response }> {
+  const target = resolveSystemOneTarget(model) ?? (await resolveCustomTarget(model ?? ""));
   if (!target) {
     return {
       rejection: errorResponse(
@@ -77,9 +135,9 @@ function resolveEnabledTarget(
           `a bare jev-* alias, "openrouter/<vendor>/<model>" for OpenRouter-hosted decisions models, ` +
           `"cloudflare-ai/<jev|clef|clef-flash>" for Cloudflare Workers AI ` +
           `(needs the SYSTEMONE_CLOUDFLARE_BACKEND_ENABLED feature flag), ` +
-          `"ollama-local/<model>" for a local Ollama ` +
+          `or "ollama-local/<model>" for a local Ollama ` +
           `(needs the SYSTEMONE_OLLAMA_LOCAL_BACKEND_ENABLED feature flag), ` +
-          `or "<prefix>/<model>" for a System One-compatible endpoint you added.`
+          `or "<prefix>/<model>" for a configured System One node.`
       ),
     };
   }
@@ -124,18 +182,6 @@ function bindConnectionUrl(
         `Invalid ollama-local base URL: ${sanitizeErrorMessage(raw)}`
       ),
     };
-  }
-}
-
-/** Operator-added System One-compatible endpoints (custom `<prefix>/<model>` routing). */
-async function loadSystemOneCompatibleNodes() {
-  try {
-    const nodes = await getCachedProviderNodes();
-    return (Array.isArray(nodes) ? nodes : []).filter(
-      (node) => (node as { type?: unknown })?.type === "systemone-compatible"
-    ) as Array<{ id: string; prefix?: string | null; baseUrl?: string | null; type?: string }>;
-  } catch {
-    return [];
   }
 }
 
@@ -185,7 +231,7 @@ async function postHandler(request: Request, _context?: unknown): Promise<Respon
   const body = validation.data;
   const model = typeof body.model === "string" ? body.model.trim() : undefined;
 
-  const resolved = resolveEnabledTarget(model, await loadSystemOneCompatibleNodes());
+  const resolved = await resolveEnabledTarget(model);
   if ("rejection" in resolved) return resolved.rejection;
   const { target } = resolved;
 
@@ -220,16 +266,21 @@ async function postHandler(request: Request, _context?: unknown): Promise<Respon
   const bound = bindConnectionUrl(target, credentials as SystemOneCredentials);
   if ("rejection" in bound) return bound.rejection;
 
-  const response = await handleSystemOneProxy({
-    path: new URL(request.url).pathname,
-    target: bound.target,
-    // Forward what the client sent, not the schema's normalized copy (the
-    // schema trims strings; a drop-in System One proxy must not alter `state`).
-    body: rawBody as typeof body,
-    credentials: credentials as SystemOneCredentials,
-    assetParts: decoded.assetParts,
-    requestedModel: model ?? null,
-  });
+  const identity = toCallLogApiKeyContext(policy.apiKeyInfo);
+  const response = await runWithCallLogApiKeyContext(identity, () =>
+    handleSystemOneProxy({
+      path: new URL(request.url).pathname,
+      target: bound.target,
+      // Forward what the client sent, not the schema's normalized copy (the
+      // schema trims strings; a drop-in System One proxy must not alter `state`).
+      body: rawBody as typeof body,
+      credentials: credentials as SystemOneCredentials,
+      assetParts: decoded.assetParts,
+      requestedModel: model ?? null,
+      recordUsage: (usage) =>
+        recordSpecialtyRequestUsage({ ...identity, ...usage, endpoint: "/v1/systemone" }),
+    })
+  );
   if (response.ok) {
     await clearRecoveredProviderState(credentials);
   }

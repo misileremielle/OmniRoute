@@ -5,6 +5,7 @@ import {
   resolveAccountSemaphoreKey,
   resolveAccountSemaphoreAccountKey,
   resolveAccountSemaphoreMaxConcurrency,
+  resolveCappedTrackedAccountConcurrency,
   buildClaudePromptCacheLogMeta,
 } from "../../open-sse/handlers/chatCore/executorHelpers.ts";
 import { FORMATS } from "../../open-sse/translator/formats.ts";
@@ -303,4 +304,17 @@ test("every subscription OAuth provider is capped by the default table", () => {
   for (const provider of ["claude", "codex", "agy", "antigravity", "copilot", "grok-build"]) {
     assert.ok((PROVIDER_DEFAULT_CONCURRENCY_CAP[provider] ?? 0) > 0, `${provider} needs a cap`);
   }
+});
+
+test("resolveCappedTrackedAccountConcurrency keeps the resolved cap ahead of fresh-session tracking", () => {
+  const fresh = { newSessionMaxConcurrent: 2 };
+  // A configured, adaptive or provider-default cap is never replaced by the tracking-only limit.
+  assert.equal(resolveCappedTrackedAccountConcurrency(3, fresh, true), 3);
+  assert.equal(resolveCappedTrackedAccountConcurrency(1, {}, true), 1);
+  // With no cap, an opt-in fresh-session threshold keeps the account counted in the gate.
+  assert.equal(resolveCappedTrackedAccountConcurrency(null, fresh, true), Number.MAX_SAFE_INTEGER);
+  assert.equal(resolveCappedTrackedAccountConcurrency(0, fresh, true), Number.MAX_SAFE_INTEGER);
+  // Without the threshold, an uncapped account stays ungated.
+  assert.equal(resolveCappedTrackedAccountConcurrency(null, {}, true), null);
+  assert.equal(resolveCappedTrackedAccountConcurrency(null, null, true), null);
 });

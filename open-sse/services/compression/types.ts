@@ -47,6 +47,7 @@ export type CompressionEngineId =
   | "session-dedup"
   | "headroom"
   | "llmlingua"
+  | "lean-ctx"
   | "relevance"
   | "omniglyph"
   | "codex-responses";

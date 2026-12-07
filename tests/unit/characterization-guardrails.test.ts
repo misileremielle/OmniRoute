@@ -65,6 +65,7 @@ test("importing the barrel registers the two default guardrails in priority orde
   assert.deepEqual(
     guardrailRegistry.list().map((g) => [g.name, g.priority, g.enabled]),
     [
+      ["agent-guard", 1, true],
       ["vision-bridge", 5, true],
       ["credential-masker", 9, true],
     ]

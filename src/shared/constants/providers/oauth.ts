@@ -83,6 +83,10 @@ export const OAUTH_PROVIDERS = {
     subscriptionRisk: true,
     riskNoticeVariant: "oauth",
     hasFree: true,
+    freeNote:
+      "Eligible Qoder client accounts get 300 tool credits for 14 days. Qoder verifies eligibility for each account.",
+    apiHint:
+      "A PAT (pt-) uses the local CLI for plain chat with buffered streaming and a 45-second limit. HTTP keys use DashScope. Browser OAuth requires administrator configuration. Trial credits apply to eligible Qoder client accounts.",
   },
   agy: {
     id: "agy",
@@ -97,7 +101,9 @@ export const OAUTH_PROVIDERS = {
     riskNoticeVariant: "oauth",
     hasFree: true,
     authHint:
-      "Import your Antigravity CLI (`agy`) login (paste/upload its token file), auto-detect a local CLI login, or sign in with Google. Shares the Antigravity backend (incl. Claude models).",
+      "Import your Antigravity CLI login, use a detected local login, or sign in with Google. Review the Antigravity terms before connecting.",
+    freeNote:
+      "The official Antigravity client includes a weekly baseline quota. Antigravity restricts where you can use its credentials.",
   },
   kiro: {
     id: "kiro",
@@ -121,7 +127,9 @@ export const OAUTH_PROVIDERS = {
     color: "#FF9900",
     textIcon: "AQ",
     website: "https://aws.amazon.com/q/developer/",
-    hasFree: true,
+    hasFree: false,
+    freeNote:
+      "No new Free Tier sign-ups since 2026-05-15; the IDE plugins reach end of support on 2027-04-30 (checked 2026-11-23).",
     authHint:
       "Uses the same AWS Builder ID or imported refresh-token flow as Kiro, but keeps Amazon Q connections separate.",
   },
@@ -144,6 +152,8 @@ export const OAUTH_PROVIDERS = {
     color: "#F59E0B",
     subscriptionRisk: true,
     riskNoticeVariant: "oauth",
+    hasFree: false,
+    freeNote: "Same Antigravity integration as agy",
   },
   codex: {
     id: "codex",

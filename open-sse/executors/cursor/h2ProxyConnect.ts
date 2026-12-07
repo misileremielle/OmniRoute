@@ -21,6 +21,7 @@ import net from "node:net";
 import tls from "node:tls";
 import type { EventEmitter } from "node:events";
 
+import { stripIpv6Brackets } from "../../utils/proxyFamily.ts";
 import { hasAmbientProxyContext, resolveProxyForRequest } from "../../utils/proxyFetch.ts";
 
 const DEFAULT_TUNNEL_TIMEOUT_MS = 15_000;
@@ -238,18 +239,12 @@ export function createProxyTunnelSocket(options: ProxyTunnelOptions): Promise<ne
 
     const isTlsProxy = proxy.protocol === "https:";
     const port = Number(proxy.port) || (isTlsProxy ? 443 : 80);
+    const tlsHost = stripIpv6Brackets(proxy.hostname);
     // An https:// proxy speaks TLS before CONNECT. Writing CONNECT in cleartext
     // makes it drop the connection and would expose Proxy-Authorization.
-    // SNI carries host names only: Node 26 throws ERR_INVALID_ARG_VALUE for an
-    // IP servername (older Node only warned), so an IP proxy sends no SNI.
-    // URL keeps IPv6 hosts bracketed; strip them before the check.
-    const proxyHost = proxy.hostname.replace(/^\[(.*)\]$/, "$1");
+    // IP literals are verified against the certificate using host, with no SNI.
     const socket: net.Socket = isTlsProxy
-      ? tls.connect({
-          host: proxyHost,
-          port,
-          ...(net.isIP(proxyHost) ? {} : { servername: proxyHost }),
-        })
+      ? tls.connect({ host: tlsHost, port, servername: net.isIP(tlsHost) ? undefined : tlsHost })
       : net.connect({ host: proxy.hostname, port });
     const readyEvent = isTlsProxy ? "secureConnect" : "connect";
 

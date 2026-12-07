@@ -125,12 +125,12 @@ test(`APIKEY_PROVIDERS merges the 6 family files into ${APIKEY_PROVIDER_COUNT} e
 });
 
 test("AI_PROVIDERS Proxy aggregates all sections; lookups resolve", () => {
-  const ai = (P as Record<string, Record<string, unknown>>).AI_PROVIDERS;
+  const ai = P.AI_PROVIDERS;
   assert.ok(Object.keys(ai).length > 200);
-  assert.ok((P as Record<string, (id: string) => unknown>).getProviderById("openai"));
-  assert.ok((P as Record<string, (id: string) => unknown>).getProviderById("claude"));
+  assert.ok(P.getProviderById("openai"));
+  assert.ok(P.getProviderById("claude"));
   // a moved catalog is reachable through the barrel re-export
-  assert.ok((P as Record<string, Record<string, unknown>>).APIKEY_PROVIDERS["openai"]);
+  assert.ok(P.APIKEY_PROVIDERS.openai);
 });
 
 test("each extracted data module is importable on its own", async () => {

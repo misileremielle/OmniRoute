@@ -1,4 +1,7 @@
-import { syncCodexQuotaObservation } from "@/lib/db/providers/codexAccountRecovery";
+import {
+  releaseRecoveredAccountGate,
+  syncCodexQuotaObservation,
+} from "@/lib/db/providers/codexAccountRecovery";
 import { syncCodexWorkspaceInfoIfNeeded } from "@/lib/usage/codexWorkspaceSync";
 import { syncCodexPlanFromUsage } from "@/lib/usage/codexPlanSync";
 import { isCompleteUsageReading } from "@/lib/usage/usageReading";
@@ -24,7 +27,7 @@ import {
 } from "@/lib/db/providerLimits";
 import { syncToCloud } from "@/lib/cloudSync";
 import { setQuotaCache } from "@/domain/quotaCache";
-import { buildClaudeExtraUsageConnectionUpdate } from "@/lib/providers/claudeExtraUsage";
+import { trackCapAndBuildClaudeExtraUsageUpdate } from "@/domain/claudeExtraUsageCap";
 import { clearRecoveredProviderState } from "@/sse/services/auth";
 import { hasObservedClaudeQuotaResetAfter } from "@/lib/db/quotaResetEvents";
 import {
@@ -56,9 +59,10 @@ import {
 import {
   extractAntigravityProjectIdFromPayload,
   getStoredAntigravityProjectId,
-} from "@omniroute/open-sse/services/antigravityProjectPersistence.ts";
+} from "@omniroute/open-sse/services/antigravityProjectPersist.ts";
 import { runWithProxyContext } from "@omniroute/open-sse/utils/proxyFetch.ts";
 import { onUsageRecorded } from "./usageEvents";
+import { getProviderLimitsDisplayMap } from "./quotaDisplay";
 import {
   isRecord,
   isUsageQuotaKeyAllowed,
@@ -66,6 +70,8 @@ import {
   sanitizeUsageQuotasForProvider,
 } from "./providerLimits/quotaNormalize";
 import { getCachedLiveModelIds, refreshLiveModelIds } from "./providerLimits/liveModelIds";
+import { normalizeExcludedModelPatterns } from "@/domain/connectionModelRules";
+import { hasArgonDecision, resolveArgonEligibility } from "./providerLimits/argonOverride";
 import { syncInChunksWithSpacing } from "./providerLimits/chunkedSpacingSync";
 import { ARGON_EXCLUSION, dropLegacyGemini4Exclusion } from "./providerLimits/argonExclusions";
 import {
@@ -96,8 +102,7 @@ const PROVIDER_LIMITS_APIKEY_PROVIDERS = new Set([
   "nanogpt",
   "apmix",
   "deepseek",
-  // StepFun account balance (GET /v1/accounts; base-URL override selects
-  // China vs international platform — same override the chat path honors)
+  // StepFun account balance (GET /v1/accounts) uses the chat path's regional base URL override.
   "stepfun",
   "xiaomi-mimo",
   "vertex",
@@ -227,6 +232,9 @@ export function isSupportedUsageConnection(connection: ProviderConnectionLike | 
   if (!connection?.provider) return false;
 
   if (connection.authType === "oauth") {
+    return supportsProviderQuota(connection.provider, connection);
+  }
+  if (connection.provider === "codex" && connection.authType === "access_token") {
     return supportsProviderQuota(connection.provider, connection);
   }
   if (connection.authType !== "apikey" && connection.authType !== "api_key") return false;
@@ -653,6 +661,9 @@ export async function maybeClearRecoveredQuotaState(
     return connection;
   }
 
+  // The quota 429 that wrote this state also blocked the in-memory account gate.
+  if (cleared) releaseRecoveredAccountGate(connection);
+
   if (cleared && verifiedResetRecovery) {
     // Only quota-family locks belong to this reset. Preserve auth, capacity,
     // missing-model, and generic RPM locks for their own recovery path.
@@ -709,7 +720,7 @@ async function syncClaudeExtraUsageStateIfNeeded(
   connection: ProviderConnectionLike,
   usage: JsonRecord
 ): Promise<ProviderConnectionLike> {
-  const update = buildClaudeExtraUsageConnectionUpdate(connection, usage);
+  const update = trackCapAndBuildClaudeExtraUsageUpdate(connection, usage);
   if (!update) return connection;
 
   await updateProviderConnection(connection.id, update);
@@ -732,7 +743,7 @@ function markArgonIneligible(
 
   const stored = Array.isArray(psd.excludedModels)
     ? psd.excludedModels.filter((m): m is string => typeof m === "string")
-    : [];
+    : normalizeExcludedModelPatterns(psd.excludedModels);
   const kept = dropLegacyGemini4Exclusion(stored);
   const missing = !kept.includes(ARGON_EXCLUSION);
   if (missing || kept.length !== stored.length) {
@@ -765,11 +776,13 @@ function markArgonEligible(
   return changed;
 }
 
+/** psd.hasArgonOverride (see providerLimits/argonOverride.ts) replaces the detected value. */
 export function applyAntigravityArgonEligibilityToPsd(
   psd: Record<string, unknown>,
-  hasArgon: unknown
+  detectedHasArgon: unknown
 ): { nextPsd: Record<string, unknown>; changed: boolean } {
   const nextPsd: Record<string, unknown> = { ...psd };
+  const hasArgon = resolveArgonEligibility(psd, detectedHasArgon);
   if (typeof hasArgon !== "boolean") return { nextPsd, changed: false };
   const changed = hasArgon ? markArgonEligible(psd, nextPsd) : markArgonIneligible(psd, nextPsd);
   return { nextPsd, changed };
@@ -820,9 +833,8 @@ async function syncAntigravitySubscriptionIfNeeded(
   usage: JsonRecord
 ): Promise<ProviderConnectionLike> {
   if (connection.provider !== "antigravity" && connection.provider !== "agy") return connection;
-  if (!usage.subscriptionInfo && typeof usage.hasArgon !== "boolean") return connection;
-
   const psd = (connection.providerSpecificData || {}) as JsonRecord;
+  if (!usage.subscriptionInfo && !hasArgonDecision(psd, usage.hasArgon)) return connection;
   let nextPsd: JsonRecord = { ...psd };
   const subscriptionResult = usage.subscriptionInfo
     ? applyAntigravitySubscriptionInfoToPsd(connection, usage, psd, nextPsd)
@@ -830,12 +842,10 @@ async function syncAntigravitySubscriptionIfNeeded(
   let changed = subscriptionResult.changed;
   const nextProjectId = subscriptionResult.nextProjectId;
 
-  if (typeof usage.hasArgon === "boolean") {
-    const argonResult = applyAntigravityArgonEligibilityToPsd(nextPsd, usage.hasArgon);
-    if (argonResult.changed) {
-      nextPsd = argonResult.nextPsd;
-      changed = true;
-    }
+  const argonResult = applyAntigravityArgonEligibilityToPsd(nextPsd, usage.hasArgon);
+  if (argonResult.changed) {
+    nextPsd = argonResult.nextPsd;
+    changed = true;
   }
 
   if (!changed) return connection;
@@ -942,11 +952,10 @@ async function setLastProviderLimitsAutoSyncTime(timestamp: string): Promise<voi
 export function getCachedProviderLimitsMap(): Record<string, ProviderLimitsCacheEntry> {
   return getAllProviderLimitsCache();
 }
-
 export async function getSanitizedCachedProviderLimitsMap(): Promise<
   Record<string, ProviderLimitsCacheEntry>
 > {
-  const caches = getAllProviderLimitsCache();
+  const caches = getProviderLimitsDisplayMap();
   // Sanitization only rewrites Antigravity/agy quota keys; every other provider's cache
   // entry is returned untouched (see sanitizeProviderLimitsCacheForConnection). The
   // dashboard polls this on an auto-refresh interval, so avoid the unconditional

@@ -20,6 +20,14 @@ const action = parse(
   readFileSync(join(root, ".github/actions/pnpm-install-retry/action.yml"), "utf8")
 );
 
+const linuxSuffix =
+  process.platform === "linux"
+    ? process.report.getReport().header.glibcVersionRuntime
+      ? "-gnu"
+      : "-musl"
+    : "";
+const resolver = `@unrs/resolver-binding-${process.platform}-${process.arch}${linuxSuffix}`;
+
 function probe(
   sqlite,
   esbuild = "exports.transformSync = () => ({ code: 'const value = 1;' });",
@@ -57,6 +65,16 @@ function probe(
       const file = join(fixture, "node_modules", name, "index.js");
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, source);
+    }
+    for (const [name, source] of Object.entries({
+      "@swc/core":
+        "exports.getBinaryMetadata = () => ({ target: 'fixture' }); exports.transformSync = () => ({ code: 'var value = 1;' });",
+      [resolver]:
+        "exports.ResolverFactory = class { sync() { return { path: require.resolve('esbuild') }; } };",
+    })) {
+      const dir = join(fixture, "node_modules", name);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, "index.js"), source);
     }
     const script = join(root, "scripts/ci/verify-ci-install.mjs");
     if (existsSync(script)) {
@@ -172,3 +190,25 @@ for (const [name, change, message] of [
     assert.doesNotMatch(result.stdout, /"status":"PASS"/);
   });
 }
+
+test("install admission rejects a SWC fallback without a native target", () => {
+  const result = probe(workingSqlite, undefined, undefined, (dir) => {
+    writeFileSync(
+      join(dir, "node_modules/@swc/core/index.js"),
+      "exports.getBinaryMetadata = () => ({});"
+    );
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /SWC native binding/);
+});
+
+test("install admission rejects a broken resolver", () => {
+  const result = probe(workingSqlite, undefined, undefined, (dir) => {
+    writeFileSync(
+      join(dir, "node_modules", resolver, "index.js"),
+      "exports.ResolverFactory = class { sync() { return { error: 'fixture' }; } };"
+    );
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /unrs-resolver failed/);
+});

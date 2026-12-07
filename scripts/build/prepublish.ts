@@ -406,7 +406,9 @@ if (existsSync(opencodePluginSrc) && existsSync(join(opencodePluginSrc, "package
         // transient network failures fail fast and recover instead of hanging.
         const npmEntry = resolveBundledNpmEntry("npm-cli.js");
         const installArgs = [
-          "install",
+          "ci",
+          "--ignore-scripts",
+          "--include=dev",
           "--no-audit",
           "--no-fund",
           "--fetch-retries=2",
@@ -439,9 +441,7 @@ if (existsSync(opencodePluginSrc) && existsSync(join(opencodePluginSrc, "package
         for (let attempt = 1; attempt <= 3; attempt++) {
           try {
             if (attempt > 1) {
-              console.log(
-                `  🔄 @omniroute/opencode-plugin npm install retry (attempt ${attempt}/3)`
-              );
+              console.log(`  🔄 @omniroute/opencode-plugin npm ci retry (attempt ${attempt}/3)`);
             }
             runPluginInstall();
             installError = null;
@@ -450,7 +450,7 @@ if (existsSync(opencodePluginSrc) && existsSync(join(opencodePluginSrc, "package
             installError = err;
             if (attempt < 3) {
               console.warn(
-                `  ⚠️  plugin npm install failed (attempt ${attempt}/3): ${err?.message ?? String(err)} — retrying in 10s`
+                `  ⚠️  plugin npm ci failed (attempt ${attempt}/3): ${err?.message ?? String(err)} — retrying in 10s`
               );
               sleepSync(10_000);
             }
@@ -458,7 +458,9 @@ if (existsSync(opencodePluginSrc) && existsSync(join(opencodePluginSrc, "package
         }
         if (installError) throw installError;
       }
-      runBuildTool("tsup", "tsup", [], {
+      const tsup = resolveLocalBinEntry("tsup", "tsup", opencodePluginSrc);
+      if (!tsup) throw new Error("tsup is missing from the plugin's installed dependencies.");
+      execFileSync(process.execPath, [tsup], {
         cwd: opencodePluginSrc,
         stdio: "inherit",
         env: { ...process.env, NODE_ENV: "production" },
@@ -475,7 +477,7 @@ if (existsSync(opencodePluginSrc) && existsSync(join(opencodePluginSrc, "package
   } else {
     console.log("  ✅ @omniroute/opencode-plugin dist/ already present (skipping rebuild)");
   }
-  // Remove plugin node_modules after build — hard links created by npm install on Linux
+  // Remove plugin node_modules after build — hard links created by npm ci on Linux
   // (CI runner) end up in the tarball as LINK entries, which npm registry rejects with
   // E415 "Hard link is not allowed". The node_modules are only needed for the tsup build;
   // they must not ship in the published package.

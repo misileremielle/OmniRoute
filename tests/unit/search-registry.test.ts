@@ -183,6 +183,7 @@ test("getAllSearchProviders returns flat list", () => {
   assert.equal(all.length, 25);
   assert.ok(all.some((p) => p.id === "parallel-search"));
   assert.ok(all.some((p) => p.id === "keenable-search"));
+  assert.ok(all.some((p) => p.id === "aimlapi-search"));
   assert.ok(all.some((p) => p.id === "codex-search"));
   assert.ok(all.some((p) => p.id === "duckduckgo-free"));
   assert.ok(all.some((p) => p.id === "jina-search"));

@@ -12,10 +12,12 @@ export function buildConnectionConcurrencyFields(connection: ProviderConnectionV
   maxConcurrent: number | null;
   rateLimitMaxConcurrent: number | null;
   modelConcurrency: Record<string, number> | null;
+  newSessionMaxConcurrent: number | null;
 } {
   return {
     maxConcurrent: connection.maxConcurrent,
     rateLimitMaxConcurrent: connection.rateLimitMaxConcurrent,
     modelConcurrency: normalizeModelConcurrencyMap(connection.rateLimitOverrides?.modelConcurrency),
+    newSessionMaxConcurrent: connection.rateLimitOverrides?.newSessionMaxConcurrent ?? null,
   };
 }

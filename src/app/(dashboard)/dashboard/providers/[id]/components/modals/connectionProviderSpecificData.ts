@@ -1,3 +1,5 @@
+import type { ByteplusEndpointMode } from "@omniroute/open-sse/config/byteplus.ts";
+import { isAzureOpenAIProvider, normalizeAzureDeployments } from "@/domain/azureDeployments";
 import { parseExcludedModelsInput, parseRoutingTagsInput } from "../../providerInputParsers";
 import {
   assignCcCompatibleRequestDefaults,
@@ -21,11 +23,13 @@ type FormData = QuotaScrapingFieldValues &
     ccCompatibleContext1m: boolean;
     ccCompatibleRedactThinking: boolean;
     ccCompatibleSummarizeThinking: boolean;
+    endpointMode?: ByteplusEndpointMode;
     consoleApiKey: string;
     customUserAgent: string;
     huggingfaceBillTo: string;
     cx: string;
     excludedModels: string;
+    azureDeploymentNames?: string;
     importFreeModelsOnly: boolean;
     newApiAggregatorBalance: boolean;
     newApiUserId: string;
@@ -40,6 +44,42 @@ type ProviderSpecificData = Record<string, unknown>;
 
 // bailian-coding-plan reuses consoleApiKey as its console token.
 const CONSOLE_API_KEY_PROVIDERS = new Set(["bailian-coding-plan"]);
+
+export function getByteplusConnectionSettings(
+  provider: string | undefined,
+  formData: Pick<FormData, "endpointMode" | "validationModelId">
+): ProviderSpecificData {
+  if (provider !== "byteplus") return {};
+  return {
+    endpointMode: formData.endpointMode,
+    validationModelId: formData.validationModelId?.trim() || null,
+  };
+}
+
+function assignValidationSettingsOnEdit(o: {
+  provider: string | undefined;
+  formData: Pick<FormData, "endpointMode" | "validationModelId">;
+  target: ProviderSpecificData;
+}) {
+  if (o.formData.validationModelId) o.target.validationModelId = o.formData.validationModelId;
+  Object.assign(o.target, getByteplusConnectionSettings(o.provider, o.formData));
+}
+
+function azureDeploymentPoolPatch(provider: string | undefined, formData: FormData) {
+  if (!isAzureOpenAIProvider(provider) || formData.azureDeploymentNames === undefined) return {};
+  return { azureDeployments: normalizeAzureDeployments(formData.azureDeploymentNames.split(",")) };
+}
+
+/** The provider-specific settings a new connection starts from (BytePlus surface, Azure pool). */
+function initialAddProviderSpecificData(
+  provider: string | undefined,
+  formData: FormData
+): ProviderSpecificData {
+  return {
+    ...getByteplusConnectionSettings(provider, formData),
+    ...azureDeploymentPoolPatch(provider, formData),
+  };
+}
 
 export function buildAddProviderSpecificData(options: {
   provider?: string;
@@ -69,7 +109,7 @@ export function buildAddProviderSpecificData(options: {
     isCloudflare,
     isCcCompatible,
   } = options;
-  const data: ProviderSpecificData = {};
+  const data = initialAddProviderSpecificData(provider, formData);
   if (formData.customUserAgent.trim()) data.customUserAgent = formData.customUserAgent.trim();
   openRouterPreset.applyTo(data);
   if (formData.routingTags.trim()) data.tags = parseRoutingTagsInput(formData.routingTags);
@@ -128,7 +168,7 @@ export function assignEditApiKeyProviderSpecificData(options: {
   isCcCompatible: boolean;
 }) {
   const o = options;
-  Object.assign(o.target, {
+  Object.assign(o.target, azureDeploymentPoolPatch(o.provider, o.formData), {
     extraApiKeys: o.extraApiKeys.filter((key) => key.trim().length > 0),
     tag: o.formData.tag.trim() || undefined,
     tags: parseRoutingTagsInput(o.formData.routingTags),
@@ -149,7 +189,7 @@ export function assignEditApiKeyProviderSpecificData(options: {
     o.target.billTo = o.formData.huggingfaceBillTo.trim() || null;
   }
   assignQuotaScrapingProviderData(o.provider, o.formData, o.target);
-  if (o.formData.validationModelId) o.target.validationModelId = o.formData.validationModelId;
+  assignValidationSettingsOnEdit(o);
   if (o.isGooglePse) o.target.cx = o.formData.cx.trim() || undefined;
   if (o.provider === "aws-polly") {
     o.target.accessKeyId = o.formData.awsAccessKeyId.trim() || undefined;
