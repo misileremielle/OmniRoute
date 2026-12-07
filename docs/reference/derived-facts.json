@@ -19,10 +19,10 @@
   "cloudAgents": 0,
   "code": {
     "freeSteady": 49365000,
-    "entries": 264,
+    "entries": 281,
     "freeFirst": 49365000,
-    "freeGated": 6000000,
-    "freePools": 10,
+    "freeGated": 11416666,
+    "freePools": 9,
     "engines": 12,
     "cliTotal": 37,
     "cliCode": 26,
@@ -30,7 +30,7 @@
     "mcpTools": 0,
     "mcpScopes": 0,
     "providers": 224,
-    "freeForever": 21,
+    "freeForever": 20,
     "modePacks": [
       "ship-fast",
       "cost-saver",
@@ -38,22 +38,22 @@
       "offline-friendly",
       "reliability-first"
     ],
-    "catalogDate": "2026-12-04",
+    "catalogDate": "2026-12-07",
     "sortBy": "reliability",
     "intelligentKeys": 16,
     "hardStop": 7,
     "trainsOnPrompts": 12,
-    "freeTierCount": 33,
-    "freeTierReg": 33,
-    "manifestFreeTier": 33,
+    "freeTierCount": 35,
+    "freeTierReg": 35,
+    "manifestFreeTier": 35,
     "freeTierBudget": {
       "steady": 49365000,
       "first": 49365000,
       "boost": 24000000,
-      "gated": 6000000,
-      "poolCount": 10,
-      "modelCount": 264,
-      "discontinued": 154,
+      "gated": 11416666,
+      "poolCount": 9,
+      "modelCount": 281,
+      "discontinued": 160,
       "avoidProviders": 9,
       "pools": [
         {
@@ -101,8 +101,8 @@
       ],
       "oneTime": [],
       "uncappedNames": [
+        "Antigravity CLI",
         "Gemini",
-        "GLM Coding",
         "iFlytek Spark",
         "NLP Cloud",
         "NVIDIA NIM",
@@ -111,41 +111,41 @@
         "Typhoon",
         "Z.AI"
       ],
-      "gatedProviderNames": ["ModelScope"]
+      "gatedProviderNames": ["GigaChat", "ModelScope"]
     },
     "headlineSteady": 49340000,
     "headlineFirst": 49340000,
-    "headlineGated": 6000000,
+    "headlineGated": 11416666,
     "headlineSocialGated": 0,
-    "rowSumLive": 24000000,
+    "rowSumLive": 29416666,
     "rowSumRetired": 5006000000,
-    "rowSumTotal": 5030000000,
-    "rowSumRetiredShare": 0.9952,
+    "rowSumTotal": 5035416666,
+    "rowSumRetiredShare": 0.9942,
     "freeProviders": {
-      "total": 27,
-      "apiKey": 24,
+      "total": 29,
+      "apiKey": 26,
       "keyless": 2,
       "toolAccount": 1,
       "webChat": 0
     },
-    "freeModels": 81,
-    "freeAccessRows": 90,
+    "freeModels": 89,
+    "freeAccessRows": 100,
     "freePublishedPools": 9,
-    "hasFreeProviders": 63,
+    "hasFreeProviders": 74,
     "freeSearchProviders": 8,
     "freeAudioProviders": 0,
     "headlineSteadyLabel": "~49M",
     "headlineFirstLabel": "~49M",
-    "rowSumLiveLabel": "~24M",
+    "rowSumLiveLabel": "~29M",
     "rowSumTotalLabel": "~5.0B",
     "publicFreeTierBudget": {
       "steady": 49340000,
       "first": 49340000,
       "boost": 24000000,
-      "gated": 6000000,
+      "gated": 11416666,
       "poolCount": 7,
-      "modelCount": 219,
-      "discontinued": 129,
+      "modelCount": 232,
+      "discontinued": 132,
       "avoidProviders": 0,
       "pools": [
         {
@@ -186,16 +186,8 @@
         }
       ],
       "oneTime": [],
-      "uncappedNames": [
-        "Gemini",
-        "GLM Coding",
-        "NVIDIA NIM",
-        "SEA-LION",
-        "SparkDesk",
-        "Typhoon",
-        "Z.AI"
-      ],
-      "gatedProviderNames": ["ModelScope"]
+      "uncappedNames": ["Gemini", "NVIDIA NIM", "SEA-LION", "SparkDesk", "Typhoon", "Z.AI"],
+      "gatedProviderNames": ["GigaChat", "ModelScope"]
     },
     "freeTierProviderRows": [
       {
@@ -247,20 +239,28 @@
         "models": "2"
       },
       {
+        "provider": "agy",
+        "freeType": "uncapped",
+        "realTokensPerMonth": "uncapped\\*",
+        "firstMonthCredit": "—",
+        "tos": "avoid",
+        "models": "4"
+      },
+      {
+        "provider": "bigmodel",
+        "freeType": "uncapped",
+        "realTokensPerMonth": "behind a phone check",
+        "firstMonthCredit": "—",
+        "tos": "caution",
+        "models": "6"
+      },
+      {
         "provider": "gemini",
         "freeType": "uncapped",
         "realTokensPerMonth": "uncapped\\*",
         "firstMonthCredit": "—",
         "tos": "caution",
         "models": "4"
-      },
-      {
-        "provider": "glm",
-        "freeType": "uncapped",
-        "realTokensPerMonth": "uncapped\\*",
-        "firstMonthCredit": "—",
-        "tos": "ok",
-        "models": "2"
       },
       {
         "provider": "iflytek",
@@ -319,6 +319,14 @@
         "models": "3"
       },
       {
+        "provider": "gigachat",
+        "freeType": "recurring",
+        "realTokensPerMonth": "behind a phone check",
+        "firstMonthCredit": "—",
+        "tos": "caution",
+        "models": "2"
+      },
+      {
         "provider": "kiro",
         "freeType": "recurring",
         "realTokensPerMonth": "not counted (`avoid`)",
@@ -351,12 +359,20 @@
         "models": "2"
       },
       {
-        "provider": "baichuan",
+        "provider": "alibaba",
         "freeType": "signup credit",
         "realTokensPerMonth": "—",
         "firstMonthCredit": "—",
-        "tos": "ambiguous",
-        "models": "1"
+        "tos": "caution",
+        "models": "2"
+      },
+      {
+        "provider": "alibaba-cn",
+        "freeType": "signup credit",
+        "realTokensPerMonth": "—",
+        "firstMonthCredit": "—",
+        "tos": "caution",
+        "models": "3"
       },
       {
         "provider": "byteplus",
@@ -429,14 +445,6 @@
         "firstMonthCredit": "—",
         "tos": "caution",
         "models": "5"
-      },
-      {
-        "provider": "agy",
-        "freeType": "keyless",
-        "realTokensPerMonth": "—",
-        "firstMonthCredit": "—",
-        "tos": "avoid",
-        "models": "3"
       },
       {
         "provider": "aihorde",

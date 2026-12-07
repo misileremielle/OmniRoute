@@ -1,3 +1,4 @@
+import { isAntigravityClientOnlyModelId } from "@omniroute/open-sse/config/antigravityModelAliases.ts";
 import { isRetiredGitHubCopilotModelId } from "@omniroute/open-sse/config/providers/registry/github/retiredModels.ts";
 import type { VertexModelMetadataProvenance } from "@/lib/providerModels/vertexModelMetadata";
 
@@ -162,7 +163,11 @@ export function normalizeSyncedAvailableModels(
   const deduped = new Map<string, SyncedAvailableModel>();
   for (const model of models) {
     const normalized = normalizeSyncedAvailableModel(model);
-    if (normalized && !isRetiredGitHubCopilotModelId(providerId, normalized.id)) {
+    if (
+      normalized &&
+      !isRetiredGitHubCopilotModelId(providerId, normalized.id) &&
+      !isAntigravityClientOnlyModelId(providerId, normalized.id)
+    ) {
       deduped.set(normalized.id, normalized);
     }
   }

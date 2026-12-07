@@ -4,6 +4,7 @@
  * models/; this file re-exports their public APIs for backward compatibility.
  */
 
+import { isAntigravityClientOnlyModelId } from "@omniroute/open-sse/config/antigravityModelAliases.ts";
 import { isRetiredGitHubCopilotModelId } from "@omniroute/open-sse/config/providers/registry/github/retiredModels.ts";
 
 import { getDbInstance } from "./core";
@@ -598,7 +599,11 @@ export async function getActiveProvidersWithSyncedModel(modelId: string): Promis
   return rows
     .map((row) => row.provider)
     .filter((provider): provider is string => typeof provider === "string" && provider.length > 0)
-    .filter((provider) => !isRetiredGitHubCopilotModelId(provider, modelId));
+    .filter(
+      (provider) =>
+        !isRetiredGitHubCopilotModelId(provider, modelId) &&
+        !isAntigravityClientOnlyModelId(provider, modelId)
+    );
 }
 
 /**

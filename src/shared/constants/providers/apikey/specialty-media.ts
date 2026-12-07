@@ -31,6 +31,9 @@ export const APIKEY_PROVIDERS_SPECIALTY = {
     color: "#2563EB",
     textIcon: "KIE",
     website: "https://kie.ai",
+    hasFree: true,
+    freeNote:
+      "New users receive 80 free credits for testing models and workflows, once (https://kie.ai FAQ, checked 2026-12-07).",
   },
   pollinations: {
     id: "pollinations",

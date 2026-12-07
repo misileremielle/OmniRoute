@@ -58,6 +58,13 @@ they are dropped again.
 - **Provider removal migrations** and their helper (`providerRemovalMigration`,
   `tests/unit/db/provider-removal-migration.test.ts`).
 - **`kagi-search`** search provider.
+- **`/v1/models` cache**: the catalog is kept until a write changes it (the cache lifetime is a
+  background refresh interval), and a build whose own OpenRouter capability upsert moved the
+  catalog generation is rebuilt once and adopted instead of clearing the cache
+  (`registerCatalogSelfWrite` in `src/app/api/v1/models/catalogCache.ts`). It sits on top of
+  upstream's shared key-independent catalog base (`getSharedCatalogBase` in `catalog.ts`): the
+  build record is passed down to the base build that runs the upsert. The speech-to-text models
+  of the fork's transcription registry are listed in the catalog.
 - **Performance work**: batched log writes, the per-handle capabilities-table guard in
   `src/lib/modelsDevSync.ts`, the per-attempt body copy in `prepareUpstreamBody`.
 - **Speech to text**: `POST /v1/audio/transcriptions` (OpenAI's API) with two upstreams,
@@ -232,14 +239,15 @@ timestamp. The fork's own migrations therefore use timestamps too:
 
 ## Sync history
 
-| Date       | Upstream                         | Notes                                                                                                                                                                       |
-| ---------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-11    | `release/v3.8.54` (two syncs)    | Merge commit `4a2c8f44eb`                                                                                                                                                   |
-| 2026-11-22 | `release/v3.8.55`                | Fork migrations moved to timestamps; docs-counts gate re-ported; `keenable` search/fetch, `custom-json` nodes, `jev` and decision routing taken from upstream               |
-| 2026-11-23 | (no upstream change)             | Lint switched from ESLint to Oxlint; lint and complexity baselines regenerated                                                                                              |
-| 2026-11-23 | (no upstream change)             | English only: non-`en` catalogs, the language switcher, translation tooling and per-locale gates removed                                                                    |
-| 2026-11-24 | (no upstream change)             | CI slimmed to correctness gates; policy gates, ratchets, merge queue and release tooling removed; Docker `:latest` owned by `main`                                          |
-| 2026-11-25 | (no upstream change)             | Speech to text back as the fork's `/v1/audio/transcriptions` (Azure Speech MAI-Transcribe, OpenRouter); runtime image on Wolfi with ffmpeg (upstream PR #21177)             |
-| 2026-12-03 | (no upstream change)             | Activity, Conversations, Utilization and Discovery pages removed with their APIs and keys (MIS-10)                                                                          |
-| 2026-12-06 | `release/v3.8.55` (`2d2ca257f9`) | MIS-58: launch CLI, self-service quota page and `/v1/me/usage`, per-key metrics export and 18 new providers dropped; Quota share kept at main's version (MIS-14 removes it) |
-| 2026-12-06 | `release/v3.8.56` (`2181861776`) | MIS-59: QwenWork, QwenWork Enterprise, seven OpenAI-compatible free providers (W09) and the DigitalOcean Marketplace kit dropped; Z.AI Flash and Typhoon free rows taken    |
+| Date       | Upstream                         | Notes                                                                                                                                                                                                                        |
+| ---------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-11    | `release/v3.8.54` (two syncs)    | Merge commit `4a2c8f44eb`                                                                                                                                                                                                    |
+| 2026-11-22 | `release/v3.8.55`                | Fork migrations moved to timestamps; docs-counts gate re-ported; `keenable` search/fetch, `custom-json` nodes, `jev` and decision routing taken from upstream                                                                |
+| 2026-11-23 | (no upstream change)             | Lint switched from ESLint to Oxlint; lint and complexity baselines regenerated                                                                                                                                               |
+| 2026-11-23 | (no upstream change)             | English only: non-`en` catalogs, the language switcher, translation tooling and per-locale gates removed                                                                                                                     |
+| 2026-11-24 | (no upstream change)             | CI slimmed to correctness gates; policy gates, ratchets, merge queue and release tooling removed; Docker `:latest` owned by `main`                                                                                           |
+| 2026-11-25 | (no upstream change)             | Speech to text back as the fork's `/v1/audio/transcriptions` (Azure Speech MAI-Transcribe, OpenRouter); runtime image on Wolfi with ffmpeg (upstream PR #21177)                                                              |
+| 2026-12-03 | (no upstream change)             | Activity, Conversations, Utilization and Discovery pages removed with their APIs and keys (MIS-10)                                                                                                                           |
+| 2026-12-06 | `release/v3.8.55` (`2d2ca257f9`) | MIS-58: launch CLI, self-service quota page and `/v1/me/usage`, per-key metrics export and 18 new providers dropped; Quota share kept at main's version (MIS-14 removes it)                                                  |
+| 2026-12-06 | `release/v3.8.56` (`2181861776`) | MIS-59: QwenWork, QwenWork Enterprise, seven OpenAI-compatible free providers (W09) and the DigitalOcean Marketplace kit dropped; Z.AI Flash and Typhoon free rows taken                                                     |
+| 2026-12-07 | `release/v3.8.56` (`2519a38dcc`) | MIS-61: ten providers (Radar v2 wave 1, MartLLM, JamAI Base, Inferbase), the Microsoft Store edition and omni-queue pre-admission dropped; shared catalog base ported under the fork's cache; Antigravity hub identity taken |

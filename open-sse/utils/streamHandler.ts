@@ -10,6 +10,7 @@ import { buildErrorBody } from "./error.ts";
 import { PENDING_REQUEST_CLEARED_MARKER } from "./stream.ts";
 import { createCompletedResponsesToolHandoffWatcher } from "./responsesToolHandoff.ts";
 import { createStreamContentWatcher, type StreamContentWatcher } from "./streamReadiness.ts";
+import { createClaudeOpenBlockTracker } from "./streamClaudeOpenBlocks.ts";
 import { hasOpenReasoning } from "./emptyTurnRetry.ts";
 import { createStallWatchdog } from "./streamStallWatchdog.ts";
 import {
@@ -591,10 +592,17 @@ function buildInterruptedStreamErrorChunks(
  * `message_stop` — so Anthropic SDK / Claude Code treat the response as a
  * budget-limited finish and keep everything already received.
  */
-export function buildGracefulTruncationChunks(clientResponseFormat?: string | null): Uint8Array[] {
+export function buildGracefulTruncationChunks(
+  clientResponseFormat?: string | null,
+  openBlockIndexes: readonly number[] = []
+): Uint8Array[] {
   if (clientResponseFormat !== FORMATS.CLAUDE) return [];
 
   return [
+    // A block the upstream left open is stopped first: content_block_stop precedes message_delta.
+    ...openBlockIndexes.flatMap((index) =>
+      encodeSseEvent({ type: "content_block_stop", index }, { event: "content_block_stop" })
+    ),
     ...encodeSseEvent(
       {
         type: "message_delta",
@@ -724,6 +732,9 @@ export function createDisconnectAwareStream(
   const terminalWatcher = createClientTerminalWatcher(streamController.clientResponseFormat);
   const contentDecoder = new TextDecoder();
   const contentWatcher = createStreamContentWatcher();
+  const openBlocks = createClaudeOpenBlockTracker(
+    streamController.clientResponseFormat === FORMATS.CLAUDE
+  );
   const completedToolHandoffWatcher = createCompletedResponsesToolHandoffWatcher();
   const toolHandoffDecoder = new TextDecoder();
   let clientTerminalSeen = false;
@@ -761,7 +772,9 @@ export function createDisconnectAwareStream(
     bytesWereForwarded = true;
     // Runs past clientTerminalSeen: the frame that carries the terminal marker
     // can carry the only content too, and #8649 needs the whole stream scanned.
-    contentWatcher.note(contentDecoder.decode(chunk, { stream: true }));
+    const decoded = contentDecoder.decode(chunk, { stream: true });
+    contentWatcher.note(decoded);
+    openBlocks.note(decoded);
     if (
       isResponsesClientFormat(streamController.clientResponseFormat) &&
       completedToolHandoffWatcher.note(toolHandoffDecoder.decode(chunk, { stream: true }))
@@ -903,7 +916,8 @@ export function createDisconnectAwareStream(
                 // nothing can be held here. Kept so no withheld byte can be lost.
                 flushHeldTerminal(controller);
                 for (const chunk of buildGracefulTruncationChunks(
-                  streamController.clientResponseFormat
+                  streamController.clientResponseFormat,
+                  openBlocks.openIndexes()
                 )) {
                   controller.enqueue(chunk);
                 }

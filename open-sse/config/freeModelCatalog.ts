@@ -460,6 +460,9 @@ export const FREE_QUOTA_UNIT: Record<string, FreeQuotaUnit> = {
   kiro: "credits",
   scaleway: "tokens",
   byteplus: "tokens",
+  alibaba: "tokens",
+  "alibaba-cn": "tokens",
+  gigachat: "tokens",
 };
 
 /** Per-pool override of `FREE_QUOTA_UNIT`, for a pool published in a different unit. */

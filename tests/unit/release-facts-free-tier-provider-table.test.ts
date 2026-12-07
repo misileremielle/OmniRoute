@@ -308,6 +308,7 @@ test("the live table differs from the hand-maintained table only in the recorded
       return JSON.stringify(before) === JSON.stringify(after) ? [] : [[id, { before, after }]];
     })
   );
+  // W11, Radar v2 plan 09 W01 and W12 account for every difference from the refreshed table.
   assert.deepEqual(differences, {
     meldport: { before: undefined, after: ["recurring", "~3M", "—", "caution", "6"] },
     lucidity: { before: undefined, after: ["recurring", "~1.9M", "—", "caution", "8"] },

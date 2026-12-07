@@ -133,7 +133,111 @@ function uncapped(
   }));
 }
 
+function e5(
+  expectation: Omit<ProviderExpectation, "contribution" | "lastWave">,
+  contribution: Partial<ProviderExpectation["contribution"]> = {}
+): ProviderExpectation {
+  const defaults = e2(expectation);
+  return {
+    ...defaults,
+    contribution: { ...defaults.contribution, ...contribution },
+    lastWave: "E5",
+  };
+}
+
 export const PROVIDER_EXPECTATIONS: Record<string, ProviderExpectation> = {
+  "ant-ling": e5({ live: [], hasFree: true, freeNote: /¥10.*month.*Alipay/i }),
+  alibaba: e5({
+    live: signup("alibaba", ["qwen3.8-max", "qwen3.7-plus"], "caution", 1_000_000, [
+      "card",
+      "region",
+      "new-accounts-only",
+      "phone",
+    ]).map((row) => ({ ...row, poolKey: null })),
+    unit: "tokens",
+    hasFree: true,
+    freeNote: /Singapore.*1 million.*90 days/i,
+  }),
+  "alibaba-cn": e5({
+    live: signup(
+      "alibaba-cn",
+      ["qwen3.8-max", "qwen3.7-plus", "kimi-k2.7-code"],
+      "caution",
+      1_000_000,
+      ["kyc", "region", "new-accounts-only"]
+    ).map((row) => ({ ...row, poolKey: null })),
+    unit: "tokens",
+    hasFree: true,
+    freeNote: /Beijing.*1 million.*90 days/i,
+  }),
+  "qwen-cloud": e5({
+    live: [],
+    hasFree: true,
+    freeNote: /Singapore.*1 million.*90 days.*payment/i,
+  }),
+  baichuan: e5({
+    live: [],
+    discontinued: ["Baichuan4"],
+    retired: [{ modelId: "Baichuan4", lastListedMonthlyTokens: 0, reason: "paid-only" }],
+    hasFree: false,
+    freeNote: /pay-as-you-go.*Baichuan4/i,
+  }),
+  paraloncloud: e5({ live: [], hasFree: true, freeNote: /250,000.*5 images.*no card/i }),
+  gigachat: e5(
+    {
+      live: [
+        {
+          modelId: "GigaChat-2-Pro",
+          freeType: "recurring-monthly",
+          monthlyTokens: 3_333_333,
+          poolKey: "gigachat-pro",
+          tos: "caution",
+          gates: ["phone", "region"],
+        },
+        {
+          modelId: "GigaChat-2-Max",
+          freeType: "recurring-monthly",
+          monthlyTokens: 2_083_333,
+          poolKey: "gigachat-max",
+          tos: "caution",
+          gates: ["phone", "region"],
+        },
+      ],
+      unit: "tokens",
+      hasFree: true,
+      freeNote: /365 million.*12 months.*non-commercial/i,
+    },
+    { gated: 5_416_666, rowSumLive: 5_416_666 }
+  ),
+  watsonx: e5({ live: [], hasFree: undefined, freeNote: /300,000.*\/ml\/gateway\/v1/i }),
+  bigmodel: e5({
+    live: uncapped(
+      [
+        "glm-4.7-flash",
+        "glm-4-flash-250414",
+        "glm-z1-flash",
+        "glm-4.6v-flash",
+        "glm-4v-flash",
+        "glm-4.1v-thinking-flash",
+      ],
+      "bigmodel-flash-free",
+      "caution"
+    ).map((row) => ({ ...row, gates: ["phone"] })),
+    absent: ["glm-5.3-flash", "glm-4.7-flashx", "glm-4.5-flash"],
+    hasFree: true,
+    freeNote: /standard API.*phone/i,
+  }),
+  glm: e5({
+    live: [],
+    discontinued: ["glm-4.7-flash", "glm-4.5-flash"],
+    retired: [
+      { modelId: "glm-4.7-flash", lastListedMonthlyTokens: 0, reason: "unverifiable" },
+      { modelId: "glm-4.5-flash", lastListedMonthlyTokens: 0, reason: "unverifiable" },
+    ],
+    hasFree: false,
+    freeNote: /Coding Plan.*standard Z\.AI API/i,
+  }),
+  inception: e5({ live: [], hasFree: false, freeNote: /December 28, 2026/i }),
   "nous-research": e4b([], /zero-priced models.*without a payment method/i),
   typhoon: e4b(
     uncapped(["typhoon-v2.5-30b-a3b-instruct"], "typhoon", "caution", true),
@@ -142,6 +246,7 @@ export const PROVIDER_EXPECTATIONS: Record<string, ProviderExpectation> = {
   maritalk: e4b([], /S5-free.*no longer listed/i),
   hetzner: { ...e2({ live: [], hasFree: false, freeNote: /bills by token/i }), lastWave: "E4a" },
   internlm: { ...e2({ live: [], hasFree: false, freeNote: /2027-01-26/i }), lastWave: "E4a" },
+
   iflytek: {
     ...w05([[["generalv3.5"], "id-retired"]], {
       live: [
@@ -250,7 +355,7 @@ export const PROVIDER_EXPECTATIONS: Record<string, ProviderExpectation> = {
     },
     lastWave: "W03c",
   },
-  // https://ai.byteplus.com/ark/region:ap-southeast-1/docs/free-tokens-only-mode (2026-11-27)
+  // https://ai.byteplus.com/ark/region:ap-southeast-1/docs/free-inference-quota (2026-12-07)
   byteplus: {
     live: signup(
       "byteplus",
@@ -273,10 +378,10 @@ export const PROVIDER_EXPECTATIONS: Record<string, ProviderExpectation> = {
       "caution",
       500_000,
       ["kyc", "new-accounts-only"]
-    ),
+    ).map((row) => ({ ...row, poolKey: null })),
     unit: "tokens",
     hasFree: true,
-    freeNote: /500,000 tokens per model.*identity verification/i,
+    freeNote: /500,000 tokens per model.*identity verification.*Free Tokens Only/i,
     contribution: {
       real: 0,
       firstMonth: 0,
@@ -286,7 +391,7 @@ export const PROVIDER_EXPECTATIONS: Record<string, ProviderExpectation> = {
       rowSumLive: 0,
       publishedPools: 0,
     },
-    lastWave: "E1c",
+    lastWave: "E5",
   },
   // https://openrouter.ai/api/v1/models and https://openrouter.ai/docs/api_reference/limits (2026-11-27)
   openrouter: {
@@ -312,142 +417,14 @@ export const PROVIDER_EXPECTATIONS: Record<string, ProviderExpectation> = {
     ),
     discontinued: ["auto", "liquid/lfm-2.5-2.6b:free", "stealth/ox-alpha"],
   },
-  // https://zyloai.net/pricing and https://api.zyloai.net/v1/models (2026-11-27)
-  "zylo-api": daily(
-    6_000_000,
-    "tokens",
-    "zylo-basic",
-    [
-      "nemotron-3.5-lightning",
-      "nemotron-3-omni",
-      "laguna-xs-2.1",
-      "nemotron-3.5-bolt",
-      "nemotron-3.5-super-vl",
-      "step-5-preview",
-      "nemotron-3-ultra",
-      "glm-5.3-flash",
-      "minimax-m3.1-flash",
-      "kimi-k3.1-pro",
-    ],
-    "caution",
-    /200,000 tokens a day.*Basic and Mini/i
-  ),
-  // https://twigpine.com/opengateway/docs (2026-11-27)
-  gitlawb: daily(
-    3_600_000,
-    "requests",
-    "twigpine-mimo-allowance",
-    ["xiaomi/mimo-v2.6-pro"],
-    "ok",
-    /zero balance.*shared daily budget/i
-  ),
-  // https://docs.dgrid.ai/ai-gateway/free-models-router.md (2026-11-27), owner answer to Q4.
-  dgrid: daily(
-    2_400_000,
-    "requests",
-    "dgrid",
-    ["dgridai/free"],
-    "caution",
-    /100 requests a day.*\$5.*1,000/i,
-    { boost: 24_000_000 }
-  ),
-  // https://docs.naga.ac/build/rate-limits.md, https://api.naga.ac/v1/models and https://naga.ac/security (2026-11-27)
-  "naga-ac": daily(
-    2_400_000,
-    "requests",
-    "naga-free",
-    [
-      "inclusionai/ling-3.2-flash:free",
-      "baidu/ernie-5.5-flash-preview:free",
-      "liquid/lfm-3-1.7b:free",
-      "particle-ai/particle-1:free",
-      "recursive/flint-v1.0:free",
-      "nvidia/nemotron-3.5-super-vl:free",
-      "dots-studio/dots-3-note-preview:free",
-      "nvidia/nemotron-3.5-lightning:free",
-      "nvidia/nemotron-3-ultra-550b-a55b:free",
-      "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
-      "google/gemma-4-26b-a4b-it:free",
-      "google/gemma-4-31b-it:free",
-      "google/gemini-2.5-flash:free",
-    ],
-    "caution",
-    /100 requests a day.*may retain/i
-  ),
-  // https://docs.meganova.ai/tiers/tier-1.md and https://api.meganova.ai/v1/models (2026-11-27)
-  "meganova-ai": daily(
-    1_200_000,
-    "requests",
-    "meganova-free",
-    [
-      "mistralai/Mistral-Small-3.2-24B-Instruct-2506",
-      "meganova-ai/manta-mini-1.0",
-      "meganova-ai/manta-flash-1.0",
-      "Steelskull/L3.3-MS-Nevoria-70b",
-      "Sao10K/L3-70B-Euryale-v2.1",
-      "Sao10K/L3-8B-Stheno-v3.2",
-      "BruhzWater/Sapphira-L3.3-70b-0.1",
-      "FallenMerick/MN-Violet-Lotus-12B",
-    ],
-    "caution",
-    /per-model quotas of 50 requests a day.*paid overage/i,
-    { lastWave: "E1b" }
-  ),
-  // https://free.ai/api/ and https://api.free.ai/v1/models (2026-11-27)
-  "free-ai": daily(
-    800_000,
-    "requests",
-    "free-ai",
-    [
-      "qwen7b",
-      "qwen-coder",
-      "qwen3-coder",
-      "deepseek-r1",
-      "mistral",
-      "qwen3-8b",
-      "deepseek-r1-7b",
-      "qwen-vl",
-      "qwen25-vl",
-      "moondream2",
-    ],
-    "ok",
-    /30,000 tokens\/day.*1,000 API requests\/month/i,
-    { trainsOnPrompts: false, lastWave: "E1b" }
-  ),
-  // https://kenari.id/api/public/pricing and https://kenari.id/v1/models (2026-11-27)
-  kenari: daily(
-    1_200_000,
-    "requests",
-    "kenari-free",
-    [
-      "beam-1-0:free",
-      "ernie-5-5-flash-preview:free",
-      "flint-v1-0:free",
-      "glm-4-6v-flash:free",
-      "glm-4-7-flash:free",
-      "hy4-flash:free",
-      "laguna-xs-2-1:free",
-      "lfm-3-1-7b:free",
-      "longcat-2-5:free",
-      "nemotron-3-5-lightning:free",
-      "nemotron-3-5-super-vl:free",
-      "nemotron-3-nano-omni-30b-a3b-reasoning:free",
-      "nemotron-3-ultra-550b-a55b:free",
-      "particle-1:free",
-      "solar-mini4:free",
-    ],
-    "caution",
-    /50 requests a day.*5 per minute.*third-party gateway/i,
-    { hardStopGuaranteed: true, lastWave: "E1b" }
-  ),
 
   // https://docs.bigmodel.cn/cn/coding-plan/overview.md (2026-11-27)
-  "glm-cn": e2({
+  "glm-cn": e5({
     live: [],
     discontinued: ["glm-4-flash", "glm-4.7-flash"],
     absent: ["glm-signup-bonus", "glm-4.5-flash"],
     hasFree: false,
-    freeNote: /Coding Plan.*standard BigModel API/i,
+    freeNote: /Coding Plan.*standard BigModel API.*glm-4-flash-250414/i,
   }),
   // https://docs.volcengine.com/docs/ark/free-inference-quota?lang=zh (2026-11-27)
   doubao: e2({
@@ -692,39 +669,6 @@ export const PROVIDER_EXPECTATIONS: Record<string, ProviderExpectation> = {
       "ended",
     ],
   ]),
-  "kilo-gateway": w05(
-    [
-      [
-        [
-          "tencent/hy3:free",
-          "stepfun/step-3.7-flash:free",
-          "poolside/laguna-xs-2.1:free",
-          "poolside/laguna-m.1:free",
-          "cohere/north-mini-code:free",
-          "nvidia/nemotron-3-super-120b-a12b:free",
-          "nvidia/nemotron-3.5-content-safety:free",
-          "kwaipilot/kat-coder-pro-v2.5:free",
-        ],
-        "id-retired",
-      ],
-    ],
-    {
-      hasFree: true,
-      live: [
-        "kilo-auto/free",
-        "openrouter/free",
-        "nvidia/nemotron-3-ultra-550b-a55b:free",
-        "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
-      ].map((modelId) => ({
-        modelId,
-        monthlyTokens: 0,
-        poolKey: "kilo-gateway-free",
-        freeType: "recurring-uncapped",
-        tos: "caution",
-        trainsOnPrompts: true,
-      })),
-    }
-  ),
   aihorde: w05(
     [
       [

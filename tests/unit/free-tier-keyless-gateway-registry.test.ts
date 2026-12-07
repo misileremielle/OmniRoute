@@ -14,7 +14,7 @@ import path from "node:path";
  * guide-section and Kilo-lane cases are not carried; the OpenCode lane facts still hold.
  */
 
-const TEST_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "omniroute-dsh-guide-16923-"));
+const TEST_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "omniroute-keyless-gateway-registry-"));
 process.env.DATA_DIR = TEST_DATA_DIR;
 
 const { REGISTRY } = await import("../../open-sse/config/providerRegistry.ts");
@@ -48,7 +48,7 @@ test("OpenCode lane: opencode-zen needs a key and lists the plugin's free-lane i
   }
 });
 
-test("OpenCode lane: OmniRoute neither offers a keyless OpenCode provider nor badges the offer free", () => {
+test("there is no keyless OpenCode provider and opencode-zen is not badged free", () => {
   assert.equal(REGISTRY["opencode"], undefined);
   assert.match(REMOVED, /\|\s*`opencode`\s*\|\s*`oc`\s*\|/);
   assert.equal(providerHasFreeModels("opencode-zen"), false);

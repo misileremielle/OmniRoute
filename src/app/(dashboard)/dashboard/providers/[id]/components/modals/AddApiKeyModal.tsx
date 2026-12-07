@@ -1,9 +1,10 @@
 "use client";
 
-import Card from "@/shared/components/Card";
-import Icon from "@/shared/components/Icon";
 import { useState, useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
+
+import Card from "@/shared/components/Card";
+import Icon from "@/shared/components/Icon";
 import {
   Button,
   Badge,

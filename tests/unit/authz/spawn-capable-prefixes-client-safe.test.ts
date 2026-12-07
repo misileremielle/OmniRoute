@@ -75,7 +75,6 @@ test("SPAWN_CAPABLE_PREFIXES is defined in the server-free constants leaf with t
     "/api/local/",
     "/api/headroom/start",
     "/api/headroom/stop",
-    "/api/vnc-session",
     // GHSA-jx89-f37j-pq89: skills handler registration + execution reach the
     // sandbox container spawn transitively.
     // The CLIProxyAPI binary lifecycle under /api/version-manager/, same work as /api/services/.
@@ -99,6 +98,6 @@ test("SPAWN_CAPABLE_PREFIXES is defined in the server-free constants leaf with t
   // 38 entries until the CLI tool configurators were removed with their 22
   // /api/cli-tools/* routes. Earlier removals already dropped 6 tunnel routes and
   // 4 MITM / Agent Bridge / Traffic Inspector routes. /api/discovery/ went with the
-  // Discovery page.
-  assert.equal(SPAWN_CAPABLE_PREFIXES.length, 15);
+  // Discovery page. /api/vnc-session went with the web-cookie providers.
+  assert.equal(SPAWN_CAPABLE_PREFIXES.length, 14);
 });
