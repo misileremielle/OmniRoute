@@ -1193,7 +1193,6 @@ export async function updateApiKeyPermissions(
         return false;
       }
       if (prevRow.source === SYSTEM_API_KEY_SOURCE) assertSystemApiKeyScopes(nextScopes);
-      previousScopes = parseStringList(prevRow.scopes);
       const nextAllowedConnections =
         normalized.allowedConnections === undefined
           ? parseAllowedConnections(prevRow.allowed_connections)
