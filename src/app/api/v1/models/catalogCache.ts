@@ -342,7 +342,7 @@ function catalogOptionSuffix(catalogSettings?: CatalogCacheOptions): string {
 // combos/pricing write; when it moves on, every memoized entry here was built from
 // state that no longer holds, so drop them all rather than keying by version (which
 // would leak one Map entry per version forever instead of ever pruning old ones).
-function getModelCatalogCacheVersion(): string {
+export function getModelCatalogCacheVersion(): string {
   return `${getDatabaseCatalogVersion()}:${getCopilotRejectionCatalogVersion()}`;
 }
 

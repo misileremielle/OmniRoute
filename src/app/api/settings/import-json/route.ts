@@ -3,6 +3,7 @@ import { getDbInstance } from "@/lib/db/core";
 import { backupDbFile } from "@/lib/db/backup";
 import { ReservedSystemApiKeyImportError } from "@/lib/db/jsonMigration/apiKeysImport";
 import { clearApiKeyCaches } from "@/lib/db/apiKeys";
+import { clearBudgetCache } from "@/domain/costRules";
 import { invalidateDbCache } from "@/lib/db/readCache";
 import {
   CREDENTIAL_IMPORT_FORBIDDEN_MESSAGE,
@@ -135,6 +136,7 @@ export async function POST(request: Request) {
     const counts = runJsonMigration(db, data);
     clearApiKeyCaches();
     invalidateDbCache();
+    clearBudgetCache();
 
     console.log(
       `[JSON Import] Imported ${counts.connections} connections, ${counts.nodes} nodes, ` +
