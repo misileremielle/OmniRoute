@@ -340,6 +340,7 @@ const STACKED_PIPELINE_ENGINE_IDS = new Set([
   "headroom",
   "session-dedup",
   "llmlingua",
+  "lean-ctx",
   "relevance",
   "omniglyph",
 ]);

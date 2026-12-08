@@ -4,12 +4,14 @@
  * models/; this file re-exports their public APIs for backward compatibility.
  */
 
+import { isAntigravityClientOnlyModelId } from "@omniroute/open-sse/config/antigravityModelAliases.ts";
 import { isRetiredGitHubCopilotModelId } from "@omniroute/open-sse/config/providers/registry/github/retiredModels.ts";
 
 import { getDbInstance } from "./core";
 import { withCodexConnectionWrite, StaleCodexOperationError } from "./codexConnectionFences";
 import { isSyncedAtFresh } from "./models/syncedCatalogFreshness";
 import { getProviderConnectionsCount, touchConnectionSyncedModelsAt } from "./providers";
+import { getModelAliases } from "./models/aliases";
 import { type JsonRecord, getKeyValue } from "./models/shared";
 import {
   normalizeSyncedAvailableModels,
@@ -100,6 +102,10 @@ function notifyQuotaCombosForProvider(providerId: string): void {
   })();
 }
 
+function parseCustomModels(_providerId: string, value: string) {
+  return JSON.parse(value);
+}
+
 export async function getCustomModels(providerId?: string) {
   const db = getDbInstance();
   if (providerId) {
@@ -107,18 +113,9 @@ export async function getCustomModels(providerId?: string) {
       .prepare("SELECT value FROM key_value WHERE namespace = 'customModels' AND key = ?")
       .get(providerId);
     const value = getKeyValue(row).value;
-    return value ? JSON.parse(value) : [];
+    return value ? parseCustomModels(providerId, value) : [];
   }
-  const rows = db
-    .prepare("SELECT key, value FROM key_value WHERE namespace = 'customModels'")
-    .all();
-  const result: Record<string, unknown> = {};
-  for (const row of rows) {
-    const { key, value } = getKeyValue(row);
-    if (!key || value === null) continue;
-    result[key] = JSON.parse(value);
-  }
-  return result;
+  return getAllCustomModels();
 }
 
 export async function getAllCustomModels() {
@@ -130,9 +127,14 @@ export async function getAllCustomModels() {
   for (const row of rows) {
     const { key, value } = getKeyValue(row);
     if (!key || value === null) continue;
-    result[key] = JSON.parse(value);
+    result[key] = parseCustomModels(key, value);
   }
   return result;
+}
+
+/** Aliases offered as model choices. */
+export async function getSelectableModelAliases() {
+  return getModelAliases();
 }
 
 export async function addCustomModel(
@@ -597,7 +599,11 @@ export async function getActiveProvidersWithSyncedModel(modelId: string): Promis
   return rows
     .map((row) => row.provider)
     .filter((provider): provider is string => typeof provider === "string" && provider.length > 0)
-    .filter((provider) => !isRetiredGitHubCopilotModelId(provider, modelId));
+    .filter(
+      (provider) =>
+        !isRetiredGitHubCopilotModelId(provider, modelId) &&
+        !isAntigravityClientOnlyModelId(provider, modelId)
+    );
 }
 
 /**

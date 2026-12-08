@@ -8,6 +8,7 @@ import enMessages from "../../../src/i18n/messages/en.json";
 
 vi.mock("next-intl", () => ({
   useTranslations: () => Object.assign((key: string) => key, { has: () => false }),
+  useLocale: () => "en",
 }));
 
 // Stub localStorage before importing the component

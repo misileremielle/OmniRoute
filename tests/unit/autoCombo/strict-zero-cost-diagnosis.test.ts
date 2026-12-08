@@ -38,9 +38,10 @@ const REAL_CONN = "conn-real-1";
 const QUOTA_SAFE = { provider: "groq", model: "openai/gpt-oss-120b", connectionId: REAL_CONN };
 // A real quota-based entry WITHOUT a documented hard-stop guarantee → always
 // excluded as `no-hard-stop`, whatever the live allowance state reports.
+// A live catalog-free row without hard-stop proof (the November 2026 re-audit retired blackbox/gpt-4o).
 const QUOTA_UNGUARANTEED = {
-  provider: "blackbox",
-  model: "gpt-4o",
+  provider: "cloudflare-ai",
+  model: "@cf/zai-org/glm-4.7-flash",
   connectionId: REAL_CONN,
 };
 

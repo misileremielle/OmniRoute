@@ -48,7 +48,7 @@ const route = await import("../../src/app/api/search/providers/route.ts");
 // Constants
 // ---------------------------------------------------------------------------
 
-// 24 search-kind providers: serper, brave, perplexity, exa, tavily, nimble-search, firecrawl,
+// 25 search-kind providers: serper, brave, perplexity, exa, tavily, nimble-search, firecrawl,
 // google-pse, linkup, searchapi, youcom, searxng, ollama, zai, jina-search, anysearch-search,
 // context7 (#11140), duckduckgo-free, x-search, xquik-search, parallel-search, kimi-search,
 // kagi-search, keenable-search, codex-search.
@@ -429,4 +429,21 @@ test("search-providers-catalog: codex-search is configured via a connected Codex
   const codex = body.providers.find((p: { id: string }) => p.id === "codex-search");
   assert.equal(codex?.status, "configured");
   assert.deepEqual(codex.searchTypes, ["web", "news"]);
+});
+
+test("search-providers-catalog: both Toolbox capabilities use the connected AI/ML API key", async () => {
+  await seedActiveConnection("aimlapi");
+  const res = await route.GET(await buildAuthRequest());
+  assert.equal(res.status, 200);
+  const body = await res.json();
+
+  const search = body.providers.find((p: { id: string }) => p.id === "aimlapi-search");
+  assert.equal(search?.status, "configured");
+  assert.equal(search.kind, "search");
+  assert.deepEqual(search.searchTypes, ["web"]);
+
+  const fetch = body.providers.find((p: { id: string }) => p.id === "aimlapi");
+  assert.equal(fetch?.status, "configured");
+  assert.equal(fetch.kind, "fetch");
+  assert.deepEqual(fetch.fetchFormats, ["markdown"]);
 });

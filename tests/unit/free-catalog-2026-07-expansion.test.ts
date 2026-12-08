@@ -19,32 +19,44 @@ test("ovhcloud and aihorde are keyless (no API key required)", () => {
   for (const id of ["ovhcloud", "aihorde"]) {
     const rows = byProvider(id);
     assert.ok(rows.length > 0, `${id} must be in the free catalog`);
+    // https://oai.aihorde.net/v1/models (2026-12-02): the worker feed dropped the old IDs.
+    const live = rows.filter(({ freeType }) => freeType !== "discontinued");
+    assert.ok(live.length > 0, `${id} has live offers`);
     assert.ok(
-      rows.every((m) => m.freeType === "keyless"),
-      `${id} free access needs no API key, so every row must be keyless`
+      live.every((m) => m.freeType === "keyless"),
+      `${id} uses keyless access`
     );
   }
 });
 
 test("providers without a published TOKEN quota never inflate the headline", () => {
-  // These have a real free tier capped in REQUESTS (or a queue), not tokens.
-  // Registering a guessed token figure is how a catalog starts lying.
-  for (const id of ["agnes", "glm"]) {
+  // These historical offers had no published token quota, so the retired rows carry zero.
+  for (const id of ["agnes", "glm", "glm-cn"]) {
     const rows = byProvider(id);
     assert.ok(rows.length > 0, `${id} must be in the free catalog`);
     assert.ok(
       rows.every((m) => m.monthlyTokens === 0 && m.creditTokens === 0),
       `${id} has no published token quota — it must not carry invented numbers`
     );
-    assert.ok(rows.every((m) => m.freeType === "recurring-uncapped"));
+    assert.ok(
+      rows.every((m) => m.freeType === "discontinued"),
+      `${id} no longer advertises free access on its registered endpoint`
+    );
   }
+  // W12: the zero-priced Flash routes moved to BigModel's standard API, behind a phone check.
+  const bigmodelFlash = byProvider("bigmodel");
+  assert.equal(bigmodelFlash.length, 6);
+  assert.ok(
+    bigmodelFlash.every((m) => m.freeType === "recurring-uncapped" && m.gates?.includes("phone")),
+    "bigmodel lists its zero-priced Flash routes behind a phone check"
+  );
 
   const totals = computeFreeModelTotals();
-  for (const id of ["agnes", "glm"]) {
-    assert.ok(
-      totals.uncappedProviders.includes(id),
-      `${id} must still be surfaced as an uncapped provider`
-    );
+  // https://wiki.agnes-ai.com/en/docs/pricing.md (2026-12-02): free pricing is for trials.
+  assert.equal(totals.uncappedProviders.includes("agnes"), false);
+  // The BigModel Flash prices apply to the phone-gated standard API.
+  for (const id of ["glm", "glm-cn", "bigmodel"]) {
+    assert.equal(totals.uncappedProviders.includes(id), false, id);
   }
 });
 

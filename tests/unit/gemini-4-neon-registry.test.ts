@@ -72,7 +72,7 @@ test("Antigravity shared catalog advertises all Neon tiers with tools and vision
     assert.equal(m.toolCalling, true);
     assert.equal(m.supportsVision, true);
     assert.equal(m.supportsReasoning, true);
-    assert.equal(m.maxOutputTokens, 65535);
+    assert.equal(m.maxOutputTokens, 262144);
     assert.equal(m.contextLength, 1048576);
   }
 });
@@ -87,6 +87,9 @@ test("Neon has a model spec so the output cap is not the conservative fallback",
     assert.ok(spec, `${id} must resolve a spec`);
     assert.equal(spec.maxOutputTokens, 65536);
     assert.equal(spec.supportsTools, true);
+    // Google documents four thinking levels with high as the default.
+    assert.deepEqual(spec.geminiThinkingLevels, ["low", "medium", "high", "xhigh"]);
+    assert.equal(spec.defaultGeminiThinkingLevel, "high");
   }
 });
 
@@ -97,13 +100,19 @@ test("gemini API-key provider lists gemini-4-neon", () => {
   assert.equal(m.supportsVision, true);
 });
 
-// Google meters Neon in the shared Gemini pool; only Argon has its own weekly bucket (#20832).
-test("Neon is in the Gemini quota family, not Argon", () => {
-  for (const id of TIERS) assert.equal(getAntigravityQuotaFamily(`agy/${id}`), "gemini");
+test("Neon tiers bill against the Gemini quota family, not Argon (#20857)", () => {
+  for (const id of [...TIERS, "gemini-4-neon"]) {
+    assert.equal(getAntigravityQuotaFamily(`agy/${id}`), "gemini", id);
+  }
 });
 
-// The Neon spec uses the Argon/Carbon budget shape, so translated OpenAI requests go through
-// gemini38ThinkingConfig, which honors a client's thought-summary opt-out.
+test("Antigravity executor caps Neon tiers at the declared 262144, not the 16384 fallback", async () => {
+  const { resolveAntigravityOutputCap } =
+    await import("../../open-sse/executors/antigravityOutputCap.ts");
+  for (const id of TIERS) assert.equal(resolveAntigravityOutputCap(id), 262144, id);
+});
+
+// Translated OpenAI requests honor a client's thought-summary opt-out for Neon.
 test("translated Neon requests honor includeThoughts / include_thoughts: false", async () => {
   const { openaiToGeminiRequest, openaiToAntigravityRequest } =
     await import("../../open-sse/translator/request/openai-to-gemini.ts");
@@ -134,10 +143,4 @@ test("translated Neon requests honor includeThoughts / include_thoughts: false",
     };
     assert.equal(byDefault.generationConfig?.thinkingConfig?.includeThoughts, true, model);
   }
-});
-
-test("Antigravity executor caps Neon tiers at the declared 65535, not the 16384 fallback", async () => {
-  const { resolveAntigravityOutputCap } =
-    await import("../../open-sse/executors/antigravityOutputCap.ts");
-  for (const id of TIERS) assert.equal(resolveAntigravityOutputCap(id), 65535, id);
 });

@@ -8,8 +8,8 @@
 //   3. scans every non-test source file under src/, open-sse/ and bin/ for callers
 //      of runPreCallHooks / runPostCallHooks and for importers of the chat handler, and pins
 //      the exact sets — so a new caller or a new chat-family route fails here on purpose;
-//   4. asserts the textual order of the post-call block in nonStreamingResponse.ts (memory
-//      extraction → tool execution → post-call → block exit → semantic-cache store);
+//   4. asserts the textual order of the post-call block in nonStreamingResponse.ts (tool
+//      execution → post-call → block exit → semantic-cache store);
 //   5. asserts the self-loop plumbing (undici fetch in the vision bridge, the proxyFetch stamp).
 // When a refactor legitimately moves a call, update the expected set/order here in the same PR
 // and say why — that is the point of a characterization test.
@@ -144,10 +144,12 @@ test("non-streaming order: tool execution → post-call → block exit → cache
     "response: createErrorResult(HTTP_STATUS.BAD_REQUEST, guardrailMessage)",
     blocked
   );
-  const cacheStore = indexOrFail(leaf, "storeSemanticCacheResponse({", blockedExit);
+  const malformed = indexOrFail(leaf, "detectMalformedNonStream(", blockedExit);
+  const cacheStore = indexOrFail(leaf, "storeSemanticCacheResponse({", malformed);
   const idempotency = indexOrFail(leaf, "await saveIdempotency(", cacheStore);
   assert.ok(tools < postCall && postCall < blocked);
-  assert.ok(blocked < blockedExit && blockedExit < cacheStore && cacheStore < idempotency);
+  assert.ok(blocked < blockedExit && blockedExit < malformed && malformed < cacheStore);
+  assert.ok(cacheStore < idempotency);
   // Each anchor appears once, so the order above is unambiguous.
   for (const anchor of ["guardrailRegistry.runPostCallHooks(", "storeSemanticCacheResponse({"]) {
     assert.equal(leaf.split(anchor).length - 1, 1, anchor);

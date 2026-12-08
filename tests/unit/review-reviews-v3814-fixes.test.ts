@@ -146,8 +146,9 @@ test("LEDGER-4: minimax-m3 vision metadata matches each provider", () => {
   assert.ok(entries.length >= 6, `expected several minimax-m3 entries, got ${entries.length}`);
   const promptql = entries.find((entry) => entry.provider === "promptql");
   assert.notEqual(promptql?.supportsVision, true, "PromptQL MiniMax M3 is text-only");
+  const textOnlyProviders = new Set(["promptql"]);
   const unflagged = entries
-    .filter((entry) => entry.provider !== "promptql" && entry.supportsVision !== true)
+    .filter((entry) => !textOnlyProviders.has(entry.provider) && entry.supportsVision !== true)
     .map((entry) => `${entry.provider}/${entry.id}`);
   assert.deepEqual(
     unflagged,

@@ -72,6 +72,7 @@ const KNOWN_ENGINE_IDS = [
   "headroom",
   "session-dedup",
   "llmlingua",
+  "lean-ctx",
   "relevance",
   "codex-responses",
 ];
@@ -434,6 +435,7 @@ const ENGINE_STACK_PRIORITY: Record<string, number> = {
   caveman: 20,
   aggressive: 30,
   llmlingua: 35,
+  "lean-ctx": 36,
   ultra: 40,
   "codex-responses": 12,
 };

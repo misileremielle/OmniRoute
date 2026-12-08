@@ -24,11 +24,14 @@ import { HomeProviderTopologySection } from "./HomeProviderTopologySection";
 import { shouldShowProviderTopologyOnHome } from "./homeAppearance";
 import ManualUpdateCommand from "./ManualUpdateCommand";
 import UpdateProgressDialog, { type UpdatePhase, type UpdateStep } from "./UpdateProgressDialog";
+import { runManagedUpdateFlow } from "./managedUpdateTracker";
 import HomeRecentRequests from "../home/HomeRecentRequests";
 import { isEnabledNoAuthProvider } from "../home/topologyUtils";
 
 type VersionInfo = {
   current: string;
+  installedVersion?: string | null;
+  restartRequired?: boolean;
   latest: string;
   updateAvailable: boolean;
   channel: string;
@@ -116,7 +119,7 @@ export default function HomePageClient({ machineId }: HomePageClientProps) {
   const [providerMetrics, setProviderMetrics] = useState<Record<string, ProviderMetricSummary>>({});
   const [providerTopology, setProviderTopology] = useState({ lastProvider: "", errorProvider: "" });
   const [providerNodes, setProviderNodes] = useState<
-    Array<{ id?: string; prefix?: string; name?: string }>
+    Array<{ id?: string; prefix?: string; name?: string; iconUrl?: string | null }>
   >([]);
 
   // The live in-flight request feed for the Provider Topology pulse animation is owned by
@@ -126,6 +129,7 @@ export default function HomePageClient({ machineId }: HomePageClientProps) {
   // #4759/#4745) and the socket opened even when topology was hidden (#4596).
 
   const [versionInfo, setVersionInfo] = useState<VersionInfo | null>(null);
+  const runningVersion = versionInfo?.current || "";
   const [updating, setUpdating] = useState(false);
 
   const [updateSteps, setUpdateSteps] = useState<UpdateStep[]>([]);
@@ -196,7 +200,7 @@ export default function HomePageClient({ machineId }: HomePageClientProps) {
     })();
   }, [fetchData]);
 
-  // Fetch provider nodes for display labels (compat providers)
+  // Fetch compatible provider nodes for display labels and icons.
   useEffect(() => {
     fetch("/api/provider-nodes")
       .then((r) => (r.ok ? r.json() : { nodes: [] }))
@@ -387,7 +391,7 @@ export default function HomePageClient({ machineId }: HomePageClientProps) {
   const topologyProviders = useMemo(() => {
     const byProvider = new Map<
       string,
-      { id: string; provider: string; name?: string; status: ProviderHealth }
+      { id: string; provider: string; name?: string; status: ProviderHealth; iconUrl?: string }
     >();
     const providerConfig = AI_PROVIDERS as Record<string, { name?: string }>;
 
@@ -440,12 +444,14 @@ export default function HomePageClient({ machineId }: HomePageClientProps) {
         name ||
         providerConfig[canonicalProviderId]?.name ||
         rawProviderId;
+      const node = providerNodes.find(({ id }) => id?.toLowerCase() === canonicalProviderId);
 
       byProvider.set(canonicalProviderId, {
         id: canonicalProviderId,
         provider: canonicalProviderId,
         name: resolvedName,
         status: healthByProvider.get(canonicalProviderId) ?? "idle",
+        iconUrl: node?.iconUrl ?? undefined,
       });
     };
 
@@ -610,6 +616,19 @@ export default function HomePageClient({ machineId }: HomePageClientProps) {
     [fetchData, t]
   );
 
+  // Managed update: the server stops during the swap, so follow the durable verdict.
+  const followManaged = (data: { operationId: string; to: string; from: string }) =>
+    runManagedUpdateFlow({
+      operationId: data.operationId,
+      targetVersion: data.to,
+      currentVersion: data.from,
+      t,
+      setSteps: setUpdateSteps,
+      setPhase: setUpdatePhase,
+      setUpdating,
+      notify: useNotificationStore.getState(),
+    });
+
   const handleUpdate = async () => {
     const notify = useNotificationStore.getState();
     setUpdating(true);
@@ -631,6 +650,10 @@ export default function HomePageClient({ machineId }: HomePageClientProps) {
           notify.error(extractApiErrorMessage(data, t("updateStartFailed")));
           setUpdating(false);
           setUpdatePhase("idle");
+          return;
+        }
+        if (data.operationId) {
+          await followManaged(data);
           return;
         }
         notify.success(data.message || t("updateStarted"));
@@ -732,6 +755,18 @@ export default function HomePageClient({ machineId }: HomePageClientProps) {
         }}
         onRetry={handleUpdate}
       />
+
+      {versionInfo?.restartRequired && versionInfo.installedVersion && !showUpdateOverlay && (
+        <p
+          role="status"
+          className="rounded-lg border border-warning/30 bg-warning/10 px-5 py-4 text-sm"
+        >
+          {t("npmRestartRequired", {
+            running: runningVersion,
+            installed: versionInfo.installedVersion,
+          })}
+        </p>
+      )}
 
       {/* Update Notification Banner */}
       {versionInfo?.updateAvailable && !showUpdateOverlay && (

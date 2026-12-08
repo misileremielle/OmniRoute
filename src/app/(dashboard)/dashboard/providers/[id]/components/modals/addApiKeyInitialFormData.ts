@@ -2,6 +2,7 @@ import { defaultValidationModelIdForProvider } from "../../providerPageHelpers";
 import { computeConnectionDefaultName } from "./computeConnectionDefaultName";
 import { EMPTY_QUOTA_SCRAPING_FIELDS } from "./QuotaScrapingFields";
 import { EMPTY_GLM_TEAM_QUOTA_FIELDS } from "./GlmTeamQuotaFields";
+import { resolveByteplusEndpointMode } from "@omniroute/open-sse/config/byteplus.ts";
 
 export interface AddApiKeyInitialFormContext {
   provider?: string;
@@ -35,12 +36,16 @@ export function createInitialAddApiKeyFormData({
     baseUrl: initialBaseUrl || defaultBaseUrl,
     cx: "",
     region: showsRegion ? defaultRegion : "",
+    vertexProjectId: "",
+    jamaibaseProjectId: "",
     awsAccessKeyId: "",
     awsSessionToken: "",
     apiRegion: "international",
+    endpointMode: resolveByteplusEndpointMode(undefined),
     validationModelId: defaultValidationModelIdForProvider(provider), // #5446 item 4 — Modal probe model pre-fill
     routingTags: "",
     excludedModels: "",
+    azureDeploymentNames: "",
     customUserAgent: "",
     huggingfaceBillTo: "",
     accountId: "",

@@ -36,7 +36,7 @@ import { ensureCompressionRunTelemetryTable } from "./compressionRunTelemetry";
 import { deleteBankedResetRedemptionsBefore } from "./bankedResetRedemptions";
 import { getAppLogRetentionDays } from "../logEnv";
 import { WINDOW_MS } from "@/lib/quota/dimensions";
-import { getBudgetWindow } from "@/domain/costRules";
+import { getBudgetWindow, getOtherPeriodBudgetLimits } from "@/domain/costRules";
 import { loadAllBudgets } from "./domainState";
 import {
   pruneDbBackupsOutsideMigrationWindow,
@@ -123,6 +123,13 @@ export async function cleanupCallLogs(): Promise<CleanupResult> {
   return result;
 }
 
+/** First day (YYYY-MM-DD) kept by usage_history retention; older rows are removed. */
+function usageHistoryCutoffDay(retentionDays: number): string {
+  const cutoffDate = new Date();
+  cutoffDate.setDate(cutoffDate.getDate() - retentionDays);
+  return cutoffDate.toISOString().split("T")[0];
+}
+
 /**
  * Clean up old usage_history based on retention settings.
  */
@@ -130,10 +137,7 @@ export async function cleanupUsageHistory(): Promise<CleanupResult> {
   const retention = getRetentionSettings();
 
   const retentionDays = retention.usageHistory;
-  const cutoffDate = new Date();
-  cutoffDate.setDate(cutoffDate.getDate() - retentionDays);
-  const cutoffISO = cutoffDate.toISOString();
-  const cutoffDateStr = cutoffISO.split("T")[0];
+  const cutoffDateStr = usageHistoryCutoffDay(retentionDays);
 
   const result: CleanupResult = { deleted: 0, errors: 0 };
 
@@ -330,6 +334,9 @@ export async function cleanupDomainCostHistory(): Promise<CleanupResult> {
     for (const budget of Object.values(loadAllBudgets())) {
       const { periodStartAt } = getBudgetWindow(budget.resetInterval, budget.resetTime);
       cutoffEpoch = Math.min(cutoffEpoch, periodStartAt);
+      for (const { window } of getOtherPeriodBudgetLimits(budget)) {
+        cutoffEpoch = Math.min(cutoffEpoch, window.periodStartAt);
+      }
     }
     await deleteFromTableBeforeInBatches(
       { table: "domain_cost_history", column: "timestamp", cutoff: "epochMs" },
@@ -417,20 +424,33 @@ export async function cleanupCompressionRunTelemetry(): Promise<CleanupResult> {
  * Delete closed quota-share buckets. The sliding window reads only the current and the
  * previous bucket, so a row not updated for two of the longest windows (monthly) is dead
  * for every window. No retention setting: the cutoff follows the window table.
+ *
+ * The percent attribution book (quota_percent_ledger and its token counters) ages out with
+ * the same cutoff. A book is not rewritten while the account bar does not move, so the cutoff
+ * must exceed the longest plan window; two monthly windows does.
  */
 export async function cleanupQuotaConsumption(): Promise<CleanupResult> {
   const result: CleanupResult = { deleted: 0, errors: 0 };
+  const cutoffIso = new Date(Date.now() - 2 * WINDOW_MS.monthly).toISOString();
 
   try {
-    await deleteFromTableBeforeInBatches(
-      { table: "quota_consumption", column: "updated_at", cutoff: "epochMs" },
-      new Date(Date.now() - 2 * WINDOW_MS.monthly).toISOString(),
-      { progress: result }
+    for (const table of [
+      "quota_consumption",
+      "quota_percent_ledger",
+      "quota_percent_ledger_tokens",
+    ]) {
+      await deleteFromTableBeforeInBatches(
+        { table, column: "updated_at", cutoff: "epochMs" },
+        cutoffIso,
+        { progress: result }
+      );
+    }
+    console.log(
+      `[Cleanup] Deleted ${result.deleted} closed quota_consumption buckets and idle percent ledger rows`
     );
-    console.log(`[Cleanup] Deleted ${result.deleted} closed quota_consumption buckets`);
   } catch (err: unknown) {
     console.error(
-      `[Cleanup] Error cleaning quota_consumption (${result.deleted} rows deleted):`,
+      `[Cleanup] Error cleaning quota_consumption and percent ledger (${result.deleted} rows deleted):`,
       err
     );
     result.errors++;
@@ -691,6 +711,7 @@ const RESET_USAGE_HISTORY_PERIOD_MS: Record<TimedResetUsageHistoryPeriod, number
 
 export interface ResetUsageHistoryResult extends CleanupResult {
   deletedUsageHistory: number;
+  deletedAgentSessions: number;
   deletedDailySummary: number;
   deletedDailyTeamSummary: number;
   deletedHourlySummary: number;
@@ -727,7 +748,11 @@ function isResetUsageHistoryPeriod(period: string): period is ResetUsageHistoryP
  *   Throws on an invalid period.
  */
 const RESET_TARGETS: Array<
-  DeleteByPeriodTarget & { resultKey: keyof ResetUsageHistoryResult; allOnly?: boolean }
+  DeleteByPeriodTarget & {
+    resultKey: keyof ResetUsageHistoryResult;
+    allOnly?: boolean;
+    keptWhileBooked?: boolean;
+  }
 > = [
   { table: "usage_history", column: "timestamp", cutoff: "iso", resultKey: "deletedUsageHistory" },
   {
@@ -793,6 +818,19 @@ const RESET_TARGETS: Array<
     resultKey: "deletedQuotaConsumption",
   },
   {
+    table: "quota_percent_ledger",
+    column: "updated_at",
+    cutoff: "epochMs",
+    resultKey: "deletedQuotaPercentLedger",
+  },
+  {
+    table: "quota_percent_ledger_tokens",
+    column: "updated_at",
+    cutoff: "epochMs",
+    resultKey: "deletedQuotaPercentLedgerTokens",
+    keptWhileBooked: true,
+  },
+  {
     table: "conversation_turn_nodes",
     column: "last_seen_at",
     cutoff: "iso",
@@ -806,7 +844,39 @@ const RESET_TARGETS: Array<
     resultKey: "deletedAgenticConversations",
     allOnly: true,
   },
+  // Session rows hold running totals (requests, tokens, cost) plus the project path and branch
+  // of the traffic. A timed reset cannot subtract the deleted rows from those totals, so only
+  // "all" removes them. There is no retention pass either: like daily_usage_summary, the totals
+  // are meant to outlive the raw usage_history rows.
+  {
+    table: "agent_sessions",
+    column: "last_seen_at",
+    cutoff: "iso",
+    resultKey: "deletedAgentSessions",
+    allOnly: true,
+  },
 ];
+
+/**
+ * Deletes the per-key token counters written before the cutoff, except those of a pool
+ * connection that still has a book. A kept book marks each key against its counter, so the
+ * counter stays with it. The reset runs this after the books, so it sees what is left.
+ */
+function deleteUnbookedPercentCountersBefore(cutoffIso: string): number {
+  // One migration creates both tables, so the counters never exist without the books.
+  if (!tableExists("quota_percent_ledger_tokens")) return 0;
+  return getDbInstance()
+    .prepare(
+      `DELETE FROM quota_percent_ledger_tokens
+       WHERE updated_at < ?
+         AND NOT EXISTS (
+           SELECT 1 FROM quota_percent_ledger book
+           WHERE book.pool_id = quota_percent_ledger_tokens.pool_id
+             AND book.connection_id = quota_percent_ledger_tokens.connection_id
+         )`
+    )
+    .run(new Date(cutoffIso).getTime()).changes;
+}
 
 export async function resetUsageHistory(period: string): Promise<ResetUsageHistoryResult> {
   if (!isResetUsageHistoryPeriod(period)) {
@@ -820,6 +890,7 @@ export async function resetUsageHistory(period: string): Promise<ResetUsageHisto
   const result: ResetUsageHistoryResult = {
     deleted: 0,
     deletedUsageHistory: 0,
+    deletedAgentSessions: 0,
     deletedDailySummary: 0,
     deletedDailyTeamSummary: 0,
     deletedHourlySummary: 0,
@@ -854,7 +925,9 @@ export async function resetUsageHistory(period: string): Promise<ResetUsageHisto
       artifactsToDelete = collectCallLogArtifactsBefore(cutoffIso);
       for (const target of RESET_TARGETS) {
         if (target.allOnly) continue;
-        (result[target.resultKey] as number) = deleteFromTableBefore(target, cutoffIso);
+        (result[target.resultKey] as number) = target.keptWhileBooked
+          ? deleteUnbookedPercentCountersBefore(cutoffIso)
+          : deleteFromTableBefore(target, cutoffIso);
       }
     });
 

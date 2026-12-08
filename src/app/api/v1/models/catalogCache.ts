@@ -18,19 +18,26 @@ import { after } from "next/server";
 import { getCopilotRejectionCatalogVersion } from "@omniroute/open-sse/services/copilotModelRejections.ts";
 
 import { getModelCatalogCacheVersion as getDatabaseCatalogVersion } from "@/lib/db/readCache";
-import { extractApiKey } from "@/sse/services/auth";
 import { buildErrorBody } from "@omniroute/open-sse/utils/error";
+import { opaqueTokenFingerprint } from "@omniroute/open-sse/utils/opaqueTokenFingerprint.ts";
 
 import { catalogPageCacheKey, catalogStringResponse, parseCatalogPage } from "./catalogPagination";
-import { isCodexModelCatalogClient } from "./catalogRequest";
+import { extractCatalogApiKey, isCodexModelCatalogClient } from "./catalogRequest";
 
 /** Fingerprint an API key for the catalog memo Map. Never store the raw secret. */
 export function fingerprintCatalogAuthKey(apiKey: string): string {
   if (!apiKey) return "";
-  // Memo-map cache key fingerprint, not a password/credential hash — keyed with a fixed
+  // Digest of the key's stored fingerprint (`opaqueTokenFingerprint`, what api_keys.key_hash
+  // holds).
+  return fingerprintCatalogCredential(opaqueTokenFingerprint(apiKey));
+}
+
+/** The catalog memo-map digest of a credential's stored fingerprint. */
+function fingerprintCatalogCredential(credentialFingerprint: string): string {
+  // Memo-map cache key fingerprint, not a password/credential hash: keyed with a fixed
   // context label so it reads as a domain-separated digest rather than a bare password hash.
   return createHmac("sha256", "omniroute-catalog-cache-fingerprint-v1")
-    .update(apiKey)
+    .update(credentialFingerprint)
     .digest("hex")
     .slice(0, 16);
 }
@@ -123,6 +130,8 @@ export type CatalogCacheOptions = {
   hideNoThinkVariants?: boolean;
   /** Public listing advertises only combos (`settings.exposeCombosOnly`). */
   exposeCombosOnly?: boolean;
+  /** Lean catalog (`settings.leanCatalog`): auto/no-think/effort ids and dual prefixes dropped. */
+  leanCatalog?: boolean;
   /** Management-only build that keeps operator-hidden models (`/api/models/catalog`). */
   revealHidden?: boolean;
   /**
@@ -309,17 +318,23 @@ let _catalogBuilderRuns = 0;
 function buildCatalogCacheKey(request: Request, catalogSettings?: CatalogCacheOptions): string {
   const url = new URL(request.url);
   const prefix = url.searchParams.get("prefix") || "";
-  const apiKey = extractApiKey(request) || "";
+  const apiKey = extractCatalogApiKey(request) || "";
   const isCodex = isCodexModelCatalogClient(request) ? "1" : "0";
   const configuredOnly = url.searchParams.get("configuredOnly") === "true" ? "1" : "0";
   const hideAuto = catalogSettings?.hideAutoCombos ? "1" : "0";
   const hideNoThink = catalogSettings?.hideNoThinkVariants ? "1" : "0";
   const page = catalogPageCacheKey(parseCatalogPage(request));
-  // Each suffix is appended only when set, so every key built with both flags off
-  // (the public /v1/models default) stays byte-identical.
+  const options = catalogOptionSuffix(catalogSettings);
+  const auth = apiKey ? fingerprintCatalogAuthKey(apiKey) : "";
+  return `${prefix}|${isCodex}|${auth}|${configuredOnly}|${hideAuto}|${hideNoThink}|${page}${options}`;
+}
+
+/** Append a suffix only for an enabled catalog option. */
+function catalogOptionSuffix(catalogSettings?: CatalogCacheOptions): string {
   const reveal = catalogSettings?.revealHidden ? "|reveal" : "";
   const combosOnly = catalogSettings?.exposeCombosOnly ? "|combosOnly" : "";
-  return `${prefix}|${isCodex}|${fingerprintCatalogAuthKey(apiKey)}|${configuredOnly}|${hideAuto}|${hideNoThink}|${page}${reveal}${combosOnly}`;
+  const lean = catalogSettings?.leanCatalog ? "|lean" : "";
+  return `${reveal}${combosOnly}${lean}`;
 }
 
 // Tracks the model-catalog cache version (src/lib/db/readCache.ts) as of the last
@@ -327,7 +342,7 @@ function buildCatalogCacheKey(request: Request, catalogSettings?: CatalogCacheOp
 // combos/pricing write; when it moves on, every memoized entry here was built from
 // state that no longer holds, so drop them all rather than keying by version (which
 // would leak one Map entry per version forever instead of ever pruning old ones).
-function getModelCatalogCacheVersion(): string {
+export function getModelCatalogCacheVersion(): string {
   return `${getDatabaseCatalogVersion()}:${getCopilotRejectionCatalogVersion()}`;
 }
 

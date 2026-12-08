@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "version": "3.8.55",
+  "version": "3.8.56",
   "providers": 224,
   "providerReferenceTotal": 224,
-  "migrations": 254,
-  "locales": 67,
+  "migrations": 270,
+  "locales": 1,
   "routingStrategies": 22,
   "scoringFactors": 16,
   "coverageFloors": {
@@ -13,24 +13,24 @@
     "functions": 60,
     "branches": 60
   },
-  "executors": 117,
+  "executors": 122,
   "oauthProviders": 30,
   "a2aSkills": 0,
   "cloudAgents": 0,
   "code": {
-    "freeSteady": 1073425000,
-    "entries": 245,
-    "freeFirst": 1473925000,
-    "freeGated": 6000000,
-    "freePools": 24,
-    "engines": 11,
+    "freeSteady": 49365000,
+    "entries": 281,
+    "freeFirst": 49365000,
+    "freeGated": 11416666,
+    "freePools": 9,
+    "engines": 12,
     "cliTotal": 37,
     "cliCode": 26,
     "cliAgent": 11,
     "mcpTools": 0,
     "mcpScopes": 0,
     "providers": 224,
-    "freeForever": 34,
+    "freeForever": 20,
     "modePacks": [
       "ship-fast",
       "cost-saver",
@@ -38,52 +38,34 @@
       "offline-friendly",
       "reliability-first"
     ],
-    "catalogDate": "2026-11-09",
+    "catalogDate": "2026-12-07",
     "sortBy": "reliability",
     "intelligentKeys": 16,
-    "hardStop": 5,
-    "trainsOnPrompts": 1,
-    "freeTierCount": 55,
-    "freeTierReg": 55,
-    "manifestFreeTier": 55,
+    "hardStop": 7,
+    "trainsOnPrompts": 12,
+    "freeTierCount": 35,
+    "freeTierReg": 35,
+    "manifestFreeTier": 35,
     "freeTierBudget": {
-      "steady": 1073425000,
-      "first": 1473925000,
+      "steady": 49365000,
+      "first": 49365000,
       "boost": 24000000,
-      "gated": 6000000,
-      "poolCount": 24,
-      "modelCount": 245,
-      "discontinued": 7,
-      "avoidProviders": 10,
+      "gated": 11416666,
+      "poolCount": 9,
+      "modelCount": 281,
+      "discontinued": 160,
+      "avoidProviders": 9,
       "pools": [
-        {
-          "provider": "mistral",
-          "name": "Mistral",
-          "tokens": 1000000000,
-          "caps": 0
-        },
         {
           "provider": "groq",
           "name": "Groq",
-          "tokens": 30000000,
-          "caps": 5
+          "tokens": 24000000,
+          "caps": 4
         },
         {
           "provider": "cloudflare-ai",
           "name": "Cloudflare Workers AI",
-          "tokens": 30000000,
-          "caps": 0
-        },
-        {
-          "provider": "sambanova",
-          "name": "SambaNova",
-          "tokens": 6000000,
-          "caps": 0
-        },
-        {
-          "provider": "arcee-ai",
-          "name": "Arcee AI",
-          "tokens": 4800000,
+          "tokens": 22700000,
           "caps": 0
         },
         {
@@ -99,15 +81,15 @@
           "caps": 0
         },
         {
-          "provider": "morph",
-          "name": "Morph",
-          "tokens": 400000,
+          "provider": "sambanova",
+          "name": "SambaNova",
+          "tokens": 480000,
           "caps": 0
         },
         {
-          "provider": "huggingface",
-          "name": "HuggingFace",
-          "tokens": 200000,
+          "provider": "morph",
+          "name": "Morph",
+          "tokens": 160000,
           "caps": 0
         },
         {
@@ -117,70 +99,377 @@
           "caps": 0
         }
       ],
-      "oneTime": [
+      "oneTime": [],
+      "uncappedNames": [
+        "Antigravity CLI",
+        "Gemini",
+        "iFlytek Spark",
+        "NLP Cloud",
+        "NVIDIA NIM",
+        "SEA-LION",
+        "SparkDesk",
+        "Typhoon",
+        "Z.AI"
+      ],
+      "gatedProviderNames": ["GigaChat", "ModelScope"]
+    },
+    "headlineSteady": 49340000,
+    "headlineFirst": 49340000,
+    "headlineGated": 11416666,
+    "headlineSocialGated": 0,
+    "rowSumLive": 29416666,
+    "rowSumRetired": 5006000000,
+    "rowSumTotal": 5035416666,
+    "rowSumRetiredShare": 0.9942,
+    "freeProviders": {
+      "total": 29,
+      "apiKey": 26,
+      "keyless": 2,
+      "toolAccount": 1,
+      "webChat": 0
+    },
+    "freeModels": 89,
+    "freeAccessRows": 100,
+    "freePublishedPools": 9,
+    "hasFreeProviders": 74,
+    "freeSearchProviders": 8,
+    "freeAudioProviders": 0,
+    "headlineSteadyLabel": "~49M",
+    "headlineFirstLabel": "~49M",
+    "rowSumLiveLabel": "~29M",
+    "rowSumTotalLabel": "~5.0B",
+    "publicFreeTierBudget": {
+      "steady": 49340000,
+      "first": 49340000,
+      "boost": 24000000,
+      "gated": 11416666,
+      "poolCount": 7,
+      "modelCount": 232,
+      "discontinued": 132,
+      "avoidProviders": 0,
+      "pools": [
         {
-          "provider": "vertex",
-          "v": 300000000
+          "provider": "groq",
+          "name": "Groq",
+          "tokens": 24000000,
+          "caps": 4
         },
         {
-          "provider": "predibase",
-          "v": 25000000
+          "provider": "cloudflare-ai",
+          "name": "Cloudflare Workers AI",
+          "tokens": 22700000,
+          "caps": 0
         },
         {
-          "provider": "glm-cn",
-          "v": 20000000
+          "provider": "openrouter",
+          "name": "OpenRouter",
+          "tokens": 1200000,
+          "caps": 0
         },
         {
-          "provider": "doubao",
-          "v": 15000000
+          "provider": "cohere",
+          "name": "Cohere",
+          "tokens": 800000,
+          "caps": 0
         },
         {
-          "provider": "ai21",
-          "v": 10000000
+          "provider": "sambanova",
+          "name": "SambaNova",
+          "tokens": 480000,
+          "caps": 0
         },
         {
-          "provider": "longcat",
-          "v": 10000000
-        },
-        {
-          "provider": "deepseek",
-          "v": 5000000
-        },
-        {
-          "provider": "hyperbolic",
-          "v": 5000000
-        },
-        {
-          "provider": "nscale",
-          "v": 5000000
-        },
-        {
-          "provider": "deepinfra",
-          "v": 1000000
-        },
-        {
-          "provider": "fireworks",
-          "v": 1000000
-        },
-        {
-          "provider": "nebius",
-          "v": 1000000
-        },
-        {
-          "provider": "qoder",
-          "v": 1000000
-        },
-        {
-          "provider": "scaleway",
-          "v": 1000000
-        },
-        {
-          "provider": "novita",
-          "v": 500000
+          "provider": "morph",
+          "name": "Morph",
+          "tokens": 160000,
+          "caps": 0
         }
       ],
-      "uncappedNames": ["Agnes AI", "Baidu", "Gemini", "GLM Coding", "NVIDIA NIM", "SEA-LION"],
-      "gatedProviderNames": ["ModelScope"]
-    }
+      "oneTime": [],
+      "uncappedNames": ["Gemini", "NVIDIA NIM", "SEA-LION", "SparkDesk", "Typhoon", "Z.AI"],
+      "gatedProviderNames": ["GigaChat", "ModelScope"]
+    },
+    "freeTierProviderRows": [
+      {
+        "provider": "groq",
+        "freeType": "recurring",
+        "realTokensPerMonth": "~24M (4 per-model caps)",
+        "firstMonthCredit": "—",
+        "tos": "caution",
+        "models": "4"
+      },
+      {
+        "provider": "cloudflare-ai",
+        "freeType": "recurring",
+        "realTokensPerMonth": "~23M",
+        "firstMonthCredit": "—",
+        "tos": "caution",
+        "models": "6"
+      },
+      {
+        "provider": "openrouter",
+        "freeType": "recurring",
+        "realTokensPerMonth": "~1.2M",
+        "firstMonthCredit": "—",
+        "tos": "caution",
+        "models": "10"
+      },
+      {
+        "provider": "cohere",
+        "freeType": "recurring",
+        "realTokensPerMonth": "~800K",
+        "firstMonthCredit": "—",
+        "tos": "caution",
+        "models": "6"
+      },
+      {
+        "provider": "sambanova",
+        "freeType": "recurring",
+        "realTokensPerMonth": "~480K",
+        "firstMonthCredit": "—",
+        "tos": "caution",
+        "models": "2"
+      },
+      {
+        "provider": "morph",
+        "freeType": "recurring",
+        "realTokensPerMonth": "~160K",
+        "firstMonthCredit": "—",
+        "tos": "ok",
+        "models": "2"
+      },
+      {
+        "provider": "agy",
+        "freeType": "uncapped",
+        "realTokensPerMonth": "uncapped\\*",
+        "firstMonthCredit": "—",
+        "tos": "avoid",
+        "models": "4"
+      },
+      {
+        "provider": "bigmodel",
+        "freeType": "uncapped",
+        "realTokensPerMonth": "behind a phone check",
+        "firstMonthCredit": "—",
+        "tos": "caution",
+        "models": "6"
+      },
+      {
+        "provider": "gemini",
+        "freeType": "uncapped",
+        "realTokensPerMonth": "uncapped\\*",
+        "firstMonthCredit": "—",
+        "tos": "caution",
+        "models": "4"
+      },
+      {
+        "provider": "iflytek",
+        "freeType": "uncapped",
+        "realTokensPerMonth": "uncapped\\*",
+        "firstMonthCredit": "—",
+        "tos": "avoid",
+        "models": "1"
+      },
+      {
+        "provider": "nlpcloud",
+        "freeType": "uncapped",
+        "realTokensPerMonth": "uncapped\\*",
+        "firstMonthCredit": "—",
+        "tos": "avoid",
+        "models": "1"
+      },
+      {
+        "provider": "nvidia",
+        "freeType": "uncapped",
+        "realTokensPerMonth": "uncapped\\*",
+        "firstMonthCredit": "—",
+        "tos": "caution",
+        "models": "1"
+      },
+      {
+        "provider": "sealion",
+        "freeType": "uncapped",
+        "realTokensPerMonth": "uncapped\\*",
+        "firstMonthCredit": "—",
+        "tos": "ok",
+        "models": "5"
+      },
+      {
+        "provider": "sparkdesk",
+        "freeType": "uncapped",
+        "realTokensPerMonth": "uncapped\\*",
+        "firstMonthCredit": "—",
+        "tos": "caution",
+        "models": "1"
+      },
+      {
+        "provider": "typhoon",
+        "freeType": "uncapped",
+        "realTokensPerMonth": "uncapped\\*",
+        "firstMonthCredit": "—",
+        "tos": "caution",
+        "models": "1"
+      },
+      {
+        "provider": "zai",
+        "freeType": "uncapped",
+        "realTokensPerMonth": "uncapped\\*",
+        "firstMonthCredit": "—",
+        "tos": "caution",
+        "models": "3"
+      },
+      {
+        "provider": "gigachat",
+        "freeType": "recurring",
+        "realTokensPerMonth": "behind a phone check",
+        "firstMonthCredit": "—",
+        "tos": "caution",
+        "models": "2"
+      },
+      {
+        "provider": "kiro",
+        "freeType": "recurring",
+        "realTokensPerMonth": "not counted (`avoid`)",
+        "firstMonthCredit": "—",
+        "tos": "avoid",
+        "models": "7"
+      },
+      {
+        "provider": "modelscope",
+        "freeType": "recurring",
+        "realTokensPerMonth": "behind a regional identity check",
+        "firstMonthCredit": "—",
+        "tos": "caution",
+        "models": "2"
+      },
+      {
+        "provider": "bytez",
+        "freeType": "credit (rec.)",
+        "realTokensPerMonth": "—",
+        "firstMonthCredit": "—",
+        "tos": "ambiguous",
+        "models": "1"
+      },
+      {
+        "provider": "ai21",
+        "freeType": "signup credit",
+        "realTokensPerMonth": "—",
+        "firstMonthCredit": "—",
+        "tos": "avoid",
+        "models": "2"
+      },
+      {
+        "provider": "alibaba",
+        "freeType": "signup credit",
+        "realTokensPerMonth": "—",
+        "firstMonthCredit": "—",
+        "tos": "caution",
+        "models": "2"
+      },
+      {
+        "provider": "alibaba-cn",
+        "freeType": "signup credit",
+        "realTokensPerMonth": "—",
+        "firstMonthCredit": "—",
+        "tos": "caution",
+        "models": "3"
+      },
+      {
+        "provider": "byteplus",
+        "freeType": "signup credit",
+        "realTokensPerMonth": "—",
+        "firstMonthCredit": "—",
+        "tos": "caution",
+        "models": "14"
+      },
+      {
+        "provider": "cerebras",
+        "freeType": "signup credit",
+        "realTokensPerMonth": "—",
+        "firstMonthCredit": "—",
+        "tos": "caution",
+        "models": "1"
+      },
+      {
+        "provider": "doubao",
+        "freeType": "signup credit",
+        "realTokensPerMonth": "—",
+        "firstMonthCredit": "—",
+        "tos": "ambiguous",
+        "models": "3"
+      },
+      {
+        "provider": "monsterapi",
+        "freeType": "signup credit",
+        "realTokensPerMonth": "—",
+        "firstMonthCredit": "—",
+        "tos": "ambiguous",
+        "models": "1"
+      },
+      {
+        "provider": "publicai",
+        "freeType": "signup credit",
+        "realTokensPerMonth": "—",
+        "firstMonthCredit": "—",
+        "tos": "caution",
+        "models": "2"
+      },
+      {
+        "provider": "qoder",
+        "freeType": "signup credit",
+        "realTokensPerMonth": "—",
+        "firstMonthCredit": "—",
+        "tos": "caution",
+        "models": "1"
+      },
+      {
+        "provider": "scaleway",
+        "freeType": "signup credit",
+        "realTokensPerMonth": "—",
+        "firstMonthCredit": "—",
+        "tos": "ok",
+        "models": "3"
+      },
+      {
+        "provider": "sensenova",
+        "freeType": "signup credit",
+        "realTokensPerMonth": "—",
+        "firstMonthCredit": "—",
+        "tos": "caution",
+        "models": "1"
+      },
+      {
+        "provider": "vertex",
+        "freeType": "signup credit",
+        "realTokensPerMonth": "—",
+        "firstMonthCredit": "—",
+        "tos": "caution",
+        "models": "5"
+      },
+      {
+        "provider": "aihorde",
+        "freeType": "keyless",
+        "realTokensPerMonth": "—",
+        "firstMonthCredit": "—",
+        "tos": "ok",
+        "models": "3"
+      },
+      {
+        "provider": "duckduckgo-web",
+        "freeType": "keyless",
+        "realTokensPerMonth": "—",
+        "firstMonthCredit": "—",
+        "tos": "avoid",
+        "models": "6"
+      },
+      {
+        "provider": "ovhcloud",
+        "freeType": "keyless",
+        "realTokensPerMonth": "—",
+        "firstMonthCredit": "—",
+        "tos": "ok",
+        "models": "5"
+      }
+    ]
   }
 }

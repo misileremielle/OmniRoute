@@ -1,7 +1,12 @@
 // Re-export service kinds from leaf module (avoids circular dep with providerSchema)
 export type { ServiceKind } from "./serviceKinds";
 export type RiskNoticeVariant =
-  "oauth" | "webCookie" | "deprecated" | "embedded-service" | "official-client-only";
+  | "oauth"
+  | "webCookie"
+  | "deprecated"
+  | "embedded-service"
+  | "official-client-only"
+  | "unofficial-service";
 
 import { NOAUTH_PROVIDERS } from "./providers/noauth";
 export { supportsNoAuthProviderProxy } from "./providers/noauth";
@@ -202,7 +207,12 @@ export function isSelfHostedChatProvider(providerId: unknown): boolean {
 // registry (e.g. free-tier gateways where a key is accepted but not required).
 // Kept as a Set (not an || chain) to keep providerAllowsOptionalApiKey's
 // cyclomatic complexity flat as this list grows — see g4f.space (#6650).
-const EXPLICIT_OPTIONAL_APIKEY_PROVIDER_IDS = new Set(["searxng-search", "firecrawl"]);
+const EXPLICIT_OPTIONAL_APIKEY_PROVIDER_IDS = new Set([
+  "searxng-search",
+  "firecrawl",
+  "vertex",
+  "vertex-partner",
+]);
 
 export function providerAllowsOptionalApiKey(providerId: unknown): boolean {
   if (typeof providerId !== "string") return false;

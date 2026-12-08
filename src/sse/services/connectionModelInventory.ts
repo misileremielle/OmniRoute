@@ -1,5 +1,6 @@
 import { splitCodexReasoningSuffix } from "@omniroute/open-sse/executors/codex/reasoningSuffix.ts";
 import { isModelAdvertisedByConnection } from "@/domain/connectionModelRules";
+import { getAzureDeployments, isAzureOpenAIProvider } from "@/domain/azureDeployments";
 import { isSelfHostedChatProvider } from "@/shared/constants/providers";
 import { inventoryOrFailOpen, isPerAccountCatalogProvider } from "./perAccountCatalogFilter.ts";
 import { type ProviderConnectionView } from "@/lib/db/providers/lazyConnectionView";
@@ -8,6 +9,7 @@ import {
   SYNCED_AVAILABLE_MODELS_MALFORMED,
   type SyncedAvailableModelsByConnection,
 } from "@/lib/db/models";
+import { resolveAntigravityModelId } from "@omniroute/open-sse/config/antigravityModelAliases.ts";
 
 /**
  * The Codex live catalog (`/backend-api/codex/models`), and so every synced Codex
@@ -31,7 +33,14 @@ export function isRequestedModelAdvertised(
   requestedModel: string,
   advertised: ReadonlySet<string> | undefined
 ): boolean {
+  if (isAzureOpenAIProvider(provider)) return advertised?.has(requestedModel) ?? true;
   if (isModelAdvertisedByConnection(requestedModel, advertised)) return true;
+  if (isPerAccountCatalogProvider(provider)) {
+    // A bare Antigravity alias (gemini-4-carbon) is served at a tier id the inventory lists.
+    const rawModel = requestedModel.slice(requestedModel.lastIndexOf("/") + 1);
+    const resolved = resolveAntigravityModelId(rawModel);
+    return resolved !== rawModel && isModelAdvertisedByConnection(resolved, advertised);
+  }
   if (provider !== "codex") return false;
   const rawModel = requestedModel.slice(requestedModel.lastIndexOf("/") + 1);
   const { baseModel } = splitCodexReasoningSuffix(rawModel);
@@ -151,6 +160,27 @@ function collectInventoryProviders(
   return providers;
 }
 
+function recordAzureDeployments(
+  connections: ProviderConnectionView[],
+  poolConnections: ProviderConnectionView[],
+  requestedModel: string,
+  advertised: Map<string, Set<string>>
+): void {
+  const azureConnections = connections.filter((c) => isAzureOpenAIProvider(c.provider));
+  if (azureConnections.length === 0) return;
+
+  // Determine ownership before applying pins, exclusions or API-key connection restrictions.
+  const hasDeclaredOwner = poolConnections.some(
+    (c) =>
+      isAzureOpenAIProvider(c.provider) &&
+      getAzureDeployments(c.providerSpecificData).includes(requestedModel)
+  );
+  for (const connection of azureConnections) {
+    const names = getAzureDeployments(connection.providerSpecificData);
+    if (names.length > 0 || hasDeclaredOwner) advertised.set(connection.id, new Set(names));
+  }
+}
+
 /**
  * Self-hosted hosts, Codex subscription accounts and Antigravity/agy accounts (plans list
  * different models) can advertise different inventories. For Codex, once an active account
@@ -179,6 +209,7 @@ export async function loadAdvertisedModelsForConnections(
 ): Promise<Map<string, Set<string>>> {
   const advertised = new Map<string, Set<string>>();
   if (!requestedModel) return advertised;
+  recordAzureDeployments(connections, poolConnections, requestedModel, advertised);
   for (const connection of connections) {
     if (connection.provider === "chatgpt") advertised.set(connection.id, new Set());
   }

@@ -437,6 +437,9 @@ async function prepare(body: JsonRecord) {
       provider,
       model,
       requestId: randomUUID(),
+      compressionEnabled: metadata?.compressionEnabled,
+      compressionEngines: metadata?.compressionEngines,
+      compressionHeader: upstream.authRequest.headers.get("x-omniroute-compression"),
     });
     preparedResponseBody = applyApiKeyCodexServiceMode(
       provider,

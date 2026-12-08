@@ -162,6 +162,18 @@ export function parseEmpirioLabsChatModels(data: any): any[] {
         : {}),
     }));
 }
+
+export function parseRegistryModelsResponse(data: unknown): unknown[] {
+  const response = data as { data?: unknown; models?: unknown } | null;
+  return Array.isArray(data)
+    ? data
+    : Array.isArray(response?.data)
+      ? response.data
+      : Array.isArray(response?.models)
+        ? response.models
+        : [];
+}
+
 export type ProviderModelsHeaderContext = {
   id?: string;
   authType?: string;

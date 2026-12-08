@@ -6,6 +6,7 @@ import {
   ensurePersistentManagementPasswordHash,
   getStoredManagementPassword,
   isKnownInsecureManagementPassword,
+  isStoredManagementPasswordKnownInsecure,
   verifyManagementPassword,
 } from "@/lib/auth/managementPassword";
 import { isValidationFailure, validateBody } from "@/shared/validation/helpers";
@@ -18,6 +19,8 @@ import {
 import { getLoginLockoutKey, isHostOperatorRequest } from "@/server/auth/loginPeer";
 import { createAccessToken } from "@/lib/db/accessTokens";
 import { isMfaRequiredForRequest, verifyDashboardSecondFactor } from "@/server/auth/dashboardMfa";
+import { isOidcPasswordLoginDisabled } from "@/lib/auth/oidcPasswordGate";
+import { getPasskeyLoginState } from "@/lib/auth/passkeyMode";
 import { ACCESS_SCOPES } from "@/lib/accessTokens/scopes";
 
 /**
@@ -70,6 +73,20 @@ export async function POST(request: Request) {
     // would hand out a fresh attempt budget on every request.
     const lockoutKey = getLoginLockoutKey(request, requestIp || null);
 
+    // This route accepts the same password as /api/auth/login, so it follows the same sign-in
+    // policy. With OIDC as the only sign-in path the password is retired for every caller; a
+    // token is then created from a signed-in dashboard session instead.
+    if (isOidcPasswordLoginDisabled(settings)) {
+      return NextResponse.json(
+        {
+          error:
+            "Password login is disabled when OIDC is active. " +
+            "Create an access token from the dashboard instead.",
+        },
+        { status: 403 }
+      );
+    }
+
     const guardCheck = beginLoginAttempt(lockoutKey, { enabled: bruteForceEnabled });
     if (!guardCheck.allowed) {
       return NextResponse.json(
@@ -85,6 +102,22 @@ export async function POST(request: Request) {
 
     holdsSlot = true;
     heldSlotKey = lockoutKey;
+
+    // Passkey-only: a remote password is refused before any bcrypt work, as on
+    // /api/auth/login. The host operator keeps the password so they can pair and recover
+    // from the machine itself. A policy refusal is not a bad password and is not counted.
+    const passkeyState = await getPasskeyLoginState();
+    if (passkeyState.effectiveMode === "only" && !isHostOperatorRequest(request)) {
+      return NextResponse.json(
+        {
+          error:
+            "Password login is disabled. Sign in to the dashboard with a passkey and " +
+            "create an access token there, or pair from the host itself.",
+          passkeyOnly: true,
+        },
+        { status: 403, headers: { "Cache-Control": "no-store" } }
+      );
+    }
 
     const passwordState = await ensurePersistentManagementPasswordHash({
       settings,
@@ -121,8 +154,13 @@ export async function POST(request: Request) {
     // install carries `INITIAL_PASSWORD=CHANGEME` (scripts/dev/sync-env.mjs copies
     // .env.example), so without this gate the public default is exchangeable for
     // admin from anywhere the port is reachable. Pair from a local console first,
-    // then rotate.
-    if (isKnownInsecureManagementPassword(password) && !isHostOperatorRequest(request)) {
+    // then rotate. The match is decided on the STORED hash as well as the submitted
+    // string, so an input that bcrypt accepts as the placeholder is refused too.
+    if (
+      !isHostOperatorRequest(request) &&
+      (isKnownInsecureManagementPassword(password) ||
+        (await isStoredManagementPasswordKnownInsecure(storedHash)))
+    ) {
       return NextResponse.json(
         {
           error:

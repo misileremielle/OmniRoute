@@ -18,6 +18,7 @@
  * handleJinaFoundationProxy (POST /v1/classify).
  */
 
+import { applyOpenRouterRouting } from "../services/openRouterRouting.ts";
 import { CORS_HEADERS } from "../utils/cors.ts";
 import { errorResponse, sanitizeErrorMessage } from "../utils/error.ts";
 import { attachOmniRouteMetaHeaders } from "@/domain/omnirouteResponseMeta";
@@ -30,6 +31,7 @@ import {
   unwrapCloudflareDecision,
 } from "./systemOneCloudflare.ts";
 import { buildOllamaSystemOneBody, validateOllamaSystemOneBody } from "./systemOneOllama.ts";
+import { assertDispatchUrlAllowed, dispatchGuarded } from "../executors/dispatchPin.ts";
 
 /** A multipart file part (an image asset) forwarded with the request. */
 export interface SystemOneAssetPart {
@@ -66,6 +68,13 @@ export interface SystemOneProxyOptions {
   /** Client-requested model id (for logs when upstream reports none). */
   requestedModel?: string | null;
   fetchImpl?: typeof fetch;
+  recordUsage?: (usage: {
+    provider: string;
+    model: string;
+    connectionId?: string | null;
+    startTime: number;
+    tokens: { input_tokens?: number; output_tokens?: number; cost_usd?: number };
+  }) => Promise<void>;
 }
 
 interface SystemOneUpstreamResponse {
@@ -146,6 +155,10 @@ function encodeMultipart(payload: unknown, parts: SystemOneAssetPart[]) {
 /** Shortest run of a secret's characters that is treated as that secret. */
 const SECRET_FRAGMENT_LEN = 8;
 
+function shouldRedactConnectionSecrets(target: SystemOneTarget): boolean {
+  return target.backend === "cloudflare" || target.backend === "custom";
+}
+
 /**
  * Strip this connection's own secrets (token, Cloudflare account id) from text
  * that leaves the handler. Upstream errors and transport exceptions may echo
@@ -189,8 +202,7 @@ function redactConnectionSecrets(text: string, credentials: SystemOneCredentials
  * later sanitizer pass cannot turn an escaped secret back into plain text.
  */
 function safeErrorText(text: string, options: SystemOneProxyOptions): string {
-  // TypeSafe/OpenRouter keep #17994's behaviour; the Cloudflare URL carries the account id.
-  if (options.target.backend !== "cloudflare") return text;
+  if (!shouldRedactConnectionSecrets(options.target)) return text;
   // Before and after: the sanitizer both truncates and decodes escapes.
   const pre = redactConnectionSecrets(text, options.credentials);
   return redactConnectionSecrets(sanitizeErrorMessage(pre), options.credentials);
@@ -288,10 +300,28 @@ function buildDecisionRequest(
   if (target.backend === "ollama-local") return buildOllamaDecisionRequest(options);
   // TypeSafe, OpenRouter and System One-compatible endpoints share one wire shape:
   // forward the whole request; only the model id is rewritten for the backend.
+  const url = target.backend === "custom" ? resolveCustomDecisionUrl(target) : target.upstreamUrl;
+  if (!url && target.backend === "custom") {
+    return { status: 400, message: "Invalid or blocked System One base URL" };
+  }
   return {
-    url: target.upstreamUrl,
+    url,
     body: { ...body, model: target.upstreamModel },
   };
+}
+
+function resolveCustomDecisionUrl(target: SystemOneTarget): string {
+  try {
+    assertDispatchUrlAllowed(target.provider, target.upstreamUrl);
+    const url = new URL(target.upstreamUrl);
+    url.search = "";
+    url.hash = "";
+    const path = url.pathname.replace(/\/+$/, "");
+    url.pathname = path.endsWith("/systemone") ? path : `${path.replace(/\/v1$/, "")}/v1/systemone`;
+    return url.toString();
+  } catch {
+    return "";
+  }
 }
 
 function postDecision(
@@ -299,13 +329,14 @@ function postDecision(
   request: DecisionRequest,
   token: string | null | undefined
 ): Promise<Response> {
-  const fetchImpl: typeof fetch = options.fetchImpl ?? fetch;
+  const { target, fetchImpl } = options;
   // Multipart asset parts only travel to the backends that speak the TypeSafe wire shape.
-  const { backend } = options.target;
   const assetParts =
-    backend === "cloudflare" || backend === "ollama-local" ? [] : (options.assetParts ?? []);
+    target.backend === "cloudflare" || target.backend === "ollama-local"
+      ? []
+      : (options.assetParts ?? []);
   const multipart = assetParts.length > 0 ? encodeMultipart(request.body, assetParts) : null;
-  return fetchImpl(request.url, {
+  const init: RequestInit = {
     method: "POST",
     headers: {
       "Content-Type": multipart ? multipart.contentType : "application/json",
@@ -314,6 +345,14 @@ function postDecision(
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     body: multipart ? multipart.body : JSON.stringify(request.body),
+  };
+  if (target.backend !== "custom") return (fetchImpl ?? fetch)(request.url, init);
+
+  // A configured URL must never forward the decision body or key to a redirect target.
+  init.redirect = "error";
+  if (fetchImpl) return fetchImpl(request.url, init);
+  return dispatchGuarded(target.provider, request.url, init, {
+    providerSpecificData: { baseUrl: target.upstreamUrl },
   });
 }
 
@@ -375,7 +414,7 @@ interface DecisionOutcome {
   status: number;
   ok: boolean;
   parsed: SystemOneUpstreamResponse | null;
-  /** Raw upstream text (connection secrets already removed for Cloudflare errors). */
+  /** Upstream text, with connection secrets removed from Cloudflare and custom errors. */
   text: string;
   usage: SystemOneUpstreamResponse["usage"];
   answeredModel: string;
@@ -388,12 +427,12 @@ async function readDecisionResponse(
   res: Response
 ): Promise<DecisionOutcome> {
   const raw = await res.text();
-  const isCloudflare = options.target.backend === "cloudflare";
+  const redact = shouldRedactConnectionSecrets(options.target);
   // Redact before parseUpstreamBody truncates a non-JSON error body: a secret
   // cut off at the cap would no longer match exactly. Only the connection's
   // own secrets here; the shared sanitizer runs on the extracted message, so
   // the JSON envelope stays parseable.
-  const text = res.ok || !isCloudflare ? raw : redactConnectionSecrets(raw, options.credentials);
+  const text = res.ok || !redact ? raw : redactConnectionSecrets(raw, options.credentials);
   const normalized = normalizeBackendBody(
     options.target,
     res.status,
@@ -402,9 +441,9 @@ async function readDecisionResponse(
   );
   const { parsed } = normalized;
   const ok = normalized.status >= 200 && normalized.status < 300;
-  // A failed Cloudflare call never reports an upstream-supplied model name.
+  // A failed Cloudflare or custom call never reports an upstream-supplied model name.
   const answeredModel =
-    ok || !isCloudflare
+    ok || !redact
       ? resolveAnsweredModel(parsed, options)
       : options.requestedModel || options.target.provider;
   const rawError = upstreamErrorMessage(parsed);
@@ -417,6 +456,25 @@ async function readDecisionResponse(
     answeredModel,
     upstreamError: rawError ? safeErrorText(rawError, options) : undefined,
   };
+}
+
+async function recordDecisionUsage(
+  options: SystemOneProxyOptions,
+  model: string,
+  usage: SystemOneUpstreamResponse["usage"],
+  startTime: number
+): Promise<void> {
+  await options.recordUsage?.({
+    provider: options.target.provider,
+    model,
+    connectionId: options.credentials?.connectionId,
+    startTime,
+    tokens: {
+      input_tokens: usage?.input_tokens,
+      output_tokens: usage?.output_tokens,
+      cost_usd: usage?.cost,
+    },
+  });
 }
 
 export async function handleSystemOneProxy(options: SystemOneProxyOptions): Promise<Response> {
@@ -432,6 +490,14 @@ export async function handleSystemOneProxy(options: SystemOneProxyOptions): Prom
   if (!("url" in request)) return errorResponse(request.status, request.message);
 
   try {
+    if (options.target.backend === "openrouter") {
+      const routing = await applyOpenRouterRouting(
+        { ...request.body, provider: options.body.provider },
+        "completion"
+      );
+      if ("error" in routing) return errorResponse(routing.status, routing.error);
+      request.body = routing.body;
+    }
     const res = await postDecision(options, request, token);
     const { status, ok, parsed, text, usage, answeredModel, upstreamError } =
       await readDecisionResponse(options, res);
@@ -449,6 +515,7 @@ export async function handleSystemOneProxy(options: SystemOneProxyOptions): Prom
       return errorResponse(status, upstreamError || `Provider returned HTTP ${status}`);
     }
 
+    await recordDecisionUsage(options, answeredModel, usage, startTime);
     return buildSuccessResponse(parsed, {
       provider,
       model: answeredModel,

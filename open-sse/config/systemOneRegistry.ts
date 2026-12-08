@@ -12,7 +12,7 @@
  *   cloudflare-ai/clef[-flash]   → Workers AI /ai/run/@cf/cloudflare/<model>
  *   ollama-local/<model>         → the ollama-local connection's /v1/systemone
  *
- * Anything else is not a decisions model → null (the route 400s with guidance).
+ * The route can also resolve a registered custom System One node.
  */
 
 export const TYPESAFE_SYSTEMONE_PROVIDER_ID = "typesafe";
@@ -49,25 +49,25 @@ const OLLAMA_LOCAL_SYSTEMONE_PREFIX = "ollama-local/";
 /** Plain Ollama model tags (`qwen3:8b`, `library/llama3.2:latest`); no whitespace or control chars. */
 const OLLAMA_LOCAL_MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}$/;
 
-/** Node id prefix for operator-added System One-compatible endpoints. */
-export const SYSTEMONE_COMPATIBLE_PREFIX = "systemone-compatible-";
-/** Initial base URL offered for a new System One-compatible endpoint (OpenRouter). */
-export const SYSTEMONE_COMPATIBLE_DEFAULT_BASE_URL = "https://openrouter.ai/api";
+const BUILTIN_SYSTEM_ONE_PREFIXES = new Set([
+  TYPESAFE_SYSTEMONE_PROVIDER_ID,
+  OPENROUTER_DECISIONS_PROVIDER_ID,
+  OLLAMA_LOCAL_SYSTEMONE_PROVIDER_ID,
+  ...CLOUDFLARE_SYSTEMONE_PREFIXES.map((prefix) => prefix.slice(0, -1)),
+]);
+
+export function isSystemOneBuiltinPrefix(prefix: string): boolean {
+  const normalized = prefix.toLowerCase();
+  return BUILTIN_SYSTEM_ONE_PREFIXES.has(normalized) || /^jev(?:-|$)/.test(normalized);
+}
+
 export const SYSTEMONE_PATH = "/v1/systemone";
 
 export type SystemOneBackend = "typesafe" | "openrouter" | "cloudflare" | "ollama-local" | "custom";
 
-/** Minimal provider-node shape the resolver needs (pure — no DB access here). */
-export interface SystemOneCompatibleNode {
-  id: string;
-  prefix?: string | null;
-  baseUrl?: string | null;
-  type?: string | null;
-}
-
 export interface SystemOneTarget {
   backend: SystemOneBackend;
-  /** Provider id used for credential lookup ("typesafe" | "openrouter" | node id). */
+  /** Provider or custom node id used for credential lookup. */
   provider: string;
   /** Model id forwarded upstream (gateway prefix stripped). */
   upstreamModel: string;
@@ -116,13 +116,8 @@ function resolveOllamaLocalTarget(model: string): SystemOneTarget | null | undef
  * verbatim even though only `jev-latest`/`jev-preview` are advertised —
  * upstream accepts unlisted jev-* versions (#13987 Part 1).
  */
-export function resolveSystemOneTarget(
-  model: string | undefined,
-  customNodes: readonly SystemOneCompatibleNode[] = []
-): SystemOneTarget | null {
+export function resolveSystemOneTarget(model: string | undefined): SystemOneTarget | null {
   const trimmed = (model ?? "").trim();
-  const custom = resolveCustomSystemOneTarget(trimmed, customNodes);
-  if (custom) return custom;
   if (!trimmed || trimmed === TYPESAFE_SYSTEMONE_DEFAULT_MODEL) {
     return {
       backend: "typesafe",
@@ -202,30 +197,4 @@ export function normalizeSystemOneModelForBase(baseUrl: string, model: string): 
     return `~typesafe/${TYPESAFE_SYSTEMONE_DEFAULT_MODEL}`;
   }
   return trimmed.includes("/") ? trimmed : `typesafe/${trimmed}`;
-}
-
-/**
- * Operator-added System One-compatible endpoints are addressed as
- * `<node prefix>/<model>` (or the bare prefix for the server's default model).
- */
-function resolveCustomSystemOneTarget(
-  model: string,
-  customNodes: readonly SystemOneCompatibleNode[]
-): SystemOneTarget | null {
-  if (!model) return null;
-  for (const node of customNodes) {
-    if (!node?.id?.startsWith(SYSTEMONE_COMPATIBLE_PREFIX)) continue;
-    const prefix = (node.prefix || "").trim();
-    const baseUrl = sanitizeSystemOneBaseUrl(node.baseUrl);
-    if (!prefix || !baseUrl) continue;
-    if (model !== prefix && !model.startsWith(`${prefix}/`)) continue;
-    const rest = model === prefix ? "" : model.slice(prefix.length + 1);
-    return {
-      backend: "custom",
-      provider: node.id,
-      upstreamModel: normalizeSystemOneModelForBase(baseUrl, rest),
-      upstreamUrl: systemOneEndpointUrl(baseUrl),
-    };
-  }
-  return null;
 }

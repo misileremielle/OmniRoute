@@ -57,6 +57,9 @@ export const APIKEY_PROVIDERS_ENTERPRISE = {
     color: "#FF9900",
     textIcon: "BR",
     website: "https://aws.amazon.com/bedrock",
+    hasFree: true,
+    freeNote:
+      "New AWS Free Tier accounts get $100 in credits at signup and can earn up to $100 more over 6 months; eligible Bedrock usage draws from those credits, which expire (https://aws.amazon.com/free, checked 2026-12-07).",
     authHint:
       "Use your Amazon Bedrock API key and configure the AWS region where your models are enabled (for example eu-west-2). OmniRoute calls Bedrock's native Converse API directly.",
     apiHint:
@@ -72,6 +75,8 @@ export const APIKEY_PROVIDERS_ENTERPRISE = {
     color: "#0F62FE",
     textIcon: "WX",
     website: "https://www.ibm.com/products/watsonx-ai",
+    freeNote:
+      "IBM's watsonx.ai free plan advertises up to 300,000 foundation-model tokens per month. That allowance has not been confirmed for the Model Gateway at /ml/gateway/v1.",
     authHint:
       "Use your watsonx bearer token. Base URL can be https://<region>.ml.cloud.ibm.com/ml/gateway/v1/ or a self-managed /ml/gateway/v1 endpoint.",
     apiHint:
@@ -118,6 +123,8 @@ export const APIKEY_PROVIDERS_ENTERPRISE = {
     color: "#7C3AED",
     textIcon: "MDL",
     website: "https://modal.com/docs",
+    subscriptionRisk: true,
+    riskNoticeVariant: "unofficial-service",
     authHint:
       "Use the bearer token that protects your Modal deployment, if enabled. Base URL should point to your OpenAI-compatible Modal app, for example https://<workspace>--<app>.modal.run/v1.",
     apiHint:
@@ -135,9 +142,13 @@ export const APIKEY_PROVIDERS_ENTERPRISE = {
     color: "#4285F4",
     textIcon: "VA",
     website: "https://cloud.google.com/vertex-ai",
-    hasFree: true,
     authHint:
       "Provide Service Account JSON, an OAuth access token, a Vertex Express API key, or a service-account-bound authorization key. Express mode supports Gemini only; partner models require project-scoped credentials.",
+    hasFree: true,
+    freeNote:
+      "Eligible new Google Cloud users can try supported Gemini models in Express mode for up to 90 days with no billing information.",
+    apiHint:
+      "Use a Vertex Express API key for eligible Gemini models. Use project credentials for the full platform.",
   },
   "vertex-partner": {
     id: "vertex-partner",
@@ -175,7 +186,9 @@ export const APIKEY_PROVIDERS_ENTERPRISE = {
     textIcon: "SCW",
     website: "https://www.scaleway.com/en/docs/ai-data/generative-apis/",
     hasFree: true,
-    freeNote: "1M free tokens for new accounts — EU/GDPR compliant (Paris), Qwen3 235B & Llama 70B",
+    freeNote:
+      "New Serverless customers receive 1 million tokens per organization. A payment method is required, and usage beyond the allowance is billed.",
+    apiHint: "Add a payment method before using the shared 1 million token Serverless allowance.",
   },
   ovhcloud: {
     id: "ovhcloud",
@@ -186,6 +199,9 @@ export const APIKEY_PROVIDERS_ENTERPRISE = {
     color: "#2563EB",
     textIcon: "OVH",
     website: "https://www.ovhcloud.com",
+    hasFree: true,
+    freeNote:
+      "AI Endpoints answer anonymous requests on eligible models at 2 requests per minute per IP and per model; an API access key raises it to 400 per minute per project (OVHcloud docs, checked 2026-12-07).",
   },
   heroku: {
     id: "heroku",
@@ -236,6 +252,8 @@ export const APIKEY_PROVIDERS_ENTERPRISE = {
     apiHint:
       "Clarifai exposes OpenAI-compatible chat, responses and /models on /v2/ext/openai/v1. Public/community models typically require a PAT; app-scoped keys only work for resources inside that app.",
     passthroughModels: true,
+    deprecated: true,
+    deprecationReason: "API host no longer resolves (checked 2026-11-23)",
   },
   snowflake: {
     id: "snowflake",

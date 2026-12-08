@@ -18,7 +18,7 @@
 // baseline) — keep it that way; an entry here is a documented security debt.
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { pathToFileURL } from "node:url";
+import { isMainModule } from "../lib/is-main-module.mjs";
 import {
   findTransitivelySpawnCapableRoutes,
   isSpawnCapableSource,
@@ -247,6 +247,8 @@ export const TRANSITIVE_SPAWN_INFRA_MODULES: Record<string, string> = {
     "worker_threads pool for the in-repo compression worker; fixed script.",
   "open-sse/services/compression/engines/llmlingua/worker.ts":
     "worker_threads Worker for the in-repo LLMLingua ONNX worker; fixed script.",
+  "src/lib/services/portProbe.ts":
+    "spawn() of fixed listener lookups (lsof -nP -t -iTCP:<port> -sTCP:LISTEN, ss -tlnp, netstat), no shell; the only input is a numeric port; reached by /api/headroom/status through headroom/process.ts (#21630, owner-approved 2026-12-02).",
 };
 
 const G09_BASELINE =
@@ -468,7 +470,7 @@ async function main(): Promise<void> {
   process.exit(0);
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
+if (isMainModule(import.meta.url)) {
   main().catch((err) => {
     console.error(
       `[route-guard-membership] fatal error: ${err instanceof Error ? err.message : String(err)}`

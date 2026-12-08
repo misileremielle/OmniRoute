@@ -8,8 +8,6 @@
  * Based on CLIProxyAPI's ScrubProxyAndFingerprintHeaders (misc/header_utils.go).
  */
 
-import { ANTIGRAVITY_ACCEPT_ENCODING } from "./antigravityHeaders.ts";
-
 const HEADERS_TO_REMOVE = [
   // Proxy tracing
   "x-forwarded-for",
@@ -68,8 +66,8 @@ export function scrubProxyAndFingerprintHeaders(
     }
     cleaned[key] = value;
   }
-  // Set the standard Node.js accept-encoding
-  cleaned["Accept-Encoding"] = ANTIGRAVITY_ACCEPT_ENCODING;
+  // The native Go client (CLI and IDE hub alike) advertises gzip only.
+  cleaned["Accept-Encoding"] = "gzip";
   if (authorizationValue !== undefined) {
     cleaned["Authorization"] = authorizationValue;
   }

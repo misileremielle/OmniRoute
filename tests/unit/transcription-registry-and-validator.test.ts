@@ -16,7 +16,7 @@ test("prefixed and unambiguous bare ids resolve; case is ignored", () => {
     ["azure-speech/mai-transcribe-2", "azure-speech", "mai-transcribe-2"],
     // Model ids ignore case (Azure spells them MAI-Transcribe-2); the provider prefix does not.
     ["azure-speech/MAI-Transcribe-2", "azure-speech", "mai-transcribe-2"],
-    ["mai-transcribe-1.5", "azure-speech", "mai-transcribe-1.5"],
+    ["mai-transcribe-2", "azure-speech", "mai-transcribe-2"],
     ["openrouter/microsoft/mai-transcribe-2", "openrouter", "microsoft/mai-transcribe-2"],
     ["microsoft/mai-transcribe-2", "openrouter", "microsoft/mai-transcribe-2"],
   ]) {
@@ -26,6 +26,22 @@ test("prefixed and unambiguous bare ids resolve; case is ignored", () => {
     assert.equal(resolved.provider.id, provider, input);
     assert.equal(resolved.model.id, model, input);
   }
+});
+
+// Microsoft deprecates MAI-Transcribe-1.5 on 2026-12-19; Proxy removed it from both providers.
+test("MAI-Transcribe-1.5 is no longer offered by either provider", () => {
+  for (const input of [
+    "azure-speech/mai-transcribe-1.5",
+    "openrouter/microsoft/mai-transcribe-1.5",
+    "mai-transcribe-1.5",
+  ]) {
+    assert.equal(registry.resolveTranscriptionModel(input).ok, false, input);
+  }
+  const ids = registry.getAllTranscriptionModels().map((model) => model.id);
+  assert.deepEqual(
+    ids.filter((id) => /mai-transcribe-1/.test(id)),
+    []
+  );
 });
 
 test("unknown, empty and unsafe model strings are 400s with chat-style messages", () => {

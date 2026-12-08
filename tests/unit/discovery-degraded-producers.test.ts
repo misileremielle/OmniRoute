@@ -119,13 +119,31 @@ test("the no-auth producer reports an empty live catalog", async () => {
   assert.equal("failure" in body, false);
 });
 
-test("the vertex producer reports the missing credential, the rejected key and the empty catalog", async () => {
+test("the vertex producer reports the missing credential, the rejected key and the empty catalog", async (t) => {
   const withoutCredential = await bodyOf(
-    await maybeHandleVertexModelDiscovery(stubOptions("vertex", { apiKey: "", accessToken: null }))
+    await maybeHandleVertexModelDiscovery(
+      stubOptions("vertex", { apiKey: "", accessToken: null, connection: {} })
+    )
   );
   assert.equal(withoutCredential.degraded, true);
   assert.equal(withoutCredential.error, "NO_CREDENTIAL");
+  // ADC is off by default: a keyless connection is told how an operator enables it.
+  assert.match(String(withoutCredential.warning), /OMNIROUTE_VERTEX_ADC/);
   assert.equal("failure" in withoutCredential, false);
+
+  const previousAdc = process.env.OMNIROUTE_VERTEX_ADC;
+  process.env.OMNIROUTE_VERTEX_ADC = "true";
+  t.after(() => {
+    if (previousAdc === undefined) delete process.env.OMNIROUTE_VERTEX_ADC;
+    else process.env.OMNIROUTE_VERTEX_ADC = previousAdc;
+  });
+  const withBrokenAdc = await bodyOf(
+    await maybeHandleVertexModelDiscovery(
+      stubOptions("vertex", { apiKey: "", accessToken: null, connection: {} })
+    )
+  );
+  assert.equal(withBrokenAdc.error, "NO_CREDENTIAL");
+  assert.match(String(withBrokenAdc.warning), /GOOGLE_APPLICATION_CREDENTIALS/);
 
   globalThis.fetch = async () => new Response("upstream down", { status: 500 });
   const rejected = await bodyOf(

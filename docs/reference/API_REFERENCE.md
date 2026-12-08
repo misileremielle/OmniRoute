@@ -440,11 +440,14 @@ OpenAI's transcription API, served by the fork's own handler
 
 | Provider       | Models                                                                 | Upstream                                          |
 | -------------- | ---------------------------------------------------------------------- | ------------------------------------------------- |
-| `azure-speech` | `mai-transcribe-2`, `mai-transcribe-1.5`                               | Azure Speech fast transcription, API `2025-10-15` |
+| `azure-speech` | `mai-transcribe-2`                                                     | Azure Speech fast transcription, API `2025-10-15` |
 | `openrouter`   | `microsoft/mai-transcribe-2`, `deepgram/nova-3`, `openai/whisper-1`, … | OpenRouter `/api/v1/audio/transcriptions`         |
 
 The `azure-speech` connection takes the Speech resource's key and its `https://` endpoint URL;
-a bare region name is refused.
+a bare region name is refused. MAI-Transcribe runs only on Speech resources in `centralindia`,
+`centralus`, `eastus`, `northeurope`, `southeastasia`, `swedencentral`, `westeurope`, `westus`
+and `westus2`; when Azure refuses the model for the resource, the `400` names these regions.
+MAI-Transcribe-1.5 is not offered (Microsoft deprecates it on 2026-12-19).
 
 Form fields: `file` (required, up to 100 MiB), `model`, `language` (ISO-639-1), `prompt`,
 `temperature`, `timestamp_granularities[]` (`word`, `segment`), `keywords[]` (terms to bias
@@ -452,6 +455,8 @@ recognition), `response_format` (`json` default, `text`, `srt`, `vtt`, `verbose_
 `diarized_json`). `chunking_strategy` is accepted and ignored. `stream=true`,
 `known_speaker_names`, `known_speaker_references` and `include` are refused with `400`.
 Diarization is opt-in through `response_format=diarized_json`, on models that support it.
+For `azure-speech`, `language` is sent as the bare code MAI-Transcribe takes (`ko-KR` becomes
+`ko`), and the audio part is labelled `audio/wav`, `audio/mpeg` or `audio/flac`.
 
 The container is read from the file's bytes, never its name or MIME type. Azure is sent only
 WAV, MP3 and FLAC, so other audio or video (Ogg, WebM/Matroska, M4A/MP4, AAC, MPEG) is
@@ -462,15 +467,15 @@ names, and support varies by model, so a video MP4 or MKV can still be refused u
 MPEG program stream is converted for it too. `openrouter/microsoft/mai-transcribe-2` is sent
 only WAV, MP3 and FLAC, like Azure: everything else is converted to FLAC for it.
 
-| Status | Cause                                                                            |
-| ------ | -------------------------------------------------------------------------------- |
-| `400`  | Bad field, unknown model, file not a recognised container, decode failure        |
-| `401`  | Conversion needed but the request has no API key                                 |
-| `408`  | Upload stalled (30 s idle, 15 min total) or the client disconnected              |
-| `413`  | Upload or converted audio over the size limit                                    |
-| `503`  | 4 requests already in flight, or the conversion queue is full (`Retry-After: 5`) |
-| `504`  | Conversion or upstream deadline passed (upstream: 10 min)                        |
-| `502`  | Upstream failure or an unexpected upstream body                                  |
+| Status | Cause                                                                                                                   |
+| ------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `400`  | Bad field, unknown model, file not a recognised container, decode failure, or an Azure resource outside the MAI regions |
+| `401`  | Conversion needed but the request has no API key                                                                        |
+| `408`  | Upload stalled (30 s idle, 15 min total) or the client disconnected                                                     |
+| `413`  | Upload or converted audio over the size limit                                                                           |
+| `503`  | 4 requests already in flight, or the conversion queue is full (`Retry-After: 5`)                                        |
+| `504`  | Conversion or upstream deadline passed (upstream: 10 min)                                                               |
+| `502`  | Upstream failure or an unexpected upstream body                                                                         |
 
 The API key's rate limit is charged once, before the upload is read, so a request refused for
 its model still counts against it. Usage rows record OpenRouter's reported cost; Azure rows
@@ -1733,6 +1738,8 @@ Content-Type: application/json
 ```
 
 > **Schema notes** (`setBudgetSchema`): `apiKeyId` is required; at least one of `dailyLimitUsd`, `weeklyLimitUsd`, or `monthlyLimitUsd` must be greater than zero. Optional fields: `warningThreshold` (0–1), `resetInterval` (`daily` | `weekly` | `monthly`), `resetTime` (`HH:MM`). The legacy `{keyId, limit, period}` shape returns `400 Bad Request`.
+
+> Each limit above zero is enforced over its own period (day, week starting Monday, calendar month; UTC, shifted by `resetTime`). `resetInterval` selects the period that the summary and the warning report on. One older rule still applies on top: when `resetInterval` is `weekly` or `monthly` and that period's limit is zero, `dailyLimitUsd` is also checked against the whole period's spend. A refused request's `Retry-After` is the reset of the limit that refuses it; when several do, the latest.
 
 ## Token Limits
 

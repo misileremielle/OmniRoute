@@ -17,16 +17,16 @@ These figures describe separate third-party accounts and eligibility conditions 
 
 **Checked 2026-10-08:** [Cerebras](https://www.cerebras.ai/pricing) offers a one-time $5 promotional credit requiring a payment method, expiring after 30 days. [Gemini](https://ai.google.dev/gemini-api/docs/rate-limits) publishes project/model/tier rate limits; it remains outside the quantified monthly headline.
 
-| Metric                                      | Tokens / month    | Meaning                                                                                                                                                                                                                                                    |
-| ------------------------------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Documented recurring grant (steady)**     | **~1.07B**        | Free-tier **pools** (per-model catalog), each shared pool counted **once**. The live source behind `/api/free-tier/summary` and the dashboard's Free-Tier Budget page. **Use this number.**                                                                |
-| **+ first month with signup credits**       | **~1.47B**        | Steady + one-time signup credits (Z.AI 20M, DeepSeek 5M, …), deduped per account. **First month only** — does not recur.                                                                                                                                   |
-| **+ permanently free, no published cap**    | _un-quantifiable_ | `glm-cn` (GLM-4-Flash), `tencent`, `baidu`, `opencode-zen`, `gemini` — real recurring access, rate/concurrency-limited, **no token cap to count**. Listed, never summed (counting them at `RPM×24/7` is the inflation we reject).                          |
-| **+ deposit-unlock boost**                  | **+~24M**         | A one-time **$10** OpenRouter top-up raises its free pool from 50 → 1000 req/day. Reported separately so it never inflates the steady number.                                                                                                              |
-| **+ behind a regional identity check**      | **+~6M**          | `modelscope` (Alibaba Cloud binding + mainland-China real-name verification). Real recurring quota, exposed as `gatedRecurringTokens` / `gatedProviders` and on the dashboard. Never summed into the headline: +~6M behind regional identity verification. |
-| Theoretical ceiling (all rate limits, 24/7) | ~10B              | Sum of every provider rate limit extrapolated to non-stop use. **Not a guarantee** — do not headline this.                                                                                                                                                 |
+| Metric                                      | Tokens / month    | Meaning                                                                                                                                                                                                                                                     |
+| ------------------------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Documented recurring grant (steady)**     | **~49M**          | Free-tier **pools** (per-model catalog), each shared pool counted **once**. The live source behind `/api/free-tier/summary` and the dashboard's Free-Tier Budget page. **Use this number.**                                                                 |
+| **+ first month with signup credits**       | **~49M**          | Steady + one-time signup credits (Z.AI 20M, DeepSeek 5M, …), deduped per account. **First month only** — does not recur.                                                                                                                                    |
+| **+ permanently free, no published cap**    | _un-quantifiable_ | `glm-cn` (GLM-4-Flash), `tencent`, `baidu`, `opencode-zen`, `gemini` — real recurring access, rate/concurrency-limited, **no token cap to count**. Listed, never summed (counting them at `RPM×24/7` is the inflation we reject).                           |
+| **+ deposit-unlock boost**                  | **+~24M**         | A one-time **$10** OpenRouter top-up raises its free pool from 50 → 1000 req/day. Reported separately so it never inflates the steady number.                                                                                                               |
+| **+ behind a regional identity check**      | **+~11M**         | `modelscope` (Alibaba Cloud binding + mainland-China real-name verification). Real recurring quota, exposed as `gatedRecurringTokens` / `gatedProviders` and on the dashboard. Never summed into the headline: +~11M behind regional identity verification. |
+| Theoretical ceiling (all rate limits, 24/7) | ~10B              | Sum of every provider rate limit extrapolated to non-stop use. **Not a guarantee** — do not headline this.                                                                                                                                                  |
 
-**Honest headline:** _OmniRoute aggregates **~1.07B documented free tokens per month** (up to ~1.47B in your first month with signup credits) across 24 free-tier pools — plus a long tail of permanently-free, no-cap providers — and RTK + Caveman compression (15–95% token savings) stretches that further._
+**Honest headline:** _OmniRoute aggregates **~49M documented free tokens per month** (up to ~49M in your first month with signup credits) across 9 free-tier pools — plus a long tail of permanently-free, no-cap providers — and RTK + Caveman compression (15–95% token savings) stretches that further._
 
 > **Why this dropped from the previous ~1.94B.** The 2026-06-17 refresh is an honesty correction, not a loss: `gemini` is now pool-deduped (was inflated by counting each Flash variant separately, 462M → 60M), `cloudflare-ai` corrected to its real 10k-Neurons/day (122M → 30M), `doubao` reclassified as a one-time signup credit (not recurring), and shut-down tiers removed (`chutes`/`phind`/`kluster` discontinued). Partly offset by `llm7` (correct 5M/day → 150M) and new free providers (Kilo, OpenCode Zen, Z.AI GLM-Flash).
 >
@@ -112,7 +112,7 @@ purpose.
 ## Methodology & caveats
 
 - Numbers are **upper-bound estimates** from each provider's documented free-tier limits as of **2026-06-17**, gathered by web research. Free tiers change constantly — re-verify before relying on a figure.
-- **What an entry actually vouches for.** No entry carries a per-row confidence rating, and the API serves none — treat every figure above as an estimate of the same, unstated quality. Two facts are different, because they are curated by hand rather than inferred: 5 entries carry an independently documented hard stop (39 of them the xKiro rows, which all share one daily allowance), and 1 entries carry a prompt-training disclosure. `hardStopGuaranteed` is set only when the provider's own terms say that exceeding the free allowance refuses the request rather than silently starting to bill you, with the source in a comment next to the entry; it is never defaulted to `true`, and an entry nobody has verified stays unset. So a missing hard-stop flag means "not established", not "known to bill you". **STRICT mode** (the opt-in `freeAccessPolicy=strict` routing guard) only trusts entries that carry the flag; every other free tier is excluded as `no-hard-stop` (see `open-sse/services/autoCombo/strictZeroCostFilter.ts`). When the guard filters a pool, the operator-visible log reports both the exclusion count and its `no-hard-stop` share.
+- **What an entry actually vouches for.** No entry carries a per-row confidence rating, and the API serves none — treat every figure above as an estimate of the same, unstated quality. Two facts are different, because they are curated by hand rather than inferred: 7 entries carry an independently documented hard stop (39 of them the xKiro rows, which all share one daily allowance), and 12 entries carry a prompt-training disclosure. `hardStopGuaranteed` is set only when the provider's own terms say that exceeding the free allowance refuses the request rather than silently starting to bill you, with the source in a comment next to the entry; it is never defaulted to `true`, and an entry nobody has verified stays unset. So a missing hard-stop flag means "not established", not "known to bill you". **STRICT mode** (the opt-in `freeAccessPolicy=strict` routing guard) only trusts entries that carry the flag; every other free tier is excluded as `no-hard-stop` (see `open-sse/services/autoCombo/strictZeroCostFilter.ts`). When the guard filters a pool, the operator-visible log reports both the exclusion count and its `no-hard-stop` share.
 - `estMonthlyFreeTokens` = recurring monthly tokens only. **One-time signup credits do not recur** and count as 0. Discontinued tiers are also 0.
 - Daily token cap → `monthly = daily × 30`. Only RPD documented → `RPD × ~800 output tokens × 30`. Only RPM/TPM (no daily cap) → **uncapped** (see below).
 - **Free access, but no published token cap** (`glm-cn`, `tencent`, `baidu`, `opencode-zen`, `gemini`, `nvidia`): these are rate/concurrency-limited. We classify them `recurring-uncapped` and **never sum them** — multiplying `RPM × 24/7 × 30d` would produce a fantasy ceiling (the inflation we reject). NVIDIA's API is trial-use only; see its ToS caveat below.
@@ -128,7 +128,7 @@ Most "free tokens per month" figures in this space are sums of per-model labels.
 
 - **Each shared pool is counted once.** Mistral's free plan is one 1B/month allowance per organization; listing it under five models does not make it 5B. Summed per model, our own catalog would read **~7.4B** (recomputed on 2026-09-03; this figure is not CI-gated — re-measure it whenever the catalog changes) — the headline says **~1.47B** because that is what one account of each provider can actually spend.
 - **Daily caps are converted, rates are not.** A documented tokens/day cap becomes `× 30`; a documented requests/day cap becomes `RPD × ~800 tokens × 30`; a provider that only publishes requests-per-minute has **no** monthly figure and is listed as _uncapped_, never summed. Multiplying a rate limit by 24/7 is the inflation we refuse.
-- **Quotas behind a regional identity check are shown apart** (`+~6M behind regional identity verification`), because most readers cannot use them.
+- **Quotas behind a regional identity check are shown apart** (`+~11M behind regional identity verification`), because most readers cannot use them.
 - **Signup credits are first-month only** and reported as a second figure, never blended into the steady number.
 - **The figure is enforced by CI.** `npm run check:docs-counts` recomputes the totals from the catalog and fails the build when this file, the README or the budget card drift from them.
 
@@ -227,62 +227,47 @@ Most "free tokens per month" figures in this space are sums of per-model labels.
 
 ---
 
-## Per-provider free-tier (Bytez/Nous checked 2026-10-15; re-audited rows 2026-09-02; others 2026-06-17)
+## Per-provider free-tier (catalog audited 2026-12-07)
 
 > Regenerated from the per-model catalog (`open-sse/config/freeModelCatalog.ts`), pool-deduped. Sorted by recurring steady tokens/mo. `uncapped*` = permanently free but no published token cap (rate/concurrency-limited) — real access, **not** summed into the headline. `—` = credit-only / keyless / not token-quantifiable.
 
-| Provider         | Free type     | Steady tokens/mo | First-month credit | ToS       | Models |
-| ---------------- | ------------- | ---------------- | ------------------ | --------- | ------ |
-| `mistral`        | recurring     | ~1.00B           | —                  | caution   | 5      |
-| `longcat`        | one-time      | —                | 10M                | caution   | 1      |
-| `cerebras`       | one-time      | —                | $5 credit          | caution   | 2      |
-| `cloudflare-ai`  | recurring     | ~30M             | —                  | caution   | 9      |
-| `groq`           | recurring     | ~30M             | —                  | caution   | 5      |
-| `sambanova`      | recurring     | ~6M              | —                  | caution   | 5      |
-| `arcee-ai`       | recurring     | ~5M              | —                  | caution   | 1      |
-| `openrouter`     | recurring     | ~1M              | —                  | caution   | 1      |
-| `cohere`         | recurring     | ~800K            | —                  | caution   | 6      |
-| `morph`          | recurring     | ~400K            | —                  | ok        | 2      |
-| `huggingface`    | recurring     | ~200K            | —                  | caution   | 6      |
-| `kiro`           | recurring     | ~25K             | —                  | avoid     | 12     |
-| `glm-cn`         | uncapped      | uncapped\*       | ~20M               | ok        | 4      |
-| `baidu`          | uncapped      | uncapped\*       | —                  | caution   | 1      |
-| `gemini`         | uncapped      | uncapped\*       | —                  | caution   | 4      |
-| `opencode-zen`   | uncapped      | uncapped\*       | —                  | caution   | 10     |
-| `tencent`        | uncapped      | uncapped\*       | —                  | caution   | 1      |
-| `vertex`         | signup credit | —                | ~300M              | caution   | 10     |
-| `predibase`      | signup credit | —                | ~25M               | caution   | 1      |
-| `doubao`         | signup credit | —                | ~15M               | ambiguous | 1      |
-| `ai21`           | signup credit | —                | ~10M               | avoid     | 2      |
-| `deepseek`       | signup credit | —                | ~5M                | ok        | 2      |
-| `hyperbolic`     | signup credit | —                | ~5M                | ok        | 8      |
-| `nscale`         | signup credit | —                | ~5M                | caution   | 6      |
-| `bytez`          | credit (rec.) | —                | unknown            | ambiguous | 1      |
-| `deepinfra`      | signup credit | —                | ~1M                | caution   | 22     |
-| `fireworks`      | signup credit | —                | ~1M                | avoid     | 10     |
-| `nebius`         | signup credit | —                | ~1M                | caution   | 1      |
-| `qoder`          | signup credit | —                | ~1M                | caution   | 14     |
-| `scaleway`       | signup credit | —                | ~1M                | ok        | 6      |
-| `novita`         | signup credit | —                | ~500K              | caution   | 1      |
-| `agy`            | keyless       | —                | —                  | avoid     | 16     |
-| `baichuan`       | keyless       | —                | —                  | ambiguous | 1      |
-| `blackbox`       | keyless       | —                | —                  | avoid     | 6      |
-| `coze`           | keyless       | —                | —                  | avoid     | 1      |
-| `duckduckgo-web` | keyless       | —                | —                  | avoid     | 6      |
-| `friendliai`     | keyless       | —                | —                  | avoid     | 2      |
-| `iflytek`        | keyless       | —                | —                  | avoid     | 1      |
-| `inference-net`  | keyless       | —                | —                  | caution   | 3      |
-| `liquid`         | keyless       | —                | —                  | unknown   | 1      |
-| `monsterapi`     | keyless       | —                | —                  | ambiguous | 1      |
-| `nlpcloud`       | keyless       | —                | —                  | avoid     | 1      |
-| `nvidia`         | uncapped      | uncapped\*       | —                  | caution   | 3      |
-| `pollinations`   | keyless       | —                | —                  | caution   | 31     |
-| `publicai`       | keyless       | —                | —                  | caution   | 3      |
-| `reka`           | keyless       | —                | —                  | caution   | 2      |
-| `sensenova`      | keyless       | —                | —                  | caution   | 1      |
-| `sparkdesk`      | keyless       | —                | —                  | caution   | 1      |
-| `stepfun`        | keyless       | —                | —                  | ok        | 1      |
-| `uncloseai`      | keyless       | —                | —                  | caution   | 3      |
+| Provider         | Free type     | Real tokens/mo                   | First-month credit | ToS       | Models |
+| ---------------- | ------------- | -------------------------------- | ------------------ | --------- | ------ |
+| `groq`           | recurring     | ~24M (4 per-model caps)          | —                  | caution   | 4      |
+| `cloudflare-ai`  | recurring     | ~23M                             | —                  | caution   | 6      |
+| `openrouter`     | recurring     | ~1.2M                            | —                  | caution   | 10     |
+| `cohere`         | recurring     | ~800K                            | —                  | caution   | 6      |
+| `sambanova`      | recurring     | ~480K                            | —                  | caution   | 2      |
+| `morph`          | recurring     | ~160K                            | —                  | ok        | 2      |
+| `agy`            | uncapped      | uncapped\*                       | —                  | avoid     | 4      |
+| `bigmodel`       | uncapped      | behind a phone check             | —                  | caution   | 6      |
+| `gemini`         | uncapped      | uncapped\*                       | —                  | caution   | 4      |
+| `iflytek`        | uncapped      | uncapped\*                       | —                  | avoid     | 1      |
+| `nlpcloud`       | uncapped      | uncapped\*                       | —                  | avoid     | 1      |
+| `nvidia`         | uncapped      | uncapped\*                       | —                  | caution   | 1      |
+| `sealion`        | uncapped      | uncapped\*                       | —                  | ok        | 5      |
+| `sparkdesk`      | uncapped      | uncapped\*                       | —                  | caution   | 1      |
+| `typhoon`        | uncapped      | uncapped\*                       | —                  | caution   | 1      |
+| `zai`            | uncapped      | uncapped\*                       | —                  | caution   | 3      |
+| `gigachat`       | recurring     | behind a phone check             | —                  | caution   | 2      |
+| `kiro`           | recurring     | not counted (`avoid`)            | —                  | avoid     | 7      |
+| `modelscope`     | recurring     | behind a regional identity check | —                  | caution   | 2      |
+| `bytez`          | credit (rec.) | —                                | —                  | ambiguous | 1      |
+| `ai21`           | signup credit | —                                | —                  | avoid     | 2      |
+| `alibaba`        | signup credit | —                                | —                  | caution   | 2      |
+| `alibaba-cn`     | signup credit | —                                | —                  | caution   | 3      |
+| `byteplus`       | signup credit | —                                | —                  | caution   | 14     |
+| `cerebras`       | signup credit | —                                | —                  | caution   | 1      |
+| `doubao`         | signup credit | —                                | —                  | ambiguous | 3      |
+| `monsterapi`     | signup credit | —                                | —                  | ambiguous | 1      |
+| `publicai`       | signup credit | —                                | —                  | caution   | 2      |
+| `qoder`          | signup credit | —                                | —                  | caution   | 1      |
+| `scaleway`       | signup credit | —                                | —                  | ok        | 3      |
+| `sensenova`      | signup credit | —                                | —                  | caution   | 1      |
+| `vertex`         | signup credit | —                                | —                  | caution   | 5      |
+| `aihorde`        | keyless       | —                                | —                  | ok        | 3      |
+| `duckduckgo-web` | keyless       | —                                | —                  | avoid     | 6      |
+| `ovhcloud`       | keyless       | —                                | —                  | ok        | 5      |
 
 ---
 

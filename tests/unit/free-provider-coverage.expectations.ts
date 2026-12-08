@@ -1,0 +1,706 @@
+import type { FreeQuotaUnit } from "@omniroute/open-sse/config/freeModelCatalog.ts";
+
+import type { ProviderExpectation, WaveRowExpectation } from "./_helpers/freeProviderWave.ts";
+
+function daily(
+  monthlyTokens: number,
+  unit: FreeQuotaUnit,
+  poolKey: string,
+  models: string[],
+  tos: WaveRowExpectation["tos"] | ((modelId: string) => WaveRowExpectation["tos"]),
+  freeNote: RegExp,
+  options: {
+    trains?: string[];
+    boost?: number;
+    gates?: WaveRowExpectation["gates"];
+    trainsOnPrompts?: boolean;
+    hardStopGuaranteed?: boolean;
+    lastWave?: string;
+  } = {}
+): ProviderExpectation {
+  return {
+    live: models.map((modelId) => ({
+      modelId,
+      monthlyTokens,
+      creditTokens: 0,
+      freeType: "recurring-daily",
+      poolKey,
+      tos: typeof tos === "function" ? tos(modelId) : tos,
+      gates: options.gates,
+      trainsOnPrompts: options.trains?.includes(modelId) ? true : options.trainsOnPrompts,
+      hardStopGuaranteed: options.hardStopGuaranteed,
+    })),
+    unit,
+    hasFree: true,
+    freeNote,
+    contribution: {
+      real: options.gates ? 0 : monthlyTokens,
+      firstMonth: options.gates ? 0 : monthlyTokens,
+      gated: options.gates ? monthlyTokens : 0,
+      socialGated: 0,
+      boost: options.boost ?? 0,
+      rowSumLive: unit === "tokens" ? monthlyTokens * models.length : 0,
+      publishedPools: options.gates ? 0 : 1,
+    },
+    lastWave: options.lastWave ?? "E1a",
+  };
+}
+
+function signup(
+  poolKey: string,
+  modelIds: string[],
+  tos: WaveRowExpectation["tos"],
+  creditTokens: number,
+  gates: WaveRowExpectation["gates"]
+): WaveRowExpectation[] {
+  return modelIds.map((modelId) => ({
+    modelId,
+    monthlyTokens: 0,
+    creditTokens,
+    freeType: "one-time-initial",
+    poolKey,
+    tos,
+    gates,
+  }));
+}
+
+function e2(
+  expectation: Omit<ProviderExpectation, "contribution" | "lastWave">
+): ProviderExpectation {
+  return {
+    ...expectation,
+    contribution: {
+      real: 0,
+      firstMonth: 0,
+      gated: 0,
+      socialGated: 0,
+      boost: 0,
+      rowSumLive: 0,
+      publishedPools: 0,
+    },
+    lastWave: "E2",
+  };
+}
+
+function w05(
+  retiredGroups: ReadonlyArray<
+    [string[], NonNullable<ProviderExpectation["retired"]>[number]["reason"]]
+  >,
+  options: Partial<Pick<ProviderExpectation, "live" | "hasFree" | "freeNote" | "absent">> = {}
+): ProviderExpectation {
+  const retired = retiredGroups.flatMap(([ids, reason]) =>
+    ids.map((modelId) => ({ modelId, lastListedMonthlyTokens: 0, reason }))
+  );
+  return {
+    ...e2({
+      live: [],
+      hasFree: false,
+      discontinued: retired.map((row) => row.modelId),
+      retired,
+      ...options,
+    }),
+    lastWave: "W05",
+  };
+}
+
+function e4b(live: WaveRowExpectation[], freeNote: RegExp, signupTokens = 0): ProviderExpectation {
+  const expectation = e2({
+    live,
+    hasFree: live.length > 0,
+    freeNote,
+    ...(signupTokens > 0 ? { unit: "tokens" } : {}),
+  });
+  return {
+    ...expectation,
+    contribution: { ...expectation.contribution, firstMonth: signupTokens },
+    lastWave: "E4b",
+  };
+}
+
+function uncapped(
+  modelIds: string[],
+  poolKey: string,
+  tos: WaveRowExpectation["tos"],
+  trainsOnPrompts?: true
+): WaveRowExpectation[] {
+  return modelIds.map((modelId) => ({
+    modelId,
+    monthlyTokens: 0,
+    freeType: "recurring-uncapped",
+    poolKey,
+    tos,
+    trainsOnPrompts,
+  }));
+}
+
+function e5(
+  expectation: Omit<ProviderExpectation, "contribution" | "lastWave">,
+  contribution: Partial<ProviderExpectation["contribution"]> = {}
+): ProviderExpectation {
+  const defaults = e2(expectation);
+  return {
+    ...defaults,
+    contribution: { ...defaults.contribution, ...contribution },
+    lastWave: "E5",
+  };
+}
+
+export const PROVIDER_EXPECTATIONS: Record<string, ProviderExpectation> = {
+  "ant-ling": e5({ live: [], hasFree: true, freeNote: /¥10.*month.*Alipay/i }),
+  alibaba: e5({
+    live: signup("alibaba", ["qwen3.8-max", "qwen3.7-plus"], "caution", 1_000_000, [
+      "card",
+      "region",
+      "new-accounts-only",
+      "phone",
+    ]).map((row) => ({ ...row, poolKey: null })),
+    unit: "tokens",
+    hasFree: true,
+    freeNote: /Singapore.*1 million.*90 days/i,
+  }),
+  "alibaba-cn": e5({
+    live: signup(
+      "alibaba-cn",
+      ["qwen3.8-max", "qwen3.7-plus", "kimi-k2.7-code"],
+      "caution",
+      1_000_000,
+      ["kyc", "region", "new-accounts-only"]
+    ).map((row) => ({ ...row, poolKey: null })),
+    unit: "tokens",
+    hasFree: true,
+    freeNote: /Beijing.*1 million.*90 days/i,
+  }),
+  "qwen-cloud": e5({
+    live: [],
+    hasFree: true,
+    freeNote: /Singapore.*1 million.*90 days.*payment/i,
+  }),
+  baichuan: e5({
+    live: [],
+    discontinued: ["Baichuan4"],
+    retired: [{ modelId: "Baichuan4", lastListedMonthlyTokens: 0, reason: "paid-only" }],
+    hasFree: false,
+    freeNote: /pay-as-you-go.*Baichuan4/i,
+  }),
+  paraloncloud: e5({ live: [], hasFree: true, freeNote: /250,000.*5 images.*no card/i }),
+  gigachat: e5(
+    {
+      live: [
+        {
+          modelId: "GigaChat-2-Pro",
+          freeType: "recurring-monthly",
+          monthlyTokens: 3_333_333,
+          poolKey: "gigachat-pro",
+          tos: "caution",
+          gates: ["phone", "region"],
+        },
+        {
+          modelId: "GigaChat-2-Max",
+          freeType: "recurring-monthly",
+          monthlyTokens: 2_083_333,
+          poolKey: "gigachat-max",
+          tos: "caution",
+          gates: ["phone", "region"],
+        },
+      ],
+      unit: "tokens",
+      hasFree: true,
+      freeNote: /365 million.*12 months.*non-commercial/i,
+    },
+    { gated: 5_416_666, rowSumLive: 5_416_666 }
+  ),
+  watsonx: e5({ live: [], hasFree: undefined, freeNote: /300,000.*\/ml\/gateway\/v1/i }),
+  bigmodel: e5({
+    live: uncapped(
+      [
+        "glm-4.7-flash",
+        "glm-4-flash-250414",
+        "glm-z1-flash",
+        "glm-4.6v-flash",
+        "glm-4v-flash",
+        "glm-4.1v-thinking-flash",
+      ],
+      "bigmodel-flash-free",
+      "caution"
+    ).map((row) => ({ ...row, gates: ["phone"] })),
+    absent: ["glm-5.3-flash", "glm-4.7-flashx", "glm-4.5-flash"],
+    hasFree: true,
+    freeNote: /standard API.*phone/i,
+  }),
+  glm: e5({
+    live: [],
+    discontinued: ["glm-4.7-flash", "glm-4.5-flash"],
+    retired: [
+      { modelId: "glm-4.7-flash", lastListedMonthlyTokens: 0, reason: "unverifiable" },
+      { modelId: "glm-4.5-flash", lastListedMonthlyTokens: 0, reason: "unverifiable" },
+    ],
+    hasFree: false,
+    freeNote: /Coding Plan.*standard Z\.AI API/i,
+  }),
+  inception: e5({ live: [], hasFree: false, freeNote: /December 28, 2026/i }),
+  "nous-research": e4b([], /zero-priced models.*without a payment method/i),
+  typhoon: e4b(
+    uncapped(["typhoon-v2.5-30b-a3b-instruct"], "typhoon", "caution", true),
+    /5 requests per second and 200 per minute.*improve the model/i
+  ),
+  maritalk: e4b([], /S5-free.*no longer listed/i),
+  hetzner: { ...e2({ live: [], hasFree: false, freeNote: /bills by token/i }), lastWave: "E4a" },
+  internlm: { ...e2({ live: [], hasFree: false, freeNote: /2027-01-26/i }), lastWave: "E4a" },
+
+  iflytek: {
+    ...w05([[["generalv3.5"], "id-retired"]], {
+      live: [
+        {
+          modelId: "lite",
+          freeType: "recurring-uncapped",
+          monthlyTokens: 0,
+          poolKey: "iflytek",
+          tos: "avoid",
+        },
+      ],
+      hasFree: true,
+      freeNote: /Spark Lite.*APIPassword/,
+    }),
+    lastWave: "W05b",
+  },
+  sparkdesk: {
+    ...e2({
+      live: [
+        {
+          modelId: "lite",
+          freeType: "recurring-uncapped",
+          monthlyTokens: 0,
+          poolKey: "sparkdesk",
+          tos: "caution",
+        },
+      ],
+      hasFree: true,
+      freeNote: /APIPassword.*phone verification/,
+    }),
+    lastWave: "W05b",
+  },
+  liquid: {
+    ...e2({ live: [], hasFree: true, absent: ["liquid-lfm-40b"], freeNote: /limited-time \$2/i }),
+    lastWave: "W05b",
+  },
+  nlpcloud: {
+    ...e2({
+      live: [
+        {
+          modelId: "chatdolphin",
+          freeType: "recurring-uncapped",
+          monthlyTokens: 0,
+          poolKey: "nlpcloud",
+          tos: "avoid",
+        },
+      ],
+      absent: ["llama-3-8b-instruct"],
+      hasFree: true,
+      freeNote: /waitlist.*\$15/,
+    }),
+    lastWave: "W05b",
+  },
+  nvidia: {
+    ...w05([[["google/gemma-4-31b-it", "openai/gpt-oss-20b"], "id-retired"]], {
+      live: [
+        {
+          modelId: "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          freeType: "recurring-uncapped",
+          monthlyTokens: 0,
+          poolKey: "nvidia",
+          tos: "caution",
+          trainsOnPrompts: true,
+        },
+      ],
+      hasFree: true,
+      freeNote: /Developer Program.*prototyping/,
+    }),
+    lastWave: "W05b",
+  },
+  // https://developers.cloudflare.com/workers-ai/platform/pricing/ (2026-12-01).
+  "cloudflare-ai": {
+    live: [
+      "@cf/zai-org/glm-4.7-flash",
+      "@cf/mistral/mistral-7b-instruct-v0.2-lora",
+      "@cf/qwen/qwen2.5-coder-32b-instruct",
+      "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      "@cf/google/gemma-4-26b-a4b-it",
+      "@cf/mistralai/mistral-small-3.1-24b-instruct",
+    ].map((modelId) => ({
+      modelId,
+      freeType: "recurring-daily",
+      monthlyTokens: modelId === "@cf/zai-org/glm-4.7-flash" ? 22_700_000 : 0,
+      poolKey: "cloudflare-ai",
+      tos: "caution",
+      hardStopGuaranteed:
+        modelId === "@cf/mistralai/mistral-small-3.1-24b-instruct" ? true : undefined,
+    })),
+    discontinued: [
+      "@cf/deepseek-ai/deepseek-r1-distill-qwen-32b",
+      "@cf/qwen/qwq-32b",
+      "@cf/meta/llama-3.2-3b-instruct",
+      "@cf/moonshotai/kimi-k2.6",
+    ],
+    unit: "neurons",
+    hasFree: true,
+    freeNote: /10K Neurons\/day/,
+    contribution: {
+      real: 22_700_000,
+      firstMonth: 22_700_000,
+      gated: 0,
+      socialGated: 0,
+      boost: 0,
+      rowSumLive: 0,
+      publishedPools: 1,
+    },
+    lastWave: "W03c",
+  },
+  // https://ai.byteplus.com/ark/region:ap-southeast-1/docs/free-inference-quota (2026-12-07)
+  byteplus: {
+    live: signup(
+      "byteplus",
+      [
+        "dola-seed-2-1-turbo-260628",
+        "seed-2-0-lite-260428",
+        "seed-2-0-mini-260428",
+        "seed-2-0-code-preview-260328",
+        "seed-2-0-pro-260328",
+        "deepseek-v4-1-flash-economy-261017",
+        "deepseek-v4-1-flash-261017",
+        "deepseek-v4-1-flash-260910",
+        "deepseek-v4-pro-ga-260813",
+        "deepseek-v4-flash-ga-260731",
+        "deepseek-v4-flash-260425",
+        "deepseek-v4-pro-260425",
+        "glm-5-3-flash-260828",
+        "glm-5-2-260617",
+      ],
+      "caution",
+      500_000,
+      ["kyc", "new-accounts-only"]
+    ).map((row) => ({ ...row, poolKey: null })),
+    unit: "tokens",
+    hasFree: true,
+    freeNote: /500,000 tokens per model.*identity verification.*Free Tokens Only/i,
+    contribution: {
+      real: 0,
+      firstMonth: 0,
+      gated: 0,
+      socialGated: 0,
+      boost: 0,
+      rowSumLive: 0,
+      publishedPools: 0,
+    },
+    lastWave: "E5",
+  },
+  // https://openrouter.ai/api/v1/models and https://openrouter.ai/docs/api_reference/limits (2026-11-27)
+  openrouter: {
+    ...daily(
+      1_200_000,
+      "requests",
+      "openrouter-free",
+      [
+        "baidu/ernie-5.5-flash-preview:free",
+        "google/gemma-4-26b-a4b-it:free",
+        "google/gemma-4-31b-it:free",
+        "liquid/lfm-3-1.7b:free",
+        "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+        "nvidia/nemotron-3-ultra-550b-a55b:free",
+        "nvidia/nemotron-3.5-lightning:free",
+        "nvidia/nemotron-3.5-super-vl:free",
+        "particle-ai/particle-1:free",
+        "recursive/flint-v1.0:free",
+      ],
+      "caution",
+      /50 requests per day.*1,000/i,
+      { boost: 24_000_000, lastWave: "E1c" }
+    ),
+    discontinued: ["auto", "liquid/lfm-2.5-2.6b:free", "stealth/ox-alpha"],
+  },
+
+  // https://docs.bigmodel.cn/cn/coding-plan/overview.md (2026-11-27)
+  "glm-cn": e5({
+    live: [],
+    discontinued: ["glm-4-flash", "glm-4.7-flash"],
+    absent: ["glm-signup-bonus", "glm-4.5-flash"],
+    hasFree: false,
+    freeNote: /Coding Plan.*standard BigModel API.*glm-4-flash-250414/i,
+  }),
+  // https://docs.volcengine.com/docs/ark/free-inference-quota?lang=zh (2026-11-27)
+  doubao: e2({
+    live: signup(
+      "doubao",
+      ["doubao-seed-2-1-pro-260915", "doubao-seed-2-1-lite-260915", "doubao-seed-2-1-turbo-260628"],
+      "ambiguous",
+      0,
+      ["region"]
+    ),
+    absent: ["doubao-pro-32k"],
+    hasFree: true,
+    freeNote: /per model.*console.*real-name/i,
+  }),
+  // https://longcat.chat/platform/docs/change-log (2026-11-27)
+  longcat: e2({
+    live: [],
+    discontinued: ["LongCat-2.0"],
+    hasFree: false,
+    freeNote: /prepaid token packs.*2026-11-27/i,
+  }),
+  // https://www.hyperbolic.ai/docs/inference/overview (2026-11-27)
+  hyperbolic: e2({
+    live: [],
+    discontinued: [
+      "Qwen/QwQ-32B",
+      "deepseek-ai/DeepSeek-R1",
+      "deepseek-ai/DeepSeek-V3",
+      "meta-llama/Llama-3.3-70B-Instruct",
+      "meta-llama/Llama-3.2-3B-Instruct",
+      "Qwen/Qwen2.5-72B-Instruct",
+      "Qwen/Qwen2.5-Coder-32B-Instruct",
+      "NousResearch/Hermes-3-Llama-3.1-70B",
+    ],
+    hasFree: false,
+    freeNote: /\$5 deposit.*\$1.*phone verification/i,
+  }),
+  // https://docs.nscale.com/docs/manage/credit.md (2026-11-27)
+  nscale: e2({
+    live: [],
+    discontinued: [
+      "moonshotai/Kimi-K2.5",
+      "Qwen/Qwen3-235B-A22B-Instruct-2507",
+      "openai/gpt-oss-120b",
+      "openai/gpt-oss-20b",
+      "meta-llama/Llama-4-Scout-17B-16E-Instruct",
+      "meta-llama/Llama-3.3-70B-Instruct",
+    ],
+    hasFree: false,
+    freeNote: /prepaid credits.*2026-11-27/i,
+  }),
+  // https://api-docs.deepseek.com/quick_start/pricing/ (2026-11-27)
+  deepseek: e2({
+    live: [],
+    discontinued: ["deepseek-v4-pro", "deepseek-flash"],
+    absent: ["deepseek-v4-flash"],
+    hasFree: false,
+    freeNote: /no published signup grant.*2026-11-27/i,
+  }),
+  // https://deepinfra.com/pricing (2026-11-27)
+  deepinfra: e2({
+    live: [],
+    discontinued: [
+      "anthropic/claude-4-opus",
+      "anthropic/claude-4-sonnet",
+      "openai/gpt-oss-120b",
+      "openai/gpt-oss-20b",
+      "google/gemma-4-31B-it",
+      "google/gemma-4-26B-A4B-it",
+      "nvidia/NVIDIA-Nemotron-3-Super-120B-A12B",
+      "nvidia/Nemotron-3-Nano-Omni-30B-A3B-Reasoning",
+      "meta-llama/Llama-4-Maverick-17B-128E-Instruct-FP8",
+      "meta-llama/Llama-4-Scout-17B-16E-Instruct",
+      "meta-llama/Llama-3.3-70B-Instruct-Turbo",
+      "NousResearch/Hermes-3-Llama-3.1-405B",
+      "deepseek-ai/DeepSeek-V4-Pro",
+      "deepseek-ai/DeepSeek-V4-Flash",
+      "zai-org/GLM-5.1",
+      "moonshotai/Kimi-K2.6",
+      "MiniMaxAI/MiniMax-M2.5",
+      "Qwen/Qwen3.6-35B-A3B",
+      "Qwen/Qwen3.5-397B-A17B",
+      "Qwen/Qwen3.5-122B-A10B",
+      "XiaomiMiMo/MiMo-V2.5-Pro",
+      "XiaomiMiMo/MiMo-V2.5",
+    ],
+    hasFree: false,
+    freeNote: /payment card or prepayment.*2026-11-27/i,
+  }),
+  // https://www.scaleway.com/en/generative-apis-signup/ (2026-11-27)
+  scaleway: e2({
+    live: signup(
+      "scaleway",
+      ["qwen3-235b-a22b-instruct-2507", "mistral-small-3.2-24b-instruct-2506", "gpt-oss-120b"],
+      "ok",
+      1_000_000,
+      ["card"]
+    ),
+    absent: ["llama-3.1-70b-instruct", "llama-3.1-8b-instruct", "deepseek-v3-0324"],
+    unit: "tokens",
+    hasFree: true,
+    freeNote: /1 million.*payment method.*billed/i,
+  }),
+  // https://docs.qoder.com/account/pricing.md (2026-11-27)
+  qoder: e2({
+    live: signup("qoder", ["deepseek-v4-pro"], "caution", 0, ["new-accounts-only"]),
+    absent: [
+      "qwen3.8-max-preview",
+      "qwen3.7-max",
+      "qwen3.7-plus",
+      "kimi-k3",
+      "kimi-k2.7-code",
+      "glm-5.2",
+      "deepseek-v4-flash",
+      "minimax-m3",
+    ],
+    hasFree: true,
+    freeNote: /300 tool credits.*14 days/i,
+  }),
+  // https://novita.ai/referral (2026-11-27)
+  novita: e2({
+    live: [],
+    absent: ["ai-ai/llama-3.1-8b-instruct"],
+    hasFree: true,
+    freeNote: /\$10.*successful referral/i,
+  }),
+  // https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/start/express-mode/overview (2026-11-27)
+  vertex: e2({
+    live: signup(
+      "vertex",
+      [
+        "gemini-3.1-pro-preview",
+        "gemini-3-flash-preview",
+        "gemini-2.5-pro",
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite",
+      ],
+      "caution",
+      0,
+      ["new-accounts-only"]
+    ),
+    discontinued: [
+      "gemini-3.1-flash-lite",
+      "gemini-3.7-flash",
+      "gemini-3.6-flash",
+      "gemini-3.5-flash",
+      "gemini-3.5-flash-lite",
+      "deepseek-ai/deepseek-v3.2-maas",
+      "deepseek-ai/deepseek-v3.1-maas",
+      "qwen/qwen3-next-80b-a3b-instruct-maas",
+      "zai-org/glm-5-maas",
+      "claude-opus-4-7",
+      "claude-sonnet-4-6",
+    ],
+    hasFree: true,
+    freeNote: /90 days.*no billing information/i,
+  }),
+  // https://www.ai21.com/pricing/ (2026-11-27)
+  ai21: e2({
+    live: signup("ai21", ["jamba-large-1.7", "jamba-mini-2"], "avoid", 0, ["new-accounts-only"]),
+    hasFree: true,
+    freeNote: /\$10.*7 days.*no credit card/i,
+  }),
+  // https://docs.fireworks.ai/faq-new/billing-pricing/how-does-billing-and-credit-usage-work (2026-11-27)
+  fireworks: e2({
+    live: [],
+    discontinued: [
+      "deepseek-v4-flash",
+      "deepseek-v4-pro",
+      "glm-5p1",
+      "gpt-oss-120b",
+      "gpt-oss-20b",
+      "kimi-k2p5",
+      "kimi-k2p6",
+      "minimax-m2p5",
+      "minimax-m2p7",
+      "qwen3p6-plus",
+    ],
+    hasFree: false,
+    freeNote: /prepaid credits.*2026-11-27/i,
+  }),
+  // https://docs.tokenfactory.nebius.com/other-capabilities/billing-new.md (2026-11-27)
+  nebius: e2({
+    live: [],
+    discontinued: ["meta-llama/Llama-3.3-70B-Instruct"],
+    hasFree: false,
+    freeNote: /bank card.*Builder Program/i,
+  }),
+
+  baidu: w05([[["ernie-4.0-8k"], "paid-only"]]),
+  blackbox: w05([
+    [
+      [
+        "gpt-4o",
+        "gemini-2.5-flash",
+        "claude-sonnet-4",
+        "deepseek-v3",
+        "blackboxai",
+        "blackboxai-pro",
+      ],
+      "ended",
+    ],
+  ]),
+  friendliai: w05([[["meta-llama-3.1-70b-instruct", "meta-llama-3.1-8b-instruct"], "paid-only"]]),
+  "inference-net": w05([
+    [
+      ["meta-llama/Llama-3.3-70B-Instruct", "deepseek-ai/DeepSeek-R1", "Qwen/Qwen2.5-72B-Instruct"],
+      "no-models",
+    ],
+  ]),
+  reka: w05([[["reka-flash-3", "reka-edge-2603"], "paid-only"]]),
+  coze: w05([], { absent: ["claude-3-7-sonnet-20250514"] }),
+  antigravity: w05([], { freeNote: /^Same Antigravity integration as agy$/ }),
+  pollinations: w05([
+    [
+      [
+        "openai",
+        "openai-fast",
+        "openai-large",
+        "qwen-coder",
+        "mistral",
+        "gemini-flash-lite-3.1",
+        "deepseek",
+        "grok",
+        "grok-large",
+        "gemini-search",
+        "perplexity-fast",
+        "perplexity-reasoning",
+        "kimi",
+        "gemini-large",
+        "nova-fast",
+        "nova",
+        "glm",
+        "minimax",
+        "mistral-large",
+        "polly",
+        "qwen-coder-large",
+        "qwen-large",
+        "qwen-vision",
+        "qwen-safety",
+      ],
+      "ended",
+    ],
+  ]),
+  aihorde: w05(
+    [
+      [
+        [
+          "aphrodite/TheDrummer/Cydonia-24B-v4.3",
+          "aphrodite/TheDrummer/Skyfall-31B-v4.2",
+          "google/gemma-4-31b",
+        ],
+        "id-retired",
+      ],
+    ],
+    {
+      hasFree: true,
+      live: [
+        "koboldcpp/Apertus-v1.5-8B",
+        "koboldcpp/Llama-3.2-3B-Instruct-Q4_K_M",
+        "Qwen/Qwen3.8-Flash-Next",
+      ].map((modelId) => ({
+        modelId,
+        monthlyTokens: 0,
+        poolKey: "aihorde-anon",
+        freeType: "keyless",
+        tos: "ok",
+      })),
+    }
+  ),
+  agnes: w05([
+    [["agnes-2.0-flash", "agnes-2.5-flash"], "id-retired"],
+    [["agnes-3.0-flash"], "ended"],
+  ]),
+  "agnes-cn": w05([
+    [["agnes-2.0-flash", "agnes-2.5-flash"], "id-retired"],
+    [["agnes-3.0-flash"], "ended"],
+  ]),
+};

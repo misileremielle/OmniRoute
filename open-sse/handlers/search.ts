@@ -157,10 +157,9 @@ function clampSearchTimeoutMs(
 
 function resolveGlobalTimeoutMs(override?: number, provider?: string, alternate?: string): number {
   // An explicit operator budget still wins, including values below Codex's 60s.
+  const extendedProvider = [provider, alternate].find((id) => id === "codex-search");
   const fallback =
-    provider === "codex-search" || alternate === "codex-search"
-      ? getSearchProvider("codex-search")!.timeoutMs
-      : DEFAULT_GLOBAL_TIMEOUT_MS;
+    getSearchProvider(extendedProvider ?? "")?.timeoutMs ?? DEFAULT_GLOBAL_TIMEOUT_MS;
   return clampSearchTimeoutMs(override, fallback, MIN_SEARCH_TIMEOUT_MS);
 }
 
@@ -1456,7 +1455,8 @@ async function tryZaiMCPProvider(
 type SearchResponseNormalizer = (
   data: unknown,
   query: string,
-  searchType: string
+  searchType: string,
+  domainFilter?: string[]
 ) => { results: SearchResult[]; totalResults: number | null };
 
 const responseNormalizers: Record<string, SearchResponseNormalizer> = {
@@ -1482,17 +1482,20 @@ const responseNormalizers: Record<string, SearchResponseNormalizer> = {
   "xquik-search": (data) => xquikSearch.normalizeXquikSearchResponse(data, makeResult),
   "anysearch-search": (data) => anysearchSearch.normalizeAnysearchSearchResponse(data, makeResult),
   "parallel-search": (data) => parallelSearch.normalizeParallelSearchResponse(data, makeResult),
-  "keenable-search": (data) => keenableSearch.normalizeKeenableSearchResponse(data, makeResult),
+  // Keenable cannot express exclusions or several includes upstream; it filters its results.
+  "keenable-search": (data, _query, _searchType, domainFilter) =>
+    keenableSearch.normalizeKeenableSearchResponse(data, makeResult, domainFilter),
 };
 
 function normalizeResponse(
   providerId: string,
   data: any,
   query: string,
-  searchType: string
+  searchType: string,
+  domainFilter?: string[]
 ): { results: SearchResult[]; totalResults: number | null } {
   const normalizer = responseNormalizers[providerId];
-  if (normalizer) return normalizer(data, query, searchType);
+  if (normalizer) return normalizer(data, query, searchType, domainFilter);
   return { results: [], totalResults: null };
 }
 
@@ -1922,6 +1925,7 @@ async function tryProvider(
     proxyLevel,
     log,
     costContext: { apiKeyId, providerSpecificData },
-    normalize: normalizeResponse,
+    normalize: (providerId, data, normalizedQuery, normalizedType) =>
+      normalizeResponse(providerId, data, normalizedQuery, normalizedType, params.domainFilter),
   });
 }

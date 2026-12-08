@@ -255,6 +255,9 @@ const nextConfig = {
     // and break standalone copies when broad NFT tracing pulls the whole repository into memory.
     // Using "**/*" ensures the exclusion applies across all app and API routes, not just "/".
     "**/*": [
+      // The env repair route bundles its helpers. npm packaging copies the template separately.
+      "./.env.example",
+      "./scripts/dev/sync-env.mjs",
       "**/.git/**",
       "**/.eslintcache",
       "**/_tasks/**",
@@ -319,6 +322,14 @@ const nextConfig = {
     // resolves the same circular graph via live bindings, so keep the SDK
     // out of the webpack server bundle.
     "@modelcontextprotocol/sdk",
+    // @simplewebauthn/server reaches tsyringe through its nested @peculiar/x509 2.x,
+    // which needs the reflect-metadata polyfill loaded first; the library's own
+    // certificate helpers import it right before @peculiar/x509. Turbopack's
+    // production scope hoisting merges tsyringe with @peculiar/asn1-schema into one
+    // module group, so an earlier asn1 import evaluates tsyringe before that
+    // polyfill import and page-data collection for /api/auth/passkey/* fails with
+    // "tsyringe requires a reflect polyfill". Node's loader keeps the import order.
+    "@simplewebauthn/server",
     "child_process",
     "fs",
     "path",
@@ -461,6 +472,12 @@ const nextConfig = {
   },
   images: {
     unoptimized: true,
+    // #20818: Next builds an ImageOptimizerCache for every /_next/image request, before it
+    // checks `unoptimized`, and that constructor starts a disk LRU that mkdirs
+    // <distDir>/cache/images. On a global npm install served by an account that cannot write
+    // the install tree (systemd ProtectSystem=full), that mkdir fails inside the package. With
+    // unoptimized images the disk cache is never read or written, so 0 turns it off.
+    maximumDiskCacheSize: 0,
   },
 
   async headers() {

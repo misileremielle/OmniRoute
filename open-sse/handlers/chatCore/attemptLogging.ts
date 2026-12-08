@@ -26,6 +26,7 @@ import { captureReasoningSnapshotMeta } from "@/lib/usage/callLogs";
 import { FORMATS } from "../../translator/formats.ts";
 import { takeEarlyKeepaliveBytes } from "../../utils/earlyKeepaliveByteBuffer.ts";
 import { sanitizeErrorMessage } from "../../utils/error.ts";
+import { readBuyerCostMicro } from "../../utils/buyerCostMicro.ts";
 import { isEstimatedUsage } from "../../utils/usageTracking.ts";
 import { cloneBoundedChatLogPayload, truncateForLog } from "./logTruncation.ts";
 import { attachLogMeta } from "./cacheUsageMeta.ts";
@@ -35,6 +36,10 @@ import {
   queueWaitMsFromDispatch,
 } from "../../utils/proxyFetch.ts";
 import { clientSessionIdFromRawRequest } from "./clientSessionId.ts";
+import {
+  measureContextTokenCounts,
+  type ContextTokenProvenance,
+} from "./contextTokenMeasurement.ts";
 
 /**
  * Extract the OpenAI Responses API response id this attempt produced, so it
@@ -63,6 +68,7 @@ export function extractResponsesId(sourceFormat: unknown, clientResponse: unknow
 }
 
 export type PersistAttemptLogsArgs = {
+  buyerCostMicro?: number | null;
   upstreamHttpSelection?: HttpAttemptSelection | null;
   status: number;
   tokens?: unknown;
@@ -78,11 +84,17 @@ export type PersistAttemptLogsArgs = {
   cacheSource?: "upstream" | "semantic";
   /**
    * #13130: time to the first forwarded stream chunk (ms), as measured by
-   * streamTiming for THIS attempt. Persisted to call_logs.ttft_ms so the
-   * dashboard TPS divides by generation time (duration - TTFT). Streaming
-   * completions pass it; non-streaming paths leave it undefined (column NULL).
+   * streamTiming for THIS attempt. Streaming completions pass it;
+   * non-streaming paths leave it undefined (column NULL).
    */
   ttft?: number | null;
+  generationMs?: number;
+  maxOutputGapMs?: number | null;
+  /**
+   * Model that served the reply when a model-family fallback changed it. The call log's `model`
+   * column then names the served model; `requested_model` keeps what the client asked for.
+   */
+  servedModel?: string | null;
   /**
    * Encrypted-reasoning observation from the stream loops (flag + wall-clock
    * duration only). Efforts are read at the sink from the request bodies.
@@ -125,6 +137,7 @@ export type PersistAttemptLogsContext = {
    * explicitly present (never synthesized from skillRequestId) — persisted as call_logs.session_tag
    * for per-session cost attribution. */
   sessionTag?: string | null;
+  contextTokenProvenance?: ContextTokenProvenance;
 };
 
 function toConnectionId(value: unknown): string | null {
@@ -285,7 +298,6 @@ export function persistAttemptLogs(args: PersistAttemptLogsArgs, ctx: PersistAtt
     traceId,
     provider,
     connectionId,
-    model,
     detailedLoggingEnabled,
     reqLogger,
     clientRawRequest,
@@ -305,6 +317,7 @@ export function persistAttemptLogs(args: PersistAttemptLogsArgs, ctx: PersistAtt
     modelPinned,
     sessionTag,
   } = ctx;
+  const model = args.servedModel || ctx.model;
   const initialConnectionId = toConnectionId(connectionId);
   const finalConnectionId = toConnectionId(credentials?.connectionId) || initialConnectionId;
   const accountRotationMeta = buildAccountRotationMeta(
@@ -385,6 +398,8 @@ export function persistAttemptLogs(args: PersistAttemptLogsArgs, ctx: PersistAtt
     connectionId: finalConnectionId || undefined,
     duration: Date.now() - startTime,
     ttftMs: typeof ttft === "number" && Number.isFinite(ttft) && ttft >= 0 ? ttft : null,
+    generationMs: args.generationMs,
+    maxOutputGapMs: args.maxOutputGapMs,
     tokens: tokens || {},
     // Estimated-token flag, computed here where tokens still carry the marker
     // (it does not survive spreads or JSON round-trips to the sink).
@@ -440,10 +455,18 @@ export function persistAttemptLogs(args: PersistAttemptLogsArgs, ctx: PersistAtt
     correlationId: correlationId || traceId,
     modelPinned: modelPinned || false,
     sessionTag: sessionTag || null,
+    contextTokenCounts:
+      status === 200 && cacheSource !== "semantic"
+        ? measureContextTokenCounts(providerRequest, ctx.contextTokenProvenance)
+        : undefined,
     clientSessionId: clientSessionIdFromRawRequest(clientRawRequest),
     responseId: extractResponsesId(sourceFormat, clientResponse),
     addedWaitMs: addedWait?.ms ?? null,
     queueWaitMs: queueWaitMsFromDispatch(upstreamDispatchedAt, startTime),
+    buyerCostMicro:
+      args.buyerCostMicro === undefined
+        ? readBuyerCostMicro(args.providerResponse)
+        : args.buyerCostMicro,
     addedWaitCause: addedWait?.cause ?? null,
   }).catch(() => {});
 
